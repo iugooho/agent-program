@@ -28,6 +28,15 @@
 
 为什么不让大屏实时扫业务表：答辩现场最容易翻车的就是首屏卡住。方案文档里的验收要求是「大屏首屏 < 1s」，风险条目也写了「统计大屏卡顿」，所以读路径只碰预聚合表。
 
+### 埋点来源（两个切面，都不改业务类的构造参数）
+
+| 切面 | 切谁 | 记什么 |
+| --- | --- | --- |
+| `TripPlanMetricsAspect` | `TravelAgentService.plan(..)` | 成功记 `TRIP_GENERATED`（带目的地与总耗时）；失败记 `TOOL_CALLED / success=false`，大屏能看到失败率 |
+| `AgentStepMetricsAspect` | `RequirementModel.extract` / `RuleBasedRequirementParser.parse` / `TravelDataGateway.collect` / `ItineraryComposer.compose` / `ItineraryValidator.validate*` | 每个环节记一条 `AGENT_STEP`，`agent-perf` 接口按环节名分组算次数与平均耗时 |
+
+之所以用切面而不是直接在 `TravelAgentService` 里注入记录器：它被 `TravelAgentServiceTest` 手工 `new` 出来，改构造参数会让既有测试编译不过。切面在旁边计时，业务代码一行不动。
+
 ## 二、表
 
 | 表 | 作用 |
@@ -66,6 +75,8 @@ Redis 没开（`APP_AUTH_REDIS_ENABLED=false`）时，缓存和锁都会自动�
 
 ## 五、本地验证顺序
 
+`npm --prefix` 读不到 `travel-planner/frontend/package.json`，前端命令必须先 `cd` 进去。
+
 ```bash
 # 1. 只起 MySQL + Redis（不启用队列也能跑通全链路）
 docker compose -f travel-planner/docker-compose.yml up -d mysql redis
@@ -74,15 +85,34 @@ docker compose -f travel-planner/docker-compose.yml up -d mysql redis
 mvn -B -f travel-planner/backend/pom.xml test -Dopenapi.write=true
 
 # 3. 重新生成前端类型
-npm --prefix travel-planner/frontend run gen:api
+cd travel-planner/frontend && npm run gen:api
 
 # 4. 质量门禁
 mvn -B -f travel-planner/backend/pom.xml -Pquality verify
-npm --prefix travel-planner/frontend run lint:ci
-npm --prefix travel-planner/frontend run format:check
-npm --prefix travel-planner/frontend run test
-npm --prefix travel-planner/frontend run build
+cd travel-planner/frontend
+npm run lint:ci && npm run format:check && npm run test && npm run build
 ```
+
+冒烟（不装 MySQL 也能跑，走 H2 内存库）：
+
+```bash
+APP_AUTH_REDIS_ENABLED=false APP_STATS_MQ_ENABLED=false APP_BOOTSTRAP_ADMIN_ENABLED=true \
+  java -jar travel-planner/backend/target/travel-planner-backend-1.0.0-SNAPSHOT.jar --spring.profiles.active=local
+
+# 登录拿 token（bootstrap 管理员）
+curl -s -X POST http://127.0.0.1:8080/api/v1/auth/login -H "Content-Type: application/json" \
+  -d '{"loginType":"PASSWORD","username":"admin","password":"Admin123456"}'
+
+# 造一条真实数据：调一次行程生成（没配 DeepSeek key 会走 rule+java 规则引擎，仍算一次成功）
+curl -s -X POST http://127.0.0.1:8080/api/v1/trips/plan -H "Authorization: Bearer <token>" \
+  -H "Content-Type: application/json" -d '{"message":"从成都去杭州玩 3 天，喜欢美食和博物馆"}'
+
+# 立刻出数，然后看大屏接口
+curl -s -X POST "http://127.0.0.1:8080/api/v1/admin/stats/aggregate?date=$(date +%F)" -H "Authorization: Bearer <token>"
+curl -s http://127.0.0.1:8080/api/v1/admin/stats/overview -H "Authorization: Bearer <token>"
+```
+
+注意 `--spring.profiles.active=local` 是 H2 内存库，重启即清空；答辩前一定先调 `aggregate` 再开大屏。
 
 启用了队列的版本：
 
@@ -98,6 +128,7 @@ APP_STATS_MQ_ENABLED=true mvn -B -f travel-planner/backend/pom.xml spring-boot:r
 
 ## 七、已知待办
 
-- 后端在本机没有 JDK / Maven，代码还没被真正编译过，第一次 `mvn test` 要按上面的顺序跑一遍。
-- 前端 `src/api/stats.ts` 里的响应类型目前是手写的，跑完 `gen:api` 之后应替换成 `@/api/schema` 自动生成的类型。
-- 会话创建、导出完成、工具调用三类埋点目前只提供了 `StatsEventRecorder` 入口，等对应模块（A / B / E 的接口）落地后在调用处补一行即可。
+- 会话创建、导出完成、工具调用三类埋点已有 `StatsEventRecorder` 的入口方法（`recordConversationCreated` / `recordExportCompleted` / `recordToolCalled`），但目前只有行程生成这一条真实链路在写；等 A / B / E 的接口落地后，在各自调用处补一行即可。
+- 环节耗时的粒度按当前四个协作组件划分，如果后面把 Agent 拆得更细（例如加检索、加缓存），在 `AgentStepMetricsAspect` 的 `STEP_NAMES` 里加一行映射就行，不用改表结构。
+- 本机没配 DeepSeek key 时行程走 `rule+java` 规则引擎，`avg_generate_ms` 只有个位数毫秒，看起来不真实；答辩前接真实模型再压一次，数字才好看。
+- `conversionRate` 的口径是「当日行程数 ÷ 当日会话数 × 100」，会话数为 0 时记 0；所以冒烟只调行程生成、不创建会话时，这个指标会一直是 0.0，不是算错。
