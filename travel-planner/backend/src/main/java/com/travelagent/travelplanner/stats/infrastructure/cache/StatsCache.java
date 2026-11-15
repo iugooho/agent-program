@@ -67,12 +67,23 @@ public class StatsCache {
      * @param value JSON 原文
      */
     public void putRaw(String key, String value) {
+        putRaw(key, value, cacheTtl);
+    }
+
+    /**
+     * 按指定有效期写入缓存。
+     *
+     * @param key 缓存键
+     * @param value JSON 原文
+     * @param ttl 本条缓存的有效期
+     */
+    public void putRaw(String key, String value, Duration ttl) {
         SimpleRedisClient client = client();
         if (client == null || value == null) {
             return;
         }
         try {
-            client.set(key, value, cacheTtl);
+            client.set(key, value, ttl);
         } catch (RuntimeException exception) {
             log.warn("写入统计缓存失败，key={}，原因={}", key, exception.getMessage());
         }

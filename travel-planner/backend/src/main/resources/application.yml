@@ -99,6 +99,12 @@ app:
     rank-limit: ${APP_STATS_RANK_LIMIT:10}
     aggregation-interval: ${APP_STATS_AGGREGATION_INTERVAL:300000}
     aggregation-initial-delay: ${APP_STATS_AGGREGATION_INITIAL_DELAY:60000}
+    # 当天数据实时算，只用很短的缓存放住并发
+    realtime-cache-ttl: ${APP_STATS_REALTIME_CACHE_TTL:2s}
+    realtime:
+      # 是否把今天的实时快照通过 WebSocket 推给大屏
+      enabled: ${APP_STATS_REALTIME_ENABLED:true}
+      interval-ms: ${APP_STATS_REALTIME_INTERVAL_MS:2000}
     mq:
       # 打开前先起 RabbitMQ；关闭时埋点直接落库
       enabled: ${APP_STATS_MQ_ENABLED:false}

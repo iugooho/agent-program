@@ -14,6 +14,8 @@ import {
   type StatsTrendPoint
 } from '@/api/stats'
 import EChartsPanel from '@/components/EChartsPanel.vue'
+import { createStatsRealtimeClient, type RealtimeFrame } from '@/realtime/statsRealtime'
+import type { Client } from '@stomp/stompjs'
 
 const overview = ref<StatsOverview | null>(null)
 const trendPoints = ref<StatsTrendPoint[]>([])
@@ -24,8 +26,10 @@ const loading = ref(true)
 const refreshing = ref(false)
 const errorText = ref('')
 const updatedAt = ref('')
+const liveConnected = ref(false)
 
 let timer: ReturnType<typeof setInterval> | undefined
+let socket: Client | undefined
 
 const axisStyle = {
   axisLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.35)' } },
@@ -182,16 +186,41 @@ async function aggregateToday() {
   }
 }
 
+/** 收到推送帧：直接替换 KPI、热门目的地、环节耗时，趋势里今天那一点也跟着更新。 */
+function applyFrame(frame: RealtimeFrame) {
+  const daily = frame.overview.daily
+  overview.value = { ...daily, topCities: frame.overview.topCities }
+  topCities.value = frame.overview.topCities
+  agentPerf.value = frame.steps
+  const lastIndex = trendPoints.value.length - 1
+  if (lastIndex >= 0) {
+    trendPoints.value[lastIndex] = {
+      statDate: daily.statDate,
+      uv: daily.uv,
+      conversationCnt: daily.conversationCnt,
+      tripCnt: daily.tripCnt,
+      exportCnt: daily.exportCnt,
+      conversionRate: daily.conversionRate
+    }
+  }
+  updatedAt.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
+}
+
 onMounted(() => {
   void load()
-  // 小节奏轮询：提示条级别，不打断演示；后端有 60 秒缓存，不会把库打穿
-  timer = setInterval(() => void load(true), 30000)
+  // 兜底轮询：WebSocket 连不上时也不至于停在旧数据上
+  timer = setInterval(() => void load(true), 10000)
+  socket = createStatsRealtimeClient(applyFrame, (connected) => {
+    liveConnected.value = connected
+  })
+  socket.activate()
 })
 
 onBeforeUnmount(() => {
   if (timer) {
     clearInterval(timer)
   }
+  void socket?.deactivate()
 })
 </script>
 
@@ -203,6 +232,9 @@ onBeforeUnmount(() => {
         <h1 class="screen__title">今日系统运行概览</h1>
       </div>
       <div class="screen__tools">
+        <span class="screen__live" :class="{ 'screen__live--on': liveConnected }">
+          {{ liveConnected ? '实时推送中' : '轮询兜底' }}
+        </span>
         <span v-if="updatedAt" class="screen__time">更新于 {{ updatedAt }}</span>
         <button class="screen__btn" type="button" :disabled="refreshing" @click="aggregateToday">
           补算今天
@@ -260,7 +292,8 @@ onBeforeUnmount(() => {
     </div>
 
     <p class="screen__foot">
-      数据来自 stats_daily 汇总表，由定时任务按天聚合，读接口走 Redis 缓存（60s）；不实时扫业务表。
+      今天的数字实时计算：埋点落库后 2 秒内通过 WebSocket 推到这里；历史日期读 stats_daily
+      预聚合表，趋势图一次查询出全量，不扫业务表。
     </p>
   </section>
 </template>
@@ -307,6 +340,35 @@ onBeforeUnmount(() => {
 .screen__time {
   font-size: 12px;
   color: #93a8c4;
+}
+
+.screen__live {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  padding: 5px 12px;
+  border: 1px solid rgba(148, 163, 184, 0.4);
+  border-radius: 999px;
+  font-size: 12px;
+  color: #a9bbd4;
+}
+
+.screen__live::before {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #64748b;
+  content: '';
+}
+
+.screen__live--on {
+  border-color: rgba(34, 211, 238, 0.55);
+  color: #a5f3fc;
+}
+
+.screen__live--on::before {
+  background: #22d3ee;
+  box-shadow: 0 0 8px rgba(34, 211, 238, 0.9);
 }
 
 .screen__btn {

@@ -28,12 +28,12 @@ public class StatsAggregator {
     }
 
     /**
-     * 聚合某一天并覆盖写入汇总与榜单。
+     * 只计算结果、不写库，供大屏实时读取今天的数字。
      *
      * @param date 统计日期
-     * @return 聚合结果
+     * @return 汇总行 + 维度快照
      */
-    public StatsModels.Daily aggregate(LocalDate date) {
+    public Computed compute(LocalDate date) {
         LocalDateTime start = date.atStartOfDay();
         LocalDateTime end = start.plusDays(1);
         int newUsers = statsRepository.countNewUsers(start, end);
@@ -49,18 +49,44 @@ public class StatsAggregator {
         double conversionRate = conversations == 0 ? 0.0 : round(trips * 100.0 / conversations);
         StatsModels.Daily daily = new StatsModels.Daily(date, uv, newUsers, conversations, trips, exports,
                 trips, avgGenerateMs, toolSuccessRate, degraded, conversionRate);
-        statsRepository.replaceDaily(daily);
         List<StatsModels.RankItem> cities = statsRepository.rankEvents(
                 StatsModels.EVENT_TRIP_GENERATED, start, end, rankLimit);
-        statsRepository.replaceRank(date, StatsModels.DIM_CITY, cities);
         List<StatsModels.RankItem> exportForms = statsRepository.rankEvents(
                 StatsModels.EVENT_EXPORT_COMPLETED, start, end, rankLimit);
-        statsRepository.replaceRank(date, StatsModels.DIM_EXPORT_TYPE, exportForms);
-        statsRepository.replaceStepPerf(date, statsRepository.stepPerf(start, end, rankLimit));
-        return daily;
+        List<StatsModels.StepPerf> steps = statsRepository.stepPerf(start, end, rankLimit);
+        return new Computed(daily, cities, exportForms, steps);
+    }
+
+    /**
+     * 聚合某一天并覆盖写入汇总与榜单。
+     *
+     * @param date 统计日期
+     * @return 聚合结果
+     */
+    public StatsModels.Daily aggregate(LocalDate date) {
+        Computed computed = compute(date);
+        statsRepository.replaceDaily(computed.daily());
+        statsRepository.replaceRank(date, StatsModels.DIM_CITY, computed.cities());
+        statsRepository.replaceRank(date, StatsModels.DIM_EXPORT_TYPE, computed.exportForms());
+        statsRepository.replaceStepPerf(date, computed.steps());
+        return computed.daily();
     }
 
     private static double round(double value) {
         return Math.round(value * 100.0) / 100.0;
+    }
+
+    /**
+     * 计算结果快照。
+     *
+     * @param daily 当日汇总
+     * @param cities 热门目的地
+     * @param exportForms 导出格式分布
+     * @param steps 环节耗时
+     */
+    public record Computed(StatsModels.Daily daily,
+                           List<StatsModels.RankItem> cities,
+                           List<StatsModels.RankItem> exportForms,
+                           List<StatsModels.StepPerf> steps) {
     }
 }

@@ -23,6 +23,8 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        registry.addEndpoint("/ws").setAllowedOriginPatterns("http://localhost:5173");
+        // 本地开发端口可能被 vite 换号，这里放开 localhost / 127.0.0.1 的所有端口
+        registry.addEndpoint("/ws").setAllowedOriginPatterns(
+                "http://localhost:*", "http://127.0.0.1:*");
     }
 }
