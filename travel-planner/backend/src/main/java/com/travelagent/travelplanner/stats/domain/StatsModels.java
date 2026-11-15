@@ -93,6 +93,27 @@ public final class StatsModels {
     }
 
     /**
+     * 按事件类型汇总的一行：一条分组 SQL 就能同时拿到次数、成功数、降级数和平均耗时。
+     *
+     * @param eventType 事件类型
+     * @param totalCnt 事件总数
+     * @param successCnt 成功事件数
+     * @param degradedCnt 降级事件数
+     * @param avgMs 平均耗时（毫秒），该类事件没有耗时字段时为空
+     */
+    public record EventSummary(String eventType, int totalCnt, int successCnt, int degradedCnt, Integer avgMs) {
+    }
+
+    /**
+     * 当日用户汇总。
+     *
+     * @param newUserCnt 新增用户数
+     * @param activeUserCnt 活跃用户数
+     */
+    public record UserSummary(int newUserCnt, int activeUserCnt) {
+    }
+
+    /**
      * 埋点事件。
      *
      * @param eventType 事件类型

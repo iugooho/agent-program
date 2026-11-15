@@ -67,6 +67,7 @@ class StompHandshakeAuthInterceptorTest {
         assertThat(allowed).isTrue();
         assertThat(response.getStatus()).isEqualTo(HttpStatus.OK.value());
         assertThat(attributes).containsEntry(StompHandshakeAuthInterceptor.USER_ID_ATTRIBUTE, USER_ID);
+        assertThat(attributes).containsEntry(StompHandshakeAuthInterceptor.USER_ROLE_ATTRIBUTE, "ADMIN");
     }
 
     @Test

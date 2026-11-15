@@ -187,105 +187,46 @@ public interface StatsMapper {
             @Param("dimKey") String dimKey);
 
     /**
-     * 统计区间内新增用户数。
+     * 一条分组 SQL 汇总区间内各类事件：次数、成功数、降级数与平均耗时。
+     *
+     * <p>以前这里是 6 条独立的 count 查询，每次刷新快照要打 12 次数据库；
+     * 改成按 event_type 分组后，整份快照只要 5 条 SQL（2 条用户汇总 + 1 条事件汇总 + 2 条榜单）。</p>
      *
      * @param start 起始时间
      * @param end 结束时间
-     * @return 用户数
+     * @return 按事件类型的汇总行
      */
     @Select("""
-            SELECT COUNT(*)
+            SELECT event_type AS eventType,
+                   COUNT(*) AS totalCnt,
+                   SUM(CASE WHEN success = TRUE THEN 1 ELSE 0 END) AS successCnt,
+                   SUM(CASE WHEN degraded = TRUE THEN 1 ELSE 0 END) AS degradedCnt,
+                   AVG(duration_ms) AS avgMs
+            FROM stats_event
+            WHERE create_time >= #{start} AND create_time < #{end}
+            GROUP BY event_type
+            """)
+    List<StatsRows.EventSummaryRow> summarizeEvents(
+            @Param("start") LocalDateTime start,
+            @Param("end") LocalDateTime end);
+
+    /**
+     * 一条 SQL 同时拿到区间内的新增用户数与活跃用户数。
+     *
+     * @param start 起始时间
+     * @param end 结束时间
+     * @return 用户汇总行
+     */
+    @Select("""
+            SELECT COALESCE(SUM(CASE WHEN status <> 'DELETED'
+                                     AND create_time >= #{start} AND create_time < #{end}
+                                     THEN 1 ELSE 0 END), 0) AS newUserCnt,
+                   COALESCE(SUM(CASE WHEN last_login_time IS NOT NULL
+                                     AND last_login_time >= #{start} AND last_login_time < #{end}
+                                     THEN 1 ELSE 0 END), 0) AS activeUserCnt
             FROM users
-            WHERE status <> 'DELETED' AND create_time >= #{start} AND create_time < #{end}
             """)
-    int countNewUsers(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
-
-    /**
-     * 统计区间内活跃用户数。
-     *
-     * @param start 起始时间
-     * @param end 结束时间
-     * @return 用户数
-     */
-    @Select("""
-            SELECT COUNT(*)
-            FROM users
-            WHERE last_login_time IS NOT NULL AND last_login_time >= #{start} AND last_login_time < #{end}
-            """)
-    int countActiveUsers(@Param("start") LocalDateTime start, @Param("end") LocalDateTime end);
-
-    /**
-     * 统计区间内事件数量。
-     *
-     * @param eventType 事件类型
-     * @param start 起始时间
-     * @param end 结束时间
-     * @return 事件数
-     */
-    @Select("""
-            SELECT COUNT(*)
-            FROM stats_event
-            WHERE event_type = #{eventType} AND create_time >= #{start} AND create_time < #{end}
-            """)
-    int countEvents(
-            @Param("eventType") String eventType,
-            @Param("start") LocalDateTime start,
-            @Param("end") LocalDateTime end);
-
-    /**
-     * 统计区间内事件平均耗时。
-     *
-     * @param eventType 事件类型
-     * @param start 起始时间
-     * @param end 结束时间
-     * @return 平均耗时毫秒
-     */
-    @Select("""
-            SELECT COALESCE(AVG(duration_ms), 0)
-            FROM stats_event
-            WHERE event_type = #{eventType} AND duration_ms IS NOT NULL
-              AND create_time >= #{start} AND create_time < #{end}
-            """)
-    int averageDuration(
-            @Param("eventType") String eventType,
-            @Param("start") LocalDateTime start,
-            @Param("end") LocalDateTime end);
-
-    /**
-     * 统计区间内成功事件数。
-     *
-     * @param eventType 事件类型
-     * @param start 起始时间
-     * @param end 结束时间
-     * @return 成功次数
-     */
-    @Select("""
-            SELECT COUNT(*)
-            FROM stats_event
-            WHERE event_type = #{eventType} AND success = TRUE
-              AND create_time >= #{start} AND create_time < #{end}
-            """)
-    int countSuccess(
-            @Param("eventType") String eventType,
-            @Param("start") LocalDateTime start,
-            @Param("end") LocalDateTime end);
-
-    /**
-     * 统计区间内降级事件数。
-     *
-     * @param eventType 事件类型
-     * @param start 起始时间
-     * @param end 结束时间
-     * @return 降级次数
-     */
-    @Select("""
-            SELECT COUNT(*)
-            FROM stats_event
-            WHERE event_type = #{eventType} AND degraded = TRUE
-              AND create_time >= #{start} AND create_time < #{end}
-            """)
-    int countDegraded(
-            @Param("eventType") String eventType,
+    StatsRows.UserSummaryRow summarizeUsers(
             @Param("start") LocalDateTime start,
             @Param("end") LocalDateTime end);
 

@@ -1,11 +1,16 @@
 import { Client, type IMessage, type StompSubscription } from '@stomp/stompjs'
 
-/** 建立 STOMP 连接：断线自动重连，间隔 5 秒。 */
-export function createRealtimeClient(brokerURL: string, token?: string): Client {
+/**
+ * 行程主题用的 STOMP 客户端：断线自动重连，间隔 5 秒。
+ *
+ * <p>浏览器的 WebSocket 带不了 Authorization 头，后端握手只认 `/ws?token=`，
+ * 所以这里把 token 拼进地址，不要用 connectHeaders（那样会被握手拦截器拒成 401）。</p>
+ */
+export function createRealtimeClient(brokerURL: string, token: string): Client {
+  const separator = brokerURL.includes('?') ? '&' : '?'
   return new Client({
-    brokerURL,
-    reconnectDelay: 5000,
-    connectHeaders: token ? { Authorization: `Bearer ${token}` } : {}
+    brokerURL: `${brokerURL}${separator}token=${encodeURIComponent(token)}`,
+    reconnectDelay: 5000
   })
 }
 

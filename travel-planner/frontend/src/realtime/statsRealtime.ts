@@ -37,6 +37,9 @@ export function statsBrokerUrl(token: string): string {
 /**
  * 建立大屏用的 STOMP 连接，断线 3 秒后自动重连；onStatus 用来在界面上显示「实时/离线」。
  * 没登录（拿不到 token）时返回 null，页面就只走 REST 轮询。
+ *
+ * <p>重连前会重新读一次 token：token 过期后用户重新登录，下一次重连就能拿到新的；
+ * 订阅被后端拒绝（例如不是管理员）时按离线处理，页面自动退回轮询。</p>
  */
 export function createStatsRealtimeClient(
   onFrame: (frame: RealtimeFrame) => void,
@@ -49,6 +52,12 @@ export function createStatsRealtimeClient(
   const client = new Client({
     brokerURL: statsBrokerUrl(token),
     reconnectDelay: 3000,
+    beforeConnect: () => {
+      const latest = getAccessToken()
+      if (latest) {
+        client.brokerURL = statsBrokerUrl(latest)
+      }
+    },
     onConnect: () => {
       onStatus?.(true)
       client.subscribe(STATS_REALTIME_TOPIC, (message: IMessage) => {
@@ -58,6 +67,10 @@ export function createStatsRealtimeClient(
           // 单帧解析失败不影响后续推送
         }
       })
+    },
+    onStompError: () => {
+      // 后端拒绝订阅（权限不足等）时不要假装还连着
+      onStatus?.(false)
     },
     onWebSocketClose: () => {
       onStatus?.(false)

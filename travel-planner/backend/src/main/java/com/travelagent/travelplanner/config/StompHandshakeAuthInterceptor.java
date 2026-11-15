@@ -30,6 +30,9 @@ public class StompHandshakeAuthInterceptor implements HandshakeInterceptor {
     /** 放进行程推送会话属性里的键，后续订阅校验可以直接读。 */
     public static final String USER_ID_ATTRIBUTE = "wsUserId";
 
+    /** 登录用户的主角色，订阅级授权用它判断能不能看后台统计主题。 */
+    public static final String USER_ROLE_ATTRIBUTE = "wsUserRole";
+
     private final TokenService tokenService;
     private final boolean authEnabled;
 
@@ -60,6 +63,7 @@ public class StompHandshakeAuthInterceptor implements HandshakeInterceptor {
         try {
             AccessTokenClaims claims = tokenService.validateAccessToken(token);
             attributes.put(USER_ID_ATTRIBUTE, claims.userId());
+            attributes.put(USER_ROLE_ATTRIBUTE, claims.role());
             return true;
         } catch (RuntimeException exception) {
             log.warn("WebSocket 握手被拒：token 无效（{}）", exception.getMessage());

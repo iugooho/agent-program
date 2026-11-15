@@ -41,6 +41,7 @@ GET /api/v1/admin/stats/*（趋势、历史）                前端 DashboardVi
 | --- | --- | --- |
 | 写入 | 埋点直接落 `stats_event`（不开队列时同步插入） | 事件产生即刻可查 |
 | 今天的读 | `StatsService` 取「当天快照」：先读 Redis 缓存，没有就抢计算锁算一次，把 `daily + cities + exportForms + steps` 一起缓存 2 秒 | 同一 2 秒窗口内最多算一次，四个读入口共享同一份数字 |
+| 算一次要几条 SQL | 用户汇总 1 条 + 事件汇总 1 条（按 `event_type` 分组算次数/成功/降级/平均耗时）+ 热门目的地 1 条 + 导出分布 1 条 + 环节耗时 1 条，共 5 条 | 以前是 12 条独立查询，2 秒一次的打点成本降了一半多 |
 | 推送 | `StatsRealtimePublisher` 每 2 秒把一帧 `{ts, overview, steps}` 推到 `/topic/stats/realtime` | 大屏不用刷新，数字自己跳 |
 | 前端 | `src/realtime/statsRealtime.ts` 建 STOMP 连接并订阅；收到帧就替换 KPI、热门目的地、环节耗时，趋势最后一点同步更新 | 视觉上是「实时」，无轮询延迟 |
 | 兜底 | 前端保留 10 秒一次的 REST 轮询，但只在没连上推送时才跑 | WebSocket 断了也不会停在旧数据，同时不重复请求 |
@@ -70,11 +71,13 @@ $ redis-cli keys "stats:lock:*"
 
 Redis 没开时（`APP_AUTH_REDIS_ENABLED=false`）`SimpleRedisClient` 不是 Bean，`StatsCache` 用 `ObjectProvider` 拿不到就静默跳过：缓存和锁全部退化为直读数据库，功能照样可用，只是并发高时会重复计算。
 
-### WebSocket 握手鉴权
+### WebSocket 握手鉴权与订阅授权
 
-浏览器 WebSocket API 带不了 `Authorization` 头，所以大屏连接时把 accessToken 放在查询参数：`ws://127.0.0.1:8080/ws?token=<accessToken>`，由 `StompHandshakeAuthInterceptor` 用 `TokenService.validateAccessToken` 校验，不通过直接回 401，连接建立不起来。前端 `getAccessToken()` 拿不到 token 时干脆不建连，页面退回轮询。
+浏览器 WebSocket API 带不了 `Authorization` 头，所以大屏连接时把 accessToken 放在查询参数：`ws://127.0.0.1:8080/ws?token=<accessToken>`，由 `StompHandshakeAuthInterceptor` 用 `TokenService.validateAccessToken` 校验，不通过直接回 401，连接建立不起来。前端 `getAccessToken()` 拿不到 token 时干脆不建连，页面退回轮询；每次自动重连前都会重新读一次 token，用户重新登录后能接上，订阅被拒时按离线处理、转回轮询。
 
-`SecurityConfig` 里 `"/ws"` 仍然是 `permitAll`，因为 Spring Security 的过滤链跑在握手之前、拿不到查询参数里的 token；真正的身份校验放在握手拦截器里。联调第三方客户端嫌麻烦可以 `APP_WS_AUTH_ENABLED=false` 临时关掉。
+握手只解决「你是谁」，`StompSubscriptionAuthInterceptor` 再解决「你能看哪个主题」：客户端发上来的 `SUBSCRIBE` 帧会经过它，`/topic/stats/**` 只有 `ADMIN` / `SUPER_ADMIN` 能订阅，普通用户订阅会被拒（Spring 回一帧 ERROR）。这样推送的权限和 REST 的 `hasAnyRole("ADMIN","SUPER_ADMIN")` 对齐，不会出现「接口要管理员、推送谁都能看」。行程主题 `/topic/trips/**` 不受这条限制。
+
+`SecurityConfig` 里 `"/ws"` 仍然是 `permitAll`，因为 Spring Security 的过滤链跑在握手之前、拿不到查询参数里的 token；真正的身份校验放在握手拦截器里。联调第三方客户端嫌麻烦可以 `APP_WS_AUTH_ENABLED=false` 临时关掉（握手和订阅两层同时失效）。
 
 ### 埋点来源（两个切面，都不改业务类的构造参数）
 
@@ -117,7 +120,8 @@ Redis 没开时（`APP_AUTH_REDIS_ENABLED=false`）`SimpleRedisClient` 不是 Be
 | `APP_STATS_REALTIME_CACHE_TTL` | `2s` | 当天快照的缓存有效期，也是推送刷新的节奏 |
 | `APP_STATS_REALTIME_ENABLED` | `true` | 是否开启 WebSocket 推送 |
 | `APP_STATS_REALTIME_INTERVAL_MS` | `2000` | 推送间隔（毫秒） |
-| `APP_WS_AUTH_ENABLED` | `true` | WebSocket 握手是否校验 JWT，联调时可临时关掉 |
+| `APP_WS_AUTH_ENABLED` | `true` | WebSocket 握手鉴权与订阅授权总开关，联调时可临时关掉 |
+| `APP_SCHEDULING_POOL_SIZE` | `2` | 定时任务线程数，推送和聚合各占一个，互不阻塞 |
 | `APP_AUTH_REDIS_ENABLED` | `true` | 是否连 Redis；关掉则缓存与锁全部退化为直读数据库 |
 | `APP_REDIS_HOST/PORT` | `127.0.0.1:6379` | Redis 连接 |
 | `APP_STATS_CACHE_TTL` | `60s` | 通用缓存有效期（预聚合结果用这个） |
@@ -204,7 +208,7 @@ const WS = require('ws');
 
 本机实测（2026-11-15，Redis 已开）：登录后读 `overview` 得到 `tripCnt=0`；不带 token 连 `/ws` 返回 `401`；带 token 连上后 2 秒内收到第一帧；调一次 `/trips/plan` 生成去西安的行程、**不调 aggregate**，3.5 秒后 `overview` 已是 `tripCnt=1`、`topCities=[西安:1]`，推送帧里 `tripCnt` 也变 1；`redis-cli keys "stats:*"` 能看到 `stats:snapshot:2026-11-15`，`ttl` 为 2 秒，`stats:lock:*` 为空（算完即释放）。
 
-并发实测（100 并发 × 5 轮 = 500 次 `GET /overview`，前端 node 脚本直连）：**500 次全部 `code=0`**，单轮总耗时 376ms → 112ms → 85ms → 81ms → 75ms，P50=74ms、P95=367ms（第一轮含首次计算）、MAX=375ms，满足「首屏 < 1s」。压测时记得把限流调高，否则会被 429 挡住：`APP_RATE_LIMIT_GENERAL=100000`（默认 120/分钟，连同一次压测都会触发 `code=1012 请求过于频繁`）。
+并发实测（100 并发 × 5 轮 = 500 次 `GET /overview`，前端 node 脚本直连）：**500 次全部 `code=0`**，单轮总耗时 368ms → 154ms → 161ms → 141ms → 121ms，P50=124ms、P95=321ms、MAX=359ms，满足「首屏 < 1s」。压测时记得把限流调高，否则会被 429 挡住：`APP_RATE_LIMIT_GENERAL=100000`（默认 120/分钟，连同一次压测都会触发 `code=1012 请求过于频繁`）。
 
 Windows 上没装 Docker 也能跑 Redis：解压官方 Windows 便携版后 `redis-server.exe --port 6379 --save "" --appendonly no`，再 `redis-cli.exe ping` 看到 `PONG` 即可；后端启动命令保持上面那样，把 `APP_AUTH_REDIS_ENABLED` 设成 `true`。
 
@@ -231,5 +235,5 @@ APP_STATS_MQ_ENABLED=true mvn -B -f travel-planner/backend/pom.xml spring-boot:r
 - `conversionRate` 的口径是「当日行程数 ÷ 当日会话数 × 100」，会话数为 0 时记 0；所以冒烟只调行程生成、不创建会话时，这个指标会一直是 0.0，不是算错。
 - 大屏打出来的 chunk 是 552 kB（gzip 185 kB），大头是 echarts 和 STOMP 客户端；已经按路由懒加载，首屏不受影响。如果后面还要抠首屏时间，可以把 echarts 换成按需引入具体图表类型。
 - 推送目前是「全量帧」：一帧里带总览 + 六个环节，2 秒一次，单机演示和压测都够用；真要接生产大屏，可以改成按订阅频道分片、或者只在数据变化时推增量。
-- WebSocket 握手只校验「token 是否有效」，还没校验「这个人能不能看这个主题」：`/topic/trips/{tripId}` 这类带业务归属的主题，严格做法是在订阅阶段按 `tripId` 校验归属人，目前项目还没做到这一步（大屏主题是公共汇总数据，不受影响）。
+- WebSocket 两层鉴权都做了：握手校验 token，订阅校验角色；但还没做到「按 tripId 校验归属人」，`/topic/trips/{tripId}` 目前只要有登录态就能订阅，严格做法要在订阅阶段按 tripId 查一次归属人。大屏主题是公共汇总数据，不受影响。
 - `SimpleRedisClient` 每条命令都新建一次 TCP 短连接，低频认证场景够用；如果大屏并发再上一个量级，应换成连接池（Lettuce 或 Jedis），这一条留作后续优化项。

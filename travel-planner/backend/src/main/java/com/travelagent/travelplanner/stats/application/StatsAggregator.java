@@ -5,6 +5,9 @@ import com.travelagent.travelplanner.stats.domain.StatsRepository;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -12,6 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 /** 按天聚合：把 stats_event 与用户表算成大屏要用的汇总行，重跑幂等。 */
 @Service
 public class StatsAggregator {
+
+    /** 当天没有某类事件时的占位汇总，字段全 0。 */
+    private static final StatsModels.EventSummary EMPTY_SUMMARY =
+            new StatsModels.EventSummary("", 0, 0, 0, null);
 
     private final StatsRepository statsRepository;
     private final int rankLimit;
@@ -31,25 +38,29 @@ public class StatsAggregator {
     /**
      * 只计算结果、不写库，供大屏实时读取今天的数字。
      *
+     * <p>用户汇总和事件汇总各用一条分组 SQL 拿到，整份快照只有 5 次数据库往返，
+     * 2 秒一次的推送才不会把数据库打满。</p>
+     *
      * @param date 统计日期
      * @return 汇总行 + 维度快照
      */
     public Computed compute(LocalDate date) {
         LocalDateTime start = date.atStartOfDay();
         LocalDateTime end = start.plusDays(1);
-        int newUsers = statsRepository.countNewUsers(start, end);
-        int uv = statsRepository.countActiveUsers(start, end);
-        int conversations = statsRepository.countEvents(StatsModels.EVENT_CONVERSATION_CREATED, start, end);
-        int trips = statsRepository.countEvents(StatsModels.EVENT_TRIP_GENERATED, start, end);
-        int exports = statsRepository.countEvents(StatsModels.EVENT_EXPORT_COMPLETED, start, end);
-        int avgGenerateMs = statsRepository.averageDuration(StatsModels.EVENT_TRIP_GENERATED, start, end);
-        int toolTotal = statsRepository.countEvents(StatsModels.EVENT_TOOL_CALLED, start, end);
-        int toolSuccess = statsRepository.countSuccess(StatsModels.EVENT_TOOL_CALLED, start, end);
-        int degraded = statsRepository.countDegraded(StatsModels.EVENT_TOOL_CALLED, start, end);
-        double toolSuccessRate = toolTotal == 0 ? 0.0 : round(toolSuccess * 100.0 / toolTotal);
-        double conversionRate = conversations == 0 ? 0.0 : round(trips * 100.0 / conversations);
-        StatsModels.Daily daily = new StatsModels.Daily(date, uv, newUsers, conversations, trips, exports,
-                trips, avgGenerateMs, toolSuccessRate, degraded, conversionRate);
+        StatsModels.UserSummary users = statsRepository.summarizeUsers(start, end);
+        Map<String, StatsModels.EventSummary> events = statsRepository.summarizeEvents(start, end).stream()
+                .collect(Collectors.toMap(StatsModels.EventSummary::eventType, Function.identity()));
+        StatsModels.EventSummary conversations = summaryOf(events, StatsModels.EVENT_CONVERSATION_CREATED);
+        StatsModels.EventSummary trips = summaryOf(events, StatsModels.EVENT_TRIP_GENERATED);
+        StatsModels.EventSummary exports = summaryOf(events, StatsModels.EVENT_EXPORT_COMPLETED);
+        StatsModels.EventSummary tools = summaryOf(events, StatsModels.EVENT_TOOL_CALLED);
+        int avgGenerateMs = trips.avgMs() == null ? 0 : trips.avgMs();
+        double toolSuccessRate = tools.totalCnt() == 0 ? 0.0 : round(tools.successCnt() * 100.0 / tools.totalCnt());
+        double conversionRate = conversations.totalCnt() == 0
+                ? 0.0 : round(trips.totalCnt() * 100.0 / conversations.totalCnt());
+        StatsModels.Daily daily = new StatsModels.Daily(date, users.activeUserCnt(), users.newUserCnt(),
+                conversations.totalCnt(), trips.totalCnt(), exports.totalCnt(), trips.totalCnt(),
+                avgGenerateMs, toolSuccessRate, tools.degradedCnt(), conversionRate);
         List<StatsModels.RankItem> cities = statsRepository.rankEvents(
                 StatsModels.EVENT_TRIP_GENERATED, start, end, rankLimit);
         List<StatsModels.RankItem> exportForms = statsRepository.rankEvents(
@@ -78,6 +89,11 @@ public class StatsAggregator {
 
     private static double round(double value) {
         return Math.round(value * 100.0) / 100.0;
+    }
+
+    /** 取某一类事件的汇总，当天没有这类事件时用全 0 占位，避免到处判空。 */
+    private static StatsModels.EventSummary summaryOf(Map<String, StatsModels.EventSummary> events, String eventType) {
+        return events.getOrDefault(eventType, EMPTY_SUMMARY);
     }
 
     /**

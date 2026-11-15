@@ -190,8 +190,11 @@ public class StatsService {
                     return cached;
                 }
             }
-            // 等不到说明算的那台机器也慢了，这里自己算一次，宁可多算也不让接口等超时
-            return computeSnapshot(date);
+            // 等不到说明算的那台机器也慢了，这里自己算一次，宁可多算也不让接口等超时；
+            // 算完照样写缓存（后写覆盖同值无害），免得下一批请求又全部重算
+            Snapshot fallback = computeSnapshot(date);
+            writeSnapshot(cacheKey, fallback);
+            return fallback;
         }
         try {
             cached = readSnapshot(cacheKey);

@@ -75,62 +75,22 @@ public interface StatsRepository {
     void insertEvent(StatsModels.Event event);
 
     /**
-     * 统计区间内新增用户数。
+     * 一条 SQL 汇总区间内各类事件（次数、成功数、降级数、平均耗时）。
      *
      * @param start 起始时间（含）
      * @param end 结束时间（不含）
-     * @return 用户数
+     * @return 按事件类型的汇总，没有的那类事件不出现
      */
-    int countNewUsers(LocalDateTime start, LocalDateTime end);
+    List<StatsModels.EventSummary> summarizeEvents(LocalDateTime start, LocalDateTime end);
 
     /**
-     * 统计区间内活跃用户数。
+     * 一条 SQL 汇总区间内的新增用户与活跃用户。
      *
      * @param start 起始时间（含）
      * @param end 结束时间（不含）
-     * @return 用户数
+     * @return 用户汇总
      */
-    int countActiveUsers(LocalDateTime start, LocalDateTime end);
-
-    /**
-     * 统计区间内某类事件数量。
-     *
-     * @param eventType 事件类型
-     * @param start 起始时间（含）
-     * @param end 结束时间（不含）
-     * @return 事件数
-     */
-    int countEvents(String eventType, LocalDateTime start, LocalDateTime end);
-
-    /**
-     * 统计区间内某类事件的平均耗时。
-     *
-     * @param eventType 事件类型
-     * @param start 起始时间（含）
-     * @param end 结束时间（不含）
-     * @return 平均耗时毫秒，没有数据时返回 0
-     */
-    int averageDuration(String eventType, LocalDateTime start, LocalDateTime end);
-
-    /**
-     * 统计区间内某类事件成功次数。
-     *
-     * @param eventType 事件类型
-     * @param start 起始时间（含）
-     * @param end 结束时间（不含）
-     * @return 成功次数
-     */
-    int countSuccess(String eventType, LocalDateTime start, LocalDateTime end);
-
-    /**
-     * 统计区间内某类事件降级次数。
-     *
-     * @param eventType 事件类型
-     * @param start 起始时间（含）
-     * @param end 结束时间（不含）
-     * @return 降级次数
-     */
-    int countDegraded(String eventType, LocalDateTime start, LocalDateTime end);
+    StatsModels.UserSummary summarizeUsers(LocalDateTime start, LocalDateTime end);
 
     /**
      * 按维度分组统计某类事件。

@@ -33,6 +33,12 @@ spring:
     username: ${APP_RABBITMQ_USERNAME:guest}
     password: ${APP_RABBITMQ_PASSWORD:guest}
     connection-timeout: ${APP_RABBITMQ_CONNECT_TIMEOUT:10s}
+  task:
+    scheduling:
+      pool:
+        # 默认只有 1 个调度线程；2 秒一次的推送和 5 分钟一次的聚会不会互相堵住
+        size: ${APP_SCHEDULING_POOL_SIZE:2}
+      thread-name-prefix: stats-sched-
 
 app:
   bootstrap-admin:

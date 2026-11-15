@@ -74,4 +74,30 @@ public final class StatsRows {
      */
     public record StepRow(String dimKey, int cnt, Double avgMs) {
     }
+
+    /**
+     * 按事件类型汇总的查询行。
+     *
+     * @param eventType 事件类型
+     * @param totalCnt 事件总数
+     * @param successCnt 成功事件数
+     * @param degradedCnt 降级事件数
+     * @param avgMs 平均耗时，可为空
+     */
+    public record EventSummaryRow(
+            String eventType,
+            long totalCnt,
+            long successCnt,
+            long degradedCnt,
+            Double avgMs) {
+    }
+
+    /**
+     * 用户汇总的查询行。
+     *
+     * @param newUserCnt 新增用户数
+     * @param activeUserCnt 活跃用户数
+     */
+    public record UserSummaryRow(long newUserCnt, long activeUserCnt) {
+    }
 }

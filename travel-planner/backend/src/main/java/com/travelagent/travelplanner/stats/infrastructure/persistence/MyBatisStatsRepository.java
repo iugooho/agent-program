@@ -91,33 +91,21 @@ public class MyBatisStatsRepository implements StatsRepository {
     }
 
     @Override
-    public int countNewUsers(LocalDateTime start, LocalDateTime end) {
-        return statsMapper.countNewUsers(start, end);
+    public List<StatsModels.EventSummary> summarizeEvents(LocalDateTime start, LocalDateTime end) {
+        return statsMapper.summarizeEvents(start, end).stream()
+                .map(row -> new StatsModels.EventSummary(row.eventType(), (int) row.totalCnt(),
+                        (int) row.successCnt(), (int) row.degradedCnt(),
+                        row.avgMs() == null ? null : (int) Math.round(row.avgMs())))
+                .toList();
     }
 
     @Override
-    public int countActiveUsers(LocalDateTime start, LocalDateTime end) {
-        return statsMapper.countActiveUsers(start, end);
-    }
-
-    @Override
-    public int countEvents(String eventType, LocalDateTime start, LocalDateTime end) {
-        return statsMapper.countEvents(eventType, start, end);
-    }
-
-    @Override
-    public int averageDuration(String eventType, LocalDateTime start, LocalDateTime end) {
-        return statsMapper.averageDuration(eventType, start, end);
-    }
-
-    @Override
-    public int countSuccess(String eventType, LocalDateTime start, LocalDateTime end) {
-        return statsMapper.countSuccess(eventType, start, end);
-    }
-
-    @Override
-    public int countDegraded(String eventType, LocalDateTime start, LocalDateTime end) {
-        return statsMapper.countDegraded(eventType, start, end);
+    public StatsModels.UserSummary summarizeUsers(LocalDateTime start, LocalDateTime end) {
+        StatsRows.UserSummaryRow row = statsMapper.summarizeUsers(start, end);
+        if (row == null) {
+            return new StatsModels.UserSummary(0, 0);
+        }
+        return new StatsModels.UserSummary((int) row.newUserCnt(), (int) row.activeUserCnt());
     }
 
     @Override
