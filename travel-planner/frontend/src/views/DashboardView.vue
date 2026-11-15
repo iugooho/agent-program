@@ -29,7 +29,7 @@ const updatedAt = ref('')
 const liveConnected = ref(false)
 
 let timer: ReturnType<typeof setInterval> | undefined
-let socket: Client | undefined
+let socket: Client | null = null
 
 const axisStyle = {
   axisLine: { lineStyle: { color: 'rgba(148, 163, 184, 0.35)' } },
@@ -188,19 +188,19 @@ async function aggregateToday() {
 
 /** 收到推送帧：直接替换 KPI、热门目的地、环节耗时，趋势里今天那一点也跟着更新。 */
 function applyFrame(frame: RealtimeFrame) {
-  const daily = frame.overview.daily
-  overview.value = { ...daily, topCities: frame.overview.topCities }
-  topCities.value = frame.overview.topCities
+  const day = frame.overview
+  overview.value = { ...day }
+  topCities.value = day.topCities
   agentPerf.value = frame.steps
   const lastIndex = trendPoints.value.length - 1
   if (lastIndex >= 0) {
     trendPoints.value[lastIndex] = {
-      statDate: daily.statDate,
-      uv: daily.uv,
-      conversationCnt: daily.conversationCnt,
-      tripCnt: daily.tripCnt,
-      exportCnt: daily.exportCnt,
-      conversionRate: daily.conversionRate
+      statDate: day.statDate,
+      uv: day.uv,
+      conversationCnt: day.conversationCnt,
+      tripCnt: day.tripCnt,
+      exportCnt: day.exportCnt,
+      conversionRate: day.conversionRate
     }
   }
   updatedAt.value = new Date().toLocaleTimeString('zh-CN', { hour12: false })
@@ -208,12 +208,16 @@ function applyFrame(frame: RealtimeFrame) {
 
 onMounted(() => {
   void load()
-  // 兜底轮询：WebSocket 连不上时也不至于停在旧数据上
-  timer = setInterval(() => void load(true), 10000)
+  // 兜底轮询：只在没连上 WebSocket 时跑，连上了就完全交给推送，不重复请求
+  timer = setInterval(() => {
+    if (!liveConnected.value) {
+      void load(true)
+    }
+  }, 10000)
   socket = createStatsRealtimeClient(applyFrame, (connected) => {
     liveConnected.value = connected
   })
-  socket.activate()
+  socket?.activate()
 })
 
 onBeforeUnmount(() => {
@@ -292,8 +296,8 @@ onBeforeUnmount(() => {
     </div>
 
     <p class="screen__foot">
-      今天的数字实时计算：埋点落库后 2 秒内通过 WebSocket 推到这里；历史日期读 stats_daily
-      预聚合表，趋势图一次查询出全量，不扫业务表。
+      今天的数字实时计算：埋点落库后 2 秒内通过 WebSocket 推到这里（连接需登录态，握手校验 JWT）；
+      当天快照进 Redis 缓存 2 秒，历史日期读 stats_daily 预聚合表，趋势图一次查询出全量。
     </p>
   </section>
 </template>

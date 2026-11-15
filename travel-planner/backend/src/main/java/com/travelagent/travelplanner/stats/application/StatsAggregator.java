@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 /** 按天聚合：把 stats_event 与用户表算成大屏要用的汇总行，重跑幂等。 */
 @Service
@@ -60,9 +61,12 @@ public class StatsAggregator {
     /**
      * 聚合某一天并覆盖写入汇总与榜单。
      *
+     * <p>四张写入放同一个事务里，中途失败整体回滚，不会留下「汇总换了、榜单还是旧的」的半截数据。</p>
+     *
      * @param date 统计日期
      * @return 聚合结果
      */
+    @Transactional(rollbackFor = Exception.class)
     public StatsModels.Daily aggregate(LocalDate date) {
         Computed computed = compute(date);
         statsRepository.replaceDaily(computed.daily());

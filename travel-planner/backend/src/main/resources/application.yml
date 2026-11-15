@@ -111,6 +111,9 @@ app:
       exchange: ${APP_STATS_MQ_EXCHANGE:stats.events}
       queue: ${APP_STATS_MQ_QUEUE:stats.events.queue}
       routing-key: ${APP_STATS_MQ_ROUTING_KEY:stats.event}
+  ws:
+    # WebSocket 握手是否校验 JWT；联调第三方客户端时可以先关掉
+    auth-enabled: ${APP_WS_AUTH_ENABLED:true}
 
 management:
   endpoints:

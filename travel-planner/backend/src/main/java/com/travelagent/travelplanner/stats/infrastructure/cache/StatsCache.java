@@ -96,14 +96,25 @@ public class StatsCache {
      * @return true 表示抢到锁；Redis 不可用时返回 true，退化为单机串行
      */
     public boolean tryLock(String key) {
+        return tryLock(key, lockTtl);
+    }
+
+    /**
+     * 按指定有效期抢占锁，短任务用短锁，避免进程挂掉后锁还压着。
+     *
+     * @param key 锁键
+     * @param ttl 锁的有效期
+     * @return true 表示抢到锁；Redis 不可用时返回 true
+     */
+    public boolean tryLock(String key, Duration ttl) {
         SimpleRedisClient client = client();
         if (client == null) {
             return true;
         }
         try {
-            return client.setIfAbsent(key, instanceId, lockTtl);
+            return client.setIfAbsent(key, instanceId, ttl);
         } catch (RuntimeException exception) {
-            log.warn("抢占统计聚合锁失败，key={}，原因={}", key, exception.getMessage());
+            log.warn("抢占统计锁失败，key={}，原因={}", key, exception.getMessage());
             return true;
         }
     }

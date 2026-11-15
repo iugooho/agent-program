@@ -59,8 +59,8 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
-                                // 大屏的 STOMP 握手：浏览器 WebSocket 带不了 Authorization 头，握手阶段先放行，
-                                // 订阅的业务数据只读且不含个人信息，演示环境够用；上线前应换成握手校验 JWT
+                                // 浏览器 WebSocket 带不了 Authorization 头，所以 /ws 在这层放行，
+                                // 真正的身份校验在 StompHandshakeAuthInterceptor 里做（token 放查询参数）
                                 "/ws",
                                 "/error")
                         .permitAll()

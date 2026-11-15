@@ -18,13 +18,24 @@ import org.springframework.stereotype.Service;
 /**
  * 大屏读服务。
  *
- * <p>今天的数字实时算：直接从 stats_event 现统计，配一个两三秒的短缓存挡住并发；
- * 历史日期读 stats_daily 汇总表，保证趋势图一次查询就出，不扫全表。</p>
+ * <p>今天的数字实时算：直接从 stats_event 现统计，结果放进 2 秒短缓存。
+ * 总览、榜单、环节耗时和 WebSocket 推送共用同一份快照，所以同一时刻最多只算一次。</p>
+ *
+ * <p>并发保护用 Redis 锁做 single-flight：缓存失效瞬间涌进来的请求，只有一个去算，
+ * 其余等 60 毫秒重读缓存；等不到就自己算，宁可多算一次也不让接口卡住。</p>
  */
 @Service
 public class StatsService {
 
     private static final Logger log = LoggerFactory.getLogger(StatsService.class);
+
+    /** 单次快照计算的锁有效期，计算只要几毫秒，10 秒足够，进程挂掉也不会长期占锁。 */
+    private static final Duration SNAPSHOT_LOCK_TTL = Duration.ofSeconds(10);
+
+    /** 抢不到计算锁时，最多等 4 次、每次 60 毫秒，共约 240 毫秒。 */
+    private static final int SNAPSHOT_WAIT_TIMES = 4;
+
+    private static final long SNAPSHOT_WAIT_MILLIS = 60L;
 
     private final StatsRepository statsRepository;
     private final StatsAggregator statsAggregator;
@@ -38,10 +49,10 @@ public class StatsService {
      *
      * @param statsRepository 统计仓储
      * @param statsAggregator 聚合器
-     * @param statsCache 缓存
+     * @param statsCache 缓存与锁
      * @param objectMapper JSON 工具
      * @param rankLimit 榜单条数上限
-     * @param realtimeCacheTtl 当天实时结果的缓存有效期
+     * @param realtimeCacheTtl 当天实时快照的缓存有效期
      */
     public StatsService(StatsRepository statsRepository,
                         StatsAggregator statsAggregator,
@@ -63,24 +74,8 @@ public class StatsService {
      * @return 当天汇总与热门目的地
      */
     public StatsOverview overview() {
-        LocalDate today = LocalDate.now();
-        String cacheKey = "stats:realtime:" + today;
-        String cached = statsCache.getRaw(cacheKey);
-        if (cached != null) {
-            try {
-                return objectMapper.readValue(cached, StatsOverview.class);
-            } catch (JsonProcessingException exception) {
-                log.warn("实时统计缓存解析失败，改为现算：{}", exception.getMessage());
-            }
-        }
-        StatsAggregator.Computed computed = statsAggregator.compute(today);
-        StatsOverview overview = new StatsOverview(computed.daily(), computed.cities());
-        try {
-            statsCache.putRaw(cacheKey, objectMapper.writeValueAsString(overview), realtimeCacheTtl);
-        } catch (JsonProcessingException exception) {
-            log.warn("实时统计结果序列化失败，跳过缓存：{}", exception.getMessage());
-        }
-        return overview;
+        Snapshot snapshot = snapshot(LocalDate.now());
+        return new StatsOverview(snapshot.daily(), snapshot.cities());
     }
 
     /**
@@ -94,7 +89,7 @@ public class StatsService {
         LocalDate to = LocalDate.now();
         LocalDate from = to.minusDays(span - 1L);
         List<StatsModels.TrendPoint> rows = statsRepository.findTrend(from, to);
-        StatsModels.Daily todayDaily = statsAggregator.compute(to).daily();
+        StatsModels.Daily todayDaily = snapshot(to).daily();
         List<StatsModels.TrendPoint> filled = new ArrayList<>(span);
         for (int index = 0; index < span; index++) {
             LocalDate date = from.plusDays(index);
@@ -125,12 +120,12 @@ public class StatsService {
      */
     public List<StatsModels.RankItem> rank(String dimType, int limit) {
         int size = limit <= 0 ? rankLimit : Math.min(limit, rankLimit);
-        StatsAggregator.Computed computed = statsAggregator.compute(LocalDate.now());
+        Snapshot snapshot = snapshot(LocalDate.now());
         if (StatsModels.DIM_CITY.equals(dimType)) {
-            return trim(computed.cities(), size);
+            return trim(snapshot.cities(), size);
         }
         if (StatsModels.DIM_EXPORT_TYPE.equals(dimType)) {
-            return trim(computed.exportForms(), size);
+            return trim(snapshot.exportForms(), size);
         }
         return List.of();
     }
@@ -143,24 +138,25 @@ public class StatsService {
      */
     public List<StatsModels.StepPerf> stepPerf(int limit) {
         int size = limit <= 0 ? rankLimit : Math.min(limit, rankLimit);
-        List<StatsModels.StepPerf> steps = statsAggregator.compute(LocalDate.now()).steps();
+        List<StatsModels.StepPerf> steps = snapshot(LocalDate.now()).steps();
         return steps.size() <= size ? steps : steps.subList(0, size);
     }
 
     /**
      * 实时推送用的一帧数据：总览 + 环节耗时 + 生成时间。
      *
-     * <p>字段名和 /overview、/agent-perf 两个接口保持一致，前端同一套解析逻辑能吃两种来源。</p>
+     * <p>字段名和 /overview、/agent-perf 两个接口保持一致，前端同一套解析逻辑能吃两种来源，
+     * 而且和这两个接口共用同一份快照，不会一次推送多算一遍。</p>
      *
      * @return 推送帧
      */
     public RealtimeFrame realtimeFrame() {
-        StatsAggregator.Computed computed = statsAggregator.compute(LocalDate.now());
-        StatsModels.Daily daily = computed.daily();
-        List<FrameRank> cities = computed.cities().stream()
+        Snapshot snapshot = snapshot(LocalDate.now());
+        StatsModels.Daily daily = snapshot.daily();
+        List<FrameRank> cities = snapshot.cities().stream()
                 .map(item -> new FrameRank(item.dimKey(), item.cnt()))
                 .toList();
-        List<FrameStep> steps = computed.steps().stream()
+        List<FrameStep> steps = snapshot.steps().stream()
                 .map(item -> new FrameStep(item.stepName(), item.totalCnt(), item.avgMs()))
                 .toList();
         FrameOverview overview = new FrameOverview(daily.statDate().toString(), daily.uv(),
@@ -170,11 +166,105 @@ public class StatsService {
         return new RealtimeFrame(LocalDateTime.now().toString(), overview, steps);
     }
 
+    /**
+     * 取某天的快照：先读缓存，没有就抢锁算一次，抢不到等别人算完读缓存。
+     *
+     * @param date 统计日期
+     * @return 快照
+     */
+    private Snapshot snapshot(LocalDate date) {
+        String cacheKey = cacheKey(date);
+        Snapshot cached = readSnapshot(cacheKey);
+        if (cached != null) {
+            return cached;
+        }
+        String lockKey = "stats:lock:snapshot:" + date;
+        boolean locked = statsCache.tryLock(lockKey, SNAPSHOT_LOCK_TTL);
+        if (!locked) {
+            for (int attempt = 0; attempt < SNAPSHOT_WAIT_TIMES; attempt++) {
+                if (!sleepBriefly()) {
+                    break;
+                }
+                cached = readSnapshot(cacheKey);
+                if (cached != null) {
+                    return cached;
+                }
+            }
+            // 等不到说明算的那台机器也慢了，这里自己算一次，宁可多算也不让接口等超时
+            return computeSnapshot(date);
+        }
+        try {
+            cached = readSnapshot(cacheKey);
+            if (cached != null) {
+                return cached;
+            }
+            Snapshot fresh = computeSnapshot(date);
+            writeSnapshot(cacheKey, fresh);
+            return fresh;
+        } finally {
+            statsCache.unlock(lockKey);
+        }
+    }
+
+    private Snapshot computeSnapshot(LocalDate date) {
+        StatsAggregator.Computed computed = statsAggregator.compute(date);
+        return new Snapshot(computed.daily(), computed.cities(), computed.exportForms(), computed.steps());
+    }
+
+    private Snapshot readSnapshot(String cacheKey) {
+        String cached = statsCache.getRaw(cacheKey);
+        if (cached == null) {
+            return null;
+        }
+        try {
+            return objectMapper.readValue(cached, Snapshot.class);
+        } catch (JsonProcessingException exception) {
+            log.warn("实时统计缓存解析失败，改为现算：{}", exception.getMessage());
+            return null;
+        }
+    }
+
+    private void writeSnapshot(String cacheKey, Snapshot snapshot) {
+        try {
+            statsCache.putRaw(cacheKey, objectMapper.writeValueAsString(snapshot), realtimeCacheTtl);
+        } catch (JsonProcessingException exception) {
+            log.warn("实时统计快照序列化失败，跳过缓存：{}", exception.getMessage());
+        }
+    }
+
+    private static String cacheKey(LocalDate date) {
+        return "stats:snapshot:" + date;
+    }
+
+    private static boolean sleepBriefly() {
+        try {
+            Thread.sleep(SNAPSHOT_WAIT_MILLIS);
+            return true;
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            return false;
+        }
+    }
+
     private static List<StatsModels.RankItem> trim(List<StatsModels.RankItem> items, int size) {
         if (items == null) {
             return List.of();
         }
         return items.size() <= size ? items : items.subList(0, size);
+    }
+
+    /**
+     * 当天快照，四个读入口共用，序列化后进 Redis。
+     *
+     * @param daily 当日汇总
+     * @param cities 热门目的地
+     * @param exportForms 导出格式分布
+     * @param steps 环节耗时
+     */
+    record Snapshot(StatsModels.Daily daily,
+                    List<StatsModels.RankItem> cities,
+                    List<StatsModels.RankItem> exportForms,
+                    List<StatsModels.StepPerf> steps) {
     }
 
     /**
