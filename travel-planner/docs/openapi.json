@@ -1,0 +1,4709 @@
+{
+  "openapi" : "3.1.0",
+  "info" : {
+    "title" : "OpenAPI definition",
+    "version" : "v0"
+  },
+  "servers" : [ {
+    "url" : "http://localhost",
+    "description" : "Generated server url"
+  } ],
+  "tags" : [ {
+    "name" : "用户",
+    "description" : "当前登录用户资料"
+  }, {
+    "name" : "RBAC 权限管理",
+    "description" : "超级管理员分配用户角色与角色权限"
+  }, {
+    "name" : "认证",
+    "description" : "账号注册、密码和邮箱验证码登录、令牌刷新与退出"
+  }, {
+    "name" : "人机验证",
+    "description" : "自托管图形验证码与一次性验证票据"
+  }, {
+    "name" : "后台权限",
+    "description" : "后台角色与功能权限校验"
+  }, {
+    "name" : "旅行规划",
+    "description" : "将自然语言旅行需求转换为经过规则校验的行程"
+  }, {
+    "name" : "实时对话",
+    "description" : "旅行规划多轮对话、消息历史与流式回复"
+  } ],
+  "paths" : {
+    "/api/v1/users/me" : {
+      "get" : {
+        "tags" : [ "用户" ],
+        "summary" : "获取当前用户信息",
+        "operationId" : "me",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUserResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "用户" ],
+        "summary" : "更新当前用户资料",
+        "operationId" : "updateProfile",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProfileUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUserResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/preferences" : {
+      "get" : {
+        "tags" : [ "用户" ],
+        "summary" : "获取当前用户长期偏好",
+        "operationId" : "preferences",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUserPreferencesResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "用户" ],
+        "summary" : "更新当前用户长期偏好",
+        "operationId" : "updatePreferences",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UserPreferencesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUserPreferencesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/notification-preferences" : {
+      "get" : {
+        "tags" : [ "用户" ],
+        "summary" : "获取当前用户通知偏好",
+        "operationId" : "notificationPreferences",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseNotificationPreferencesResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "用户" ],
+        "summary" : "更新当前用户通知偏好",
+        "operationId" : "updateNotificationPreferences",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/NotificationPreferencesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseNotificationPreferencesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rbac/users/{userId}/roles" : {
+      "put" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "更新用户角色",
+        "operationId" : "updateUserRoles",
+        "parameters" : [ {
+          "name" : "userId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UserRolesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rbac/users/{userId}/departments" : {
+      "put" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "更新用户所属部门",
+        "operationId" : "updateUserDepartments",
+        "parameters" : [ {
+          "name" : "userId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UserDepartmentsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rbac/roles/{roleId}" : {
+      "put" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "更新自定义角色",
+        "operationId" : "updateRole",
+        "parameters" : [ {
+          "name" : "roleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RoleUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRbacRoleResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "删除自定义角色",
+        "operationId" : "deleteRole",
+        "parameters" : [ {
+          "name" : "roleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rbac/roles/{roleId}/status" : {
+      "put" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "启用或停用角色",
+        "operationId" : "updateRoleStatus",
+        "parameters" : [ {
+          "name" : "roleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RoleStatusRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRbacRoleResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rbac/roles/{roleId}/permissions" : {
+      "put" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "更新角色权限",
+        "operationId" : "updateRolePermissions",
+        "parameters" : [ {
+          "name" : "roleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RolePermissionsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rbac/roles/{roleId}/data-scope" : {
+      "put" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "更新角色数据范围",
+        "operationId" : "updateRoleDataScope",
+        "parameters" : [ {
+          "name" : "roleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RoleDataScopeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rbac/departments/{departmentId}" : {
+      "put" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "更新部门",
+        "operationId" : "updateDepartment",
+        "parameters" : [ {
+          "name" : "departmentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DepartmentUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRbacDepartmentResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "删除部门",
+        "operationId" : "deleteDepartment",
+        "parameters" : [ {
+          "name" : "departmentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rbac/departments/{departmentId}/members" : {
+      "put" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "更新部门成员",
+        "operationId" : "updateDepartmentMembers",
+        "parameters" : [ {
+          "name" : "departmentId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DepartmentMembersRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/deletion" : {
+      "post" : {
+        "tags" : [ "用户" ],
+        "summary" : "注销当前用户账号",
+        "operationId" : "deleteAccount",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AccountDeletionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/avatar" : {
+      "post" : {
+        "tags" : [ "用户" ],
+        "summary" : "更新当前用户头像",
+        "operationId" : "updateAvatar",
+        "requestBody" : {
+          "content" : {
+            "multipart/form-data" : {
+              "schema" : {
+                "type" : "object",
+                "properties" : {
+                  "file" : {
+                    "type" : "string",
+                    "format" : "binary"
+                  }
+                },
+                "required" : [ "file" ]
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUserResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/plan" : {
+      "post" : {
+        "tags" : [ "旅行规划" ],
+        "summary" : "生成旅行计划",
+        "description" : "模型解析需求，工具补充实时事实，Java 校验预算和时间",
+        "operationId" : "plan",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TripPlanRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTripPlanResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries/{itineraryId}/share" : {
+      "post" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "生成行程分享链接",
+        "operationId" : "share",
+        "parameters" : [ {
+          "name" : "itineraryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseShareResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries/{itineraryId}/optimize" : {
+      "post" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "增量重算行程",
+        "operationId" : "optimize",
+        "parameters" : [ {
+          "name" : "itineraryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OptimizeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseItineraryDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries/{itineraryId}/export/word" : {
+      "post" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "导出行程 Word",
+        "operationId" : "exportWord",
+        "parameters" : [ {
+          "name" : "itineraryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseExportSubmitResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries/{itineraryId}/export/pdf" : {
+      "post" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "导出行程 PDF",
+        "operationId" : "exportPdf",
+        "parameters" : [ {
+          "name" : "itineraryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseExportSubmitResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries/{itineraryId}/export/longtext" : {
+      "post" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "导出行程微信长文",
+        "operationId" : "exportLongText",
+        "parameters" : [ {
+          "name" : "itineraryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseExportSubmitResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries/{itineraryId}/export/image" : {
+      "post" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "导出行程长图",
+        "operationId" : "exportImage",
+        "parameters" : [ {
+          "name" : "itineraryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseExportSubmitResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries/adopt/{planId}" : {
+      "post" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "采纳已有规划为行程",
+        "operationId" : "adopt",
+        "parameters" : [ {
+          "name" : "planId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseItineraryDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/conversations" : {
+      "get" : {
+        "tags" : [ "实时对话" ],
+        "summary" : "查询对话会话列表",
+        "operationId" : "list",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1,
+            "minimum" : 1
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseConversationListResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "实时对话" ],
+        "summary" : "创建对话会话",
+        "operationId" : "create",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ConversationCreateRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseConversationResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/conversations/{conversationId}/messages" : {
+      "get" : {
+        "tags" : [ "实时对话" ],
+        "summary" : "查询对话消息历史",
+        "operationId" : "messages",
+        "parameters" : [ {
+          "name" : "conversationId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "beforeId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50,
+            "maximum" : 200,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseChatMessagePageResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "实时对话" ],
+        "summary" : "发送对话消息",
+        "operationId" : "send",
+        "parameters" : [ {
+          "name" : "conversationId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SendMessageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseChatExchangeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register" : {
+      "post" : {
+        "tags" : [ "认证" ],
+        "summary" : "用户注册",
+        "description" : "使用独立账号、密码和 REGISTER 用途邮箱验证码注册",
+        "operationId" : "register",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAuthTokenResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/refresh" : {
+      "post" : {
+        "tags" : [ "认证" ],
+        "summary" : "刷新令牌",
+        "operationId" : "refresh",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefreshTokenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAuthTokenResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout" : {
+      "post" : {
+        "tags" : [ "认证" ],
+        "summary" : "退出登录",
+        "operationId" : "logout",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login" : {
+      "post" : {
+        "tags" : [ "认证" ],
+        "summary" : "用户登录",
+        "description" : "支持账号密码和邮箱验证码两种模式",
+        "operationId" : "login",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAuthTokenResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/email-code" : {
+      "post" : {
+        "tags" : [ "认证" ],
+        "summary" : "发送邮箱验证码",
+        "description" : "验证码保存在 Redis，5 分钟有效，60 秒内不得重复发送",
+        "operationId" : "sendEmailCode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EmailCodeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseEmailCodeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/captcha/challenge" : {
+      "post" : {
+        "tags" : [ "人机验证" ],
+        "summary" : "创建人机验证挑战",
+        "operationId" : "challenge",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CaptchaChallengeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseCaptchaChallengeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rbac/roles" : {
+      "post" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "创建自定义角色",
+        "operationId" : "createRole",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RoleCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRbacRoleResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rbac/roles/{roleId}/copy" : {
+      "post" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "复制角色",
+        "operationId" : "copyRole",
+        "parameters" : [ {
+          "name" : "roleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RoleCopyRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRbacRoleResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rbac/permissions" : {
+      "post" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "创建自定义权限点",
+        "operationId" : "createPermission",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PermissionCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRbacPermissionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rbac/departments" : {
+      "post" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "创建部门",
+        "operationId" : "createDepartment",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/DepartmentCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRbacDepartmentResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries/{itineraryId}/itinerary" : {
+      "patch" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "手动编辑行程明细",
+        "operationId" : "patch",
+        "parameters" : [ {
+          "name" : "itineraryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ItineraryPatchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseItineraryDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/sessions" : {
+      "get" : {
+        "tags" : [ "用户" ],
+        "summary" : "查询当前用户登录会话",
+        "operationId" : "sessions",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListUserSessionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/security-log" : {
+      "get" : {
+        "tags" : [ "用户" ],
+        "summary" : "查询当前用户账号安全日志",
+        "operationId" : "securityLog",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListSecurityEventResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/overview" : {
+      "get" : {
+        "tags" : [ "用户" ],
+        "summary" : "获取当前用户个人中心概览",
+        "operationId" : "overview",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUserOverviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/export" : {
+      "get" : {
+        "tags" : [ "用户" ],
+        "summary" : "导出当前用户数据",
+        "operationId" : "export",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUserDataExportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/avatars/{fileName}" : {
+      "get" : {
+        "tags" : [ "用户" ],
+        "summary" : "读取用户头像",
+        "operationId" : "avatar",
+        "parameters" : [ {
+          "name" : "fileName",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips" : {
+      "get" : {
+        "tags" : [ "旅行规划" ],
+        "summary" : "查询旅行计划列表",
+        "operationId" : "list_1",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListTravelPlanSummaryResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/{planId}" : {
+      "get" : {
+        "tags" : [ "旅行规划" ],
+        "summary" : "查询旅行计划详情",
+        "operationId" : "detail",
+        "parameters" : [ {
+          "name" : "planId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSavedTravelPlanResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "旅行规划" ],
+        "summary" : "删除旅行计划",
+        "operationId" : "delete",
+        "parameters" : [ {
+          "name" : "planId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/share/{token}" : {
+      "get" : {
+        "tags" : [ "行程分享" ],
+        "summary" : "读取分享行程",
+        "operationId" : "shared",
+        "parameters" : [ {
+          "name" : "token",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseItineraryDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries" : {
+      "get" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "我的行程列表",
+        "operationId" : "list_2",
+        "parameters" : [ {
+          "name" : "keyword",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "cursor",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseItineraryPageResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries/{itineraryId}" : {
+      "get" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "行程详情",
+        "operationId" : "detail_1",
+        "parameters" : [ {
+          "name" : "itineraryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseItineraryDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "删除行程",
+        "operationId" : "delete_1",
+        "parameters" : [ {
+          "name" : "itineraryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries/{itineraryId}/versions" : {
+      "get" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "行程历史版本",
+        "operationId" : "versions",
+        "parameters" : [ {
+          "name" : "itineraryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListItineraryVersionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/health" : {
+      "get" : {
+        "tags" : [ "health-controller" ],
+        "operationId" : "health",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseHealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/export-tasks/{taskId}" : {
+      "get" : {
+        "tags" : [ "行程导出" ],
+        "summary" : "查询导出任务进度",
+        "operationId" : "task",
+        "parameters" : [ {
+          "name" : "taskId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseExportTaskResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/export-files/{fileId}" : {
+      "get" : {
+        "tags" : [ "行程导出" ],
+        "summary" : "查询导出文件",
+        "operationId" : "file",
+        "parameters" : [ {
+          "name" : "fileId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseExportFileResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/export-files/{fileId}/content" : {
+      "get" : {
+        "tags" : [ "行程导出" ],
+        "summary" : "下载导出文件",
+        "operationId" : "download",
+        "parameters" : [ {
+          "name" : "fileId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "token",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/demo/hello" : {
+      "get" : {
+        "tags" : [ "demo-controller" ],
+        "operationId" : "hello",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseString"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/conversations/{conversationId}" : {
+      "get" : {
+        "tags" : [ "实时对话" ],
+        "summary" : "查询对话会话详情",
+        "operationId" : "detail_2",
+        "parameters" : [ {
+          "name" : "conversationId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseConversationResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "实时对话" ],
+        "summary" : "删除对话会话",
+        "operationId" : "delete_2",
+        "parameters" : [ {
+          "name" : "conversationId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/conversations/{conversationId}/messages/{messageId}/stream" : {
+      "get" : {
+        "tags" : [ "实时对话" ],
+        "summary" : "订阅助手回复流",
+        "description" : "text/event-stream，事件名：ready / delta / done / error",
+        "operationId" : "stream",
+        "parameters" : [ {
+          "name" : "conversationId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "messageId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "Last-Event-ID",
+          "in" : "header",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "after",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "SSE 事件流",
+            "content" : {
+              "text/event-stream" : { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rbac/overview" : {
+      "get" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "获取 RBAC 权限分配数据",
+        "operationId" : "overview_1",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRbacOverviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rbac/audit" : {
+      "get" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "查询授权变更记录",
+        "operationId" : "audit",
+        "parameters" : [ {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListRbacAuditLogResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/access-check" : {
+      "get" : {
+        "tags" : [ "后台权限" ],
+        "summary" : "校验后台权限",
+        "description" : "需要 admin.console.access 权限",
+        "operationId" : "accessCheck",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminAccessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/sessions/{sessionId}" : {
+      "delete" : {
+        "tags" : [ "用户" ],
+        "summary" : "撤销当前用户指定登录会话",
+        "operationId" : "revokeSession",
+        "parameters" : [ {
+          "name" : "sessionId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rbac/permissions/{permissionId}" : {
+      "delete" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "删除自定义权限点",
+        "operationId" : "deletePermission",
+        "parameters" : [ {
+          "name" : "permissionId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components" : {
+    "schemas" : {
+      "ProfileUpdateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "nickname" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "phone" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0
+          },
+          "bio" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "newUsername" : {
+            "type" : "string",
+            "maxLength" : 32,
+            "minLength" : 4,
+            "pattern" : "^$|^[A-Za-z0-9_]+$"
+          },
+          "newPassword" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 8
+          },
+          "newEmail" : {
+            "type" : "string",
+            "maxLength" : 254,
+            "minLength" : 0
+          },
+          "verificationCode" : {
+            "type" : "string",
+            "maxLength" : 6,
+            "minLength" : 0
+          },
+          "newEmailCode" : {
+            "type" : "string",
+            "maxLength" : 6,
+            "minLength" : 0
+          }
+        }
+      },
+      "ApiResponseUserResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/UserResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "UserResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "avatarUrl" : {
+            "type" : "string"
+          },
+          "bio" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "roles" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastLoginTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "avatarUrl", "bio", "createTime", "email", "id", "lastLoginTime", "nickname", "permissions", "phone", "role", "roles", "status", "username" ]
+      },
+      "UserPreferencesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "travelStyleDefault" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "foodHabit" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "forbiddenList" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 50,
+              "minLength" : 0
+            },
+            "maxItems" : 50,
+            "minItems" : 0
+          },
+          "accommodationPreference" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "budgetLevel" : {
+            "type" : "string",
+            "example" : "COMFORT",
+            "pattern" : "^$|ECONOMY|COMFORT|LUXURY"
+          }
+        }
+      },
+      "ApiResponseUserPreferencesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/UserPreferencesResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "UserPreferencesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "travelStyleDefault" : {
+            "type" : "string"
+          },
+          "foodHabit" : {
+            "type" : "string"
+          },
+          "forbiddenList" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "accommodationPreference" : {
+            "type" : "string"
+          },
+          "budgetLevel" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "accommodationPreference", "budgetLevel", "foodHabit", "forbiddenList", "travelStyleDefault" ]
+      },
+      "NotificationPreferencesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "tripReminder" : {
+            "type" : "boolean"
+          },
+          "tripChange" : {
+            "type" : "boolean"
+          },
+          "systemMessage" : {
+            "type" : "boolean"
+          },
+          "emailEnabled" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseNotificationPreferencesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/NotificationPreferencesResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "NotificationPreferencesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "tripReminder" : {
+            "type" : "boolean"
+          },
+          "tripChange" : {
+            "type" : "boolean"
+          },
+          "systemMessage" : {
+            "type" : "boolean"
+          },
+          "emailEnabled" : {
+            "type" : "boolean"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "emailEnabled", "systemMessage", "tripChange", "tripReminder" ]
+      },
+      "UserRolesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "roleIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        },
+        "required" : [ "roleIds" ]
+      },
+      "ApiResponseVoid" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : { }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "UserDepartmentsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "departmentIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        },
+        "required" : [ "departmentIds" ]
+      },
+      "RoleUpdateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "ApiResponseRbacRoleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/RbacRoleResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "RbacRoleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "builtIn" : {
+            "type" : "boolean"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "userCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "permissionIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "dataScope" : {
+            "type" : "string"
+          },
+          "dataScopeDepartmentIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        },
+        "required" : [ "builtIn", "code", "dataScope", "dataScopeDepartmentIds", "description", "id", "name", "permissionIds", "status", "userCount" ]
+      },
+      "RoleStatusRequest" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string",
+            "example" : "DISABLED",
+            "minLength" : 1,
+            "pattern" : "ACTIVE|DISABLED"
+          }
+        },
+        "required" : [ "status" ]
+      },
+      "RolePermissionsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "permissionIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "confirmHighRisk" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "permissionIds" ]
+      },
+      "RoleDataScopeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "dataScope" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "departmentIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        },
+        "required" : [ "dataScope", "departmentIds" ]
+      },
+      "DepartmentUpdateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "parentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "leaderUserId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "ApiResponseRbacDepartmentResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/RbacDepartmentResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "RbacDepartmentResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "parentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "leaderUserId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "memberIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        },
+        "required" : [ "code", "id", "memberIds", "name", "sortOrder", "status" ]
+      },
+      "DepartmentMembersRequest" : {
+        "type" : "object",
+        "properties" : {
+          "userIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        },
+        "required" : [ "userIds" ]
+      },
+      "AccountDeletionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "verificationCode" : {
+            "type" : "string",
+            "maxLength" : 6,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "verificationCode" ]
+      },
+      "TripPlanRequest" : {
+        "type" : "object",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "example" : "从北京去杭州玩 3 天，2 人，预算 6000，想轻松一点，不要购物",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "message" ]
+      },
+      "ApiResponseTripPlanResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/TripPlanResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "BudgetSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "attractions" : {
+            "type" : "number"
+          },
+          "food" : {
+            "type" : "number"
+          },
+          "accommodationAndTransport" : {
+            "type" : "number"
+          },
+          "total" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "accommodationAndTransport", "attractions", "food", "total" ]
+      },
+      "DayPlanResponse" : {
+        "type" : "object",
+        "properties" : {
+          "dayNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "city" : {
+            "type" : "string"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ItineraryItemResponse"
+            }
+          },
+          "notes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "city", "date", "dayNumber", "items", "notes" ]
+      },
+      "EvidenceResponse" : {
+        "type" : "object",
+        "properties" : {
+          "source" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "fetchedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "description", "fetchedAt", "source" ]
+      },
+      "ItineraryItemResponse" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "startTime" : {
+            "type" : "string"
+          },
+          "endTime" : {
+            "type" : "string"
+          },
+          "location" : {
+            "type" : "string"
+          },
+          "estimatedCost" : {
+            "type" : "number"
+          },
+          "notes" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "endTime", "estimatedCost", "location", "notes", "startTime", "title", "type" ]
+      },
+      "ItineraryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string"
+          },
+          "totalBudget" : {
+            "type" : "number"
+          },
+          "budgetSummary" : {
+            "$ref" : "#/components/schemas/BudgetSummaryResponse"
+          },
+          "days" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DayPlanResponse"
+            }
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "evidences" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EvidenceResponse"
+            }
+          }
+        },
+        "required" : [ "budgetSummary", "days", "evidences", "title", "totalBudget", "warnings" ]
+      },
+      "TripPlanResponse" : {
+        "type" : "object",
+        "properties" : {
+          "request" : {
+            "$ref" : "#/components/schemas/TripRequestResponse"
+          },
+          "itinerary" : {
+            "$ref" : "#/components/schemas/ItineraryResponse"
+          },
+          "mode" : {
+            "type" : "string",
+            "example" : "deepseek+java"
+          },
+          "savedPlanId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "itinerary", "mode", "request", "savedPlanId" ]
+      },
+      "TripRequestResponse" : {
+        "type" : "object",
+        "properties" : {
+          "departureCity" : {
+            "type" : "string"
+          },
+          "destinations" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "startDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "days" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "travelers" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "budget" : {
+            "type" : "number"
+          },
+          "travelStyles" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "transportPreference" : {
+            "type" : "string"
+          },
+          "foodPreferences" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "forbiddenItems" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "accommodationPreferences" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "accommodationPreferences", "budget", "days", "departureCity", "destinations", "foodPreferences", "forbiddenItems", "startDate", "transportPreference", "travelStyles", "travelers" ]
+      },
+      "ApiResponseShareResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ShareResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ShareResponse" : {
+        "type" : "object",
+        "properties" : {
+          "shareToken" : {
+            "type" : "string",
+            "description" : "分享令牌"
+          },
+          "shareUrl" : {
+            "type" : "string",
+            "description" : "分享地址"
+          }
+        },
+        "required" : [ "shareToken", "shareUrl" ]
+      },
+      "OptimizeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "expectedVersion" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "客户端持有的版本号"
+          },
+          "operations" : {
+            "type" : "array",
+            "description" : "可选编辑操作，为空时按天修复时间轴",
+            "items" : {
+              "$ref" : "#/components/schemas/PatchOperationRequest"
+            }
+          }
+        },
+        "required" : [ "expectedVersion" ]
+      },
+      "PatchOperationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "operation" : {
+            "type" : "string",
+            "description" : "操作类型：ADD_ATTRACTION/REMOVE_ATTRACTION/REPLACE_HOTEL/CHANGE_DAYS/CHANGE_BUDGET/REORDER_ITEMS"
+          },
+          "dayNo" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "作用天数"
+          },
+          "itemId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "目标明细主键"
+          },
+          "target" : {
+            "type" : "string",
+            "description" : "目标景点或酒店名称"
+          },
+          "targetPosition" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "目标位置，用于重排"
+          },
+          "payload" : {
+            "type" : "object",
+            "additionalProperties" : { },
+            "description" : "附加参数，例如天数或预算金额"
+          }
+        },
+        "required" : [ "operation" ]
+      },
+      "ApiResponseItineraryDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ItineraryDetailResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "BudgetResponse" : {
+        "type" : "object",
+        "properties" : {
+          "transport" : {
+            "type" : "number",
+            "description" : "交通"
+          },
+          "accommodation" : {
+            "type" : "number",
+            "description" : "住宿"
+          },
+          "tickets" : {
+            "type" : "number",
+            "description" : "门票"
+          },
+          "meals" : {
+            "type" : "number",
+            "description" : "餐饮"
+          },
+          "others" : {
+            "type" : "number",
+            "description" : "其他"
+          },
+          "total" : {
+            "type" : "number",
+            "description" : "总额"
+          },
+          "perPerson" : {
+            "type" : "number",
+            "description" : "人均"
+          },
+          "budgetLimit" : {
+            "type" : "number",
+            "description" : "预算上限"
+          },
+          "overBudget" : {
+            "type" : "boolean",
+            "description" : "是否超预算"
+          },
+          "suggestions" : {
+            "type" : "array",
+            "description" : "可替换组合建议",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "accommodation", "budgetLimit", "meals", "others", "overBudget", "perPerson", "suggestions", "tickets", "total", "transport" ]
+      },
+      "HotelResponse" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "description" : "酒店名"
+          },
+          "address" : {
+            "type" : "string",
+            "description" : "地址"
+          },
+          "nightlyCost" : {
+            "type" : "number",
+            "description" : "每晚价格"
+          },
+          "checkInDate" : {
+            "type" : "string",
+            "description" : "入住日期"
+          },
+          "checkOutDate" : {
+            "type" : "string",
+            "description" : "退房日期"
+          },
+          "notes" : {
+            "type" : "string",
+            "description" : "备注"
+          }
+        },
+        "required" : [ "address", "checkInDate", "checkOutDate", "name", "nightlyCost", "notes" ]
+      },
+      "ItineraryDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "行程主键"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "版本号"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "状态"
+          },
+          "title" : {
+            "type" : "string",
+            "description" : "标题"
+          },
+          "totalCost" : {
+            "type" : "number",
+            "description" : "总费用"
+          },
+          "shareToken" : {
+            "type" : "string",
+            "description" : "分享令牌"
+          },
+          "startDate" : {
+            "type" : "string",
+            "description" : "出发日期"
+          },
+          "totalDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "总天数"
+          },
+          "travelers" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "出行人数"
+          },
+          "destinations" : {
+            "type" : "array",
+            "description" : "目的地",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "budget" : {
+            "$ref" : "#/components/schemas/BudgetResponse",
+            "description" : "预算"
+          },
+          "days" : {
+            "type" : "array",
+            "description" : "按天排期",
+            "items" : {
+              "$ref" : "#/components/schemas/TripDayPlanResponse"
+            }
+          },
+          "warnings" : {
+            "type" : "array",
+            "description" : "告警",
+            "items" : {
+              "$ref" : "#/components/schemas/WarningResponse"
+            }
+          },
+          "evidences" : {
+            "type" : "array",
+            "description" : "数据来源",
+            "items" : {
+              "$ref" : "#/components/schemas/TripEvidenceRefResponse"
+            }
+          },
+          "updateTime" : {
+            "type" : "string",
+            "description" : "更新时间"
+          }
+        },
+        "required" : [ "budget", "days", "destinations", "evidences", "id", "shareToken", "startDate", "status", "title", "totalCost", "totalDays", "travelers", "updateTime", "version", "warnings" ]
+      },
+      "TransportResponse" : {
+        "type" : "object",
+        "properties" : {
+          "mode" : {
+            "type" : "string",
+            "description" : "方式"
+          },
+          "fromCity" : {
+            "type" : "string",
+            "description" : "出发城市"
+          },
+          "toCity" : {
+            "type" : "string",
+            "description" : "到达城市"
+          },
+          "departTime" : {
+            "type" : "string",
+            "description" : "出发时间"
+          },
+          "arriveTime" : {
+            "type" : "string",
+            "description" : "到达时间"
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "耗时（分钟）"
+          },
+          "cost" : {
+            "type" : "number",
+            "description" : "费用"
+          },
+          "notes" : {
+            "type" : "string",
+            "description" : "备注"
+          }
+        },
+        "required" : [ "arriveTime", "cost", "departTime", "durationMinutes", "fromCity", "mode", "notes", "toCity" ]
+      },
+      "TripDayPlanResponse" : {
+        "type" : "object",
+        "properties" : {
+          "dayNo" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "第几天"
+          },
+          "date" : {
+            "type" : "string",
+            "description" : "当天日期"
+          },
+          "city" : {
+            "type" : "string",
+            "description" : "当天城市"
+          },
+          "intensity" : {
+            "type" : "string",
+            "description" : "当天强度"
+          },
+          "hotel" : {
+            "$ref" : "#/components/schemas/HotelResponse",
+            "description" : "当晚住宿"
+          },
+          "transport" : {
+            "$ref" : "#/components/schemas/TransportResponse",
+            "description" : "交通段"
+          },
+          "items" : {
+            "type" : "array",
+            "description" : "当天明细",
+            "items" : {
+              "$ref" : "#/components/schemas/TripItineraryItemResponse"
+            }
+          },
+          "dayTips" : {
+            "type" : "string",
+            "description" : "当天提示"
+          }
+        },
+        "required" : [ "city", "date", "dayNo", "dayTips", "hotel", "intensity", "items", "transport" ]
+      },
+      "TripEvidenceRefResponse" : {
+        "type" : "object",
+        "properties" : {
+          "source" : {
+            "type" : "string",
+            "description" : "来源"
+          },
+          "description" : {
+            "type" : "string",
+            "description" : "说明"
+          },
+          "fetchedAt" : {
+            "type" : "string",
+            "description" : "采集时间"
+          }
+        },
+        "required" : [ "description", "fetchedAt", "source" ]
+      },
+      "TripItineraryItemResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "明细主键"
+          },
+          "seq" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "日内顺序"
+          },
+          "type" : {
+            "type" : "string",
+            "description" : "类型：ATTRACTION/MEAL/TRANSPORT/HOTEL/REST/SHOPPING/SERVICE"
+          },
+          "title" : {
+            "type" : "string",
+            "description" : "标题"
+          },
+          "startTime" : {
+            "type" : "string",
+            "description" : "开始时间 HH:mm"
+          },
+          "endTime" : {
+            "type" : "string",
+            "description" : "结束时间 HH:mm"
+          },
+          "location" : {
+            "type" : "string",
+            "description" : "地点"
+          },
+          "cost" : {
+            "type" : "number",
+            "description" : "费用"
+          },
+          "fixed" : {
+            "type" : "boolean",
+            "description" : "是否为固定项（重算时不移动）"
+          },
+          "notes" : {
+            "type" : "string",
+            "description" : "备注"
+          }
+        },
+        "required" : [ "cost", "endTime", "fixed", "id", "location", "notes", "seq", "startTime", "title", "type" ]
+      },
+      "WarningResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "description" : "规则编码"
+          },
+          "level" : {
+            "type" : "string",
+            "description" : "级别 INFO/WARN/ERROR"
+          },
+          "dayNo" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "关联天数"
+          },
+          "message" : {
+            "type" : "string",
+            "description" : "说明"
+          }
+        },
+        "required" : [ "code", "dayNo", "level", "message" ]
+      },
+      "ApiResponseExportSubmitResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ExportSubmitResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ExportSubmitResponse" : {
+        "type" : "object",
+        "properties" : {
+          "taskId" : {
+            "type" : "string",
+            "description" : "任务标识"
+          },
+          "fileId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "文件主键"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "状态"
+          },
+          "progress" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "进度"
+          }
+        },
+        "required" : [ "fileId", "progress", "status", "taskId" ]
+      },
+      "ConversationCreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          }
+        }
+      },
+      "ApiResponseConversationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ConversationResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ConversationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "messageCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lastMessagePreview" : {
+            "type" : "string"
+          },
+          "lastMessageTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "createTime", "id", "lastMessagePreview", "messageCount", "status", "title", "updateTime" ]
+      },
+      "SendMessageRequest" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "content" ]
+      },
+      "ApiResponseChatExchangeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ChatExchangeResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ChatExchangeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "conversation" : {
+            "$ref" : "#/components/schemas/ConversationResponse"
+          },
+          "userMessage" : {
+            "$ref" : "#/components/schemas/ChatMessageResponse"
+          },
+          "reply" : {
+            "$ref" : "#/components/schemas/ChatMessageResponse"
+          }
+        },
+        "required" : [ "conversation", "reply", "userMessage" ]
+      },
+      "ChatMessageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "conversationId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "content" : {
+            "type" : "string"
+          },
+          "msgType" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "model" : {
+            "type" : "string"
+          },
+          "errorMessage" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "content", "conversationId", "createTime", "id", "msgType", "role", "status", "updateTime" ]
+      },
+      "RegisterRequest" : {
+        "type" : "object",
+        "properties" : {
+          "username" : {
+            "type" : "string",
+            "description" : "4-32 位字母、数字或下划线",
+            "example" : "traveler_01",
+            "maxLength" : 32,
+            "minLength" : 4,
+            "pattern" : "^[A-Za-z0-9_]+$"
+          },
+          "password" : {
+            "type" : "string",
+            "format" : "password",
+            "description" : "6-64 位密码，服务端使用 BCrypt 保存",
+            "maxLength" : 64,
+            "minLength" : 6
+          },
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "description" : "绑定邮箱，全局唯一",
+            "maxLength" : 254,
+            "minLength" : 0
+          },
+          "emailCode" : {
+            "type" : "string",
+            "description" : "purpose=REGISTER 的 6 位邮箱验证码",
+            "example" : 123456,
+            "minLength" : 1,
+            "pattern" : "^\\d{6}$"
+          }
+        },
+        "required" : [ "email", "emailCode", "password", "username" ]
+      },
+      "ApiResponseAuthTokenResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AuthTokenResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "AuthTokenResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accessToken" : {
+            "type" : "string"
+          },
+          "refreshToken" : {
+            "type" : "string"
+          },
+          "tokenType" : {
+            "type" : "string"
+          },
+          "expiresIn" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "accessToken", "expiresIn", "refreshToken", "tokenType" ]
+      },
+      "RefreshTokenRequest" : {
+        "type" : "object",
+        "properties" : {
+          "refreshToken" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "refreshToken" ]
+      },
+      "LoginRequest" : {
+        "type" : "object",
+        "properties" : {
+          "loginType" : {
+            "type" : "string",
+            "description" : "PASSWORD 或 EMAIL_CODE",
+            "example" : "PASSWORD",
+            "minLength" : 1
+          },
+          "username" : {
+            "type" : "string",
+            "description" : "PASSWORD 模式下必填"
+          },
+          "password" : {
+            "type" : "string",
+            "format" : "password",
+            "description" : "PASSWORD 模式下必填"
+          },
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "description" : "EMAIL_CODE 模式下必填"
+          },
+          "emailCode" : {
+            "type" : "string",
+            "description" : "EMAIL_CODE 模式下必填"
+          },
+          "captchaChallengeId" : {
+            "type" : "string",
+            "description" : "触发人机验证后必填"
+          },
+          "captchaAnswer" : {
+            "type" : "string",
+            "description" : "触发人机验证后必填"
+          }
+        },
+        "required" : [ "loginType" ]
+      },
+      "EmailCodeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "minLength" : 1
+          },
+          "purpose" : {
+            "type" : "string",
+            "example" : "LOGIN",
+            "minLength" : 1
+          },
+          "captchaChallengeId" : {
+            "type" : "string",
+            "description" : "发送验证码前必须提交"
+          },
+          "captchaAnswer" : {
+            "type" : "string",
+            "description" : "发送验证码前必须提交"
+          }
+        },
+        "required" : [ "email", "purpose" ]
+      },
+      "ApiResponseEmailCodeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/EmailCodeResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "EmailCodeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "expiresIn" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "retryAfterSeconds" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "expiresIn", "retryAfterSeconds" ]
+      },
+      "CaptchaChallengeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "purpose" : {
+            "type" : "string",
+            "example" : "EMAIL_CODE",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "purpose" ]
+      },
+      "ApiResponseCaptchaChallengeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/CaptchaChallengeResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "CaptchaChallengeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "challengeId" : {
+            "type" : "string"
+          },
+          "imageDataUrl" : {
+            "type" : "string"
+          },
+          "expiresIn" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "challengeId", "expiresIn", "imageDataUrl" ]
+      },
+      "RoleCreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "example" : "OPERATOR",
+            "maxLength" : 50,
+            "minLength" : 2,
+            "pattern" : "^[A-Z][A-Z0-9_]*$"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "permissionIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        },
+        "required" : [ "code", "name" ]
+      },
+      "RoleCopyRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "example" : "OPERATOR_COPY",
+            "maxLength" : 50,
+            "minLength" : 2,
+            "pattern" : "^[A-Z][A-Z0-9_]*$"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "copyPermissions" : {
+            "type" : "boolean"
+          },
+          "copyMembers" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "code", "name" ]
+      },
+      "PermissionCreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "example" : "report.export",
+            "maxLength" : 100,
+            "minLength" : 0,
+            "pattern" : "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "module" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "type" : {
+            "type" : "string",
+            "example" : "BUTTON",
+            "minLength" : 1,
+            "pattern" : "MENU|PAGE|BUTTON|API"
+          },
+          "parentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "routePath" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "riskLevel" : {
+            "type" : "string",
+            "example" : "LOW",
+            "pattern" : "LOW|MEDIUM|HIGH"
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "code", "module", "name", "type" ]
+      },
+      "ApiResponseRbacPermissionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/RbacPermissionResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "RbacPermissionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "parentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "module" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "routePath" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "riskLevel" : {
+            "type" : "string"
+          },
+          "builtIn" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "builtIn", "code", "description", "id", "module", "name", "riskLevel", "status", "type" ]
+      },
+      "DepartmentCreateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "parentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "code" : {
+            "type" : "string",
+            "example" : "PRODUCT",
+            "maxLength" : 50,
+            "minLength" : 0,
+            "pattern" : "^[A-Z][A-Z0-9_]*$"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 100,
+            "minLength" : 0
+          },
+          "leaderUserId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "sortOrder" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "code", "name" ]
+      },
+      "ItineraryPatchRequest" : {
+        "type" : "object",
+        "properties" : {
+          "expectedVersion" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "客户端持有的版本号"
+          },
+          "operations" : {
+            "type" : "array",
+            "description" : "编辑操作列表",
+            "items" : {
+              "$ref" : "#/components/schemas/PatchOperationRequest"
+            }
+          },
+          "notes" : {
+            "type" : "string",
+            "description" : "编辑说明"
+          }
+        },
+        "required" : [ "expectedVersion", "operations" ]
+      },
+      "ApiResponseListUserSessionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UserSessionResponse"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "UserSessionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "sessionId" : {
+            "type" : "string"
+          },
+          "clientIp" : {
+            "type" : "string"
+          },
+          "userAgent" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastSeenTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "current" : {
+            "type" : "boolean"
+          }
+        },
+        "required" : [ "createTime", "current", "expiresAt", "lastSeenTime", "sessionId" ]
+      },
+      "ApiResponseListSecurityEventResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SecurityEventResponse"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "SecurityEventResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "eventType" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "clientIp" : {
+            "type" : "string"
+          },
+          "userAgent" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "createTime", "description", "eventType", "id" ]
+      },
+      "ApiResponseUserOverviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/UserOverviewResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "TravelPlanSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ownerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "departmentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "destinations" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "startDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "days" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalBudget" : {
+            "type" : "number"
+          },
+          "mode" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "createTime", "days", "destinations", "id", "mode", "ownerId", "startDate", "title", "totalBudget" ]
+      },
+      "UserOverviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "totalTrips" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "upcomingTrips" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "cities" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "totalDays" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nextTrip" : {
+            "$ref" : "#/components/schemas/TravelPlanSummaryResponse"
+          },
+          "recentTrips" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TravelPlanSummaryResponse"
+            }
+          }
+        },
+        "required" : [ "cities", "recentTrips", "totalDays", "totalTrips", "upcomingTrips" ]
+      },
+      "ApiResponseUserDataExportResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/UserDataExportResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "SavedTravelPlanResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "ownerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "departmentId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "request" : {
+            "$ref" : "#/components/schemas/TripRequestResponse"
+          },
+          "itinerary" : {
+            "$ref" : "#/components/schemas/ItineraryResponse"
+          },
+          "mode" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "createTime", "id", "itinerary", "mode", "ownerId", "request" ]
+      },
+      "UserDataExportResponse" : {
+        "type" : "object",
+        "properties" : {
+          "profile" : {
+            "$ref" : "#/components/schemas/UserResponse"
+          },
+          "preferences" : {
+            "$ref" : "#/components/schemas/UserPreferencesResponse"
+          },
+          "notificationPreferences" : {
+            "$ref" : "#/components/schemas/NotificationPreferencesResponse"
+          },
+          "trips" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SavedTravelPlanResponse"
+            }
+          }
+        },
+        "required" : [ "notificationPreferences", "preferences", "profile", "trips" ]
+      },
+      "ApiResponseListTravelPlanSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TravelPlanSummaryResponse"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponseSavedTravelPlanResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/SavedTravelPlanResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponseItineraryPageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ItineraryPageResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ItineraryPageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "description" : "当前页",
+            "items" : {
+              "$ref" : "#/components/schemas/ItinerarySummaryResponse"
+            }
+          },
+          "nextCursor" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "下一页游标，空表示没有更多"
+          },
+          "hasMore" : {
+            "type" : "boolean",
+            "description" : "是否还有更多"
+          }
+        },
+        "required" : [ "hasMore", "items", "nextCursor" ]
+      },
+      "ItinerarySummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "行程主键"
+          },
+          "title" : {
+            "type" : "string",
+            "description" : "标题"
+          },
+          "destinations" : {
+            "type" : "array",
+            "description" : "目的地",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "startDate" : {
+            "type" : "string",
+            "description" : "出发日期"
+          },
+          "totalDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "总天数"
+          },
+          "totalCost" : {
+            "type" : "number",
+            "description" : "总费用"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "状态"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "版本号"
+          },
+          "shareToken" : {
+            "type" : "string",
+            "description" : "分享令牌"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "description" : "更新时间"
+          }
+        },
+        "required" : [ "destinations", "id", "shareToken", "startDate", "status", "title", "totalCost", "totalDays", "updateTime", "version" ]
+      },
+      "ApiResponseListItineraryVersionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ItineraryVersionResponse"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ItineraryVersionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "版本号"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "状态"
+          },
+          "current" : {
+            "type" : "boolean",
+            "description" : "是否为当前版本"
+          },
+          "totalCost" : {
+            "type" : "number",
+            "description" : "总费用"
+          },
+          "title" : {
+            "type" : "string",
+            "description" : "标题"
+          },
+          "editor" : {
+            "type" : "string",
+            "description" : "编辑者"
+          },
+          "createTime" : {
+            "type" : "string",
+            "description" : "创建时间"
+          }
+        },
+        "required" : [ "createTime", "current", "editor", "status", "title", "totalCost", "version" ]
+      },
+      "ApiResponseHealthResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/HealthResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "HealthResponse" : {
+        "type" : "object",
+        "properties" : {
+          "service" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "time" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "service", "status", "time" ]
+      },
+      "ApiResponseExportTaskResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ExportTaskResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ExportFileResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "文件主键"
+          },
+          "type" : {
+            "type" : "string",
+            "description" : "类型 WORD/PDF/IMAGE/LONGTEXT"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "状态"
+          },
+          "fileName" : {
+            "type" : "string",
+            "description" : "文件名"
+          },
+          "contentType" : {
+            "type" : "string",
+            "description" : "内容类型"
+          },
+          "sizeBytes" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "字节数"
+          },
+          "storagePath" : {
+            "type" : "string",
+            "description" : "存储路径"
+          },
+          "downloadUrl" : {
+            "type" : "string",
+            "description" : "临时下载地址"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "description" : "过期时间"
+          },
+          "errorMessage" : {
+            "type" : "string",
+            "description" : "失败原因"
+          }
+        },
+        "required" : [ "contentType", "downloadUrl", "errorMessage", "expiresAt", "fileName", "id", "sizeBytes", "status", "storagePath", "type" ]
+      },
+      "ExportTaskResponse" : {
+        "type" : "object",
+        "properties" : {
+          "taskId" : {
+            "type" : "string",
+            "description" : "任务标识"
+          },
+          "itineraryId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "关联行程"
+          },
+          "taskType" : {
+            "type" : "string",
+            "description" : "任务类型"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "状态"
+          },
+          "step" : {
+            "type" : "string",
+            "description" : "当前步骤"
+          },
+          "progress" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "进度 0-100"
+          },
+          "message" : {
+            "type" : "string",
+            "description" : "进度说明"
+          },
+          "failureReason" : {
+            "type" : "string",
+            "description" : "失败原因"
+          },
+          "file" : {
+            "$ref" : "#/components/schemas/ExportFileResponse",
+            "description" : "结果文件"
+          }
+        },
+        "required" : [ "failureReason", "file", "itineraryId", "message", "progress", "status", "step", "taskId", "taskType" ]
+      },
+      "ApiResponseExportFileResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ExportFileResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponseString" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponseConversationListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ConversationListResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ConversationListResponse" : {
+        "type" : "object",
+        "properties" : {
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ConversationResponse"
+            }
+          }
+        },
+        "required" : [ "items", "page", "size", "total" ]
+      },
+      "ApiResponseChatMessagePageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ChatMessagePageResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ChatMessagePageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ChatMessageResponse"
+            }
+          },
+          "hasMore" : {
+            "type" : "boolean"
+          },
+          "nextBeforeId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "hasMore", "items" ]
+      },
+      "ApiResponseRbacOverviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/RbacOverviewResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "RbacOverviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "roles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RbacRoleResponse"
+            }
+          },
+          "permissionGroups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RbacPermissionGroupResponse"
+            }
+          },
+          "permissionPackages" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RbacPermissionPackageResponse"
+            }
+          },
+          "permissionDependencies" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RbacPermissionDependencyResponse"
+            }
+          },
+          "departments" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RbacDepartmentResponse"
+            }
+          },
+          "users" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RbacUserResponse"
+            }
+          }
+        },
+        "required" : [ "departments", "permissionDependencies", "permissionGroups", "permissionPackages", "roles", "users" ]
+      },
+      "RbacPermissionDependencyResponse" : {
+        "type" : "object",
+        "properties" : {
+          "permissionId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "requiredPermissionId" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "permissionId", "requiredPermissionId" ]
+      },
+      "RbacPermissionGroupResponse" : {
+        "type" : "object",
+        "properties" : {
+          "module" : {
+            "type" : "string"
+          },
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RbacPermissionResponse"
+            }
+          }
+        },
+        "required" : [ "module", "permissions" ]
+      },
+      "RbacPermissionPackageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "permissionIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        },
+        "required" : [ "code", "id", "name", "permissionIds" ]
+      },
+      "RbacUserResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "roleIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "roleCodes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "departmentIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        },
+        "required" : [ "departmentIds", "email", "id", "nickname", "roleCodes", "roleIds", "status", "username" ]
+      },
+      "ApiResponseListRbacAuditLogResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RbacAuditLogResponse"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "RbacAuditLogResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "operatorId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "operatorName" : {
+            "type" : "string"
+          },
+          "targetType" : {
+            "type" : "string"
+          },
+          "targetId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "action" : {
+            "type" : "string"
+          },
+          "beforeValue" : {
+            "type" : "string"
+          },
+          "afterValue" : {
+            "type" : "string"
+          },
+          "clientIp" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "action", "createTime", "id", "targetType" ]
+      },
+      "AdminAccessResponse" : {
+        "type" : "object",
+        "properties" : {
+          "username" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "accessGranted" : {
+            "type" : "boolean"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "accessGranted", "message", "role", "username" ]
+      },
+      "ApiResponseAdminAccessResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminAccessResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      }
+    }
+  }
+}
