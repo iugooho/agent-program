@@ -1,0 +1,546 @@
+# travel-planner
+
+旅游规划智能体系统的业务代码库：`backend/` 是 Java 后端（Spring Boot 3.5.16），
+`frontend/` 是 Vue 3 前端（Vite），两端通过 `/api` 接口契约联调。
+
+本目录最初由 `scaffold-cli` 生成，自 2026-09-20 起转为**长期手写维护**：
+不再从模板重新生成，脚手架侧的改动也不会同步进来。业务代码直接写在这里，
+禁止在本目录执行 `scaffold.ps1 init --force`（详见仓库根目录 README 第六节）。
+
+## 快速开始
+
+```powershell
+# 后端：编译 + 单元测试
+mvn -f backend/pom.xml test
+
+# 前端：安装依赖并启动开发服务器（固定使用 http://localhost:5174）
+cd frontend
+npm install
+npm run dev
+```
+
+本地完整启动使用带占位符的环境变量模板。首次运行先复制并修改密码，再执行一键启动脚本：
+
+```powershell
+Copy-Item .env.local.example .env.local
+# 编辑 .env.local，替换所有 CHANGE_ME_* 占位符
+.\scripts\dev.ps1
+```
+
+脚本会加载 `.env.local`，后端在新窗口运行，前端在当前窗口启动。`.env.local` 已被 Git 忽略。
+
+### IDEA 带凭据的运行配置模板
+
+需要连接 MySQL、Redis 和 SMTP 的后端运行配置不要把真实密码提交到仓库。仓库提供两套模板：
+
+```text
+.run-templates/backend-local.run.xml
+.run-templates/backend-prod.run.xml
+```
+
+复制到项目根目录的 `.run/` 后，只修改其中的 `CHANGE_ME_*` 占位符：
+
+```powershell
+New-Item -ItemType Directory -Force -Path ..\.run | Out-Null
+Copy-Item .run-templates\backend-local.run.xml ..\.run\backend-local.run.xml
+Copy-Item .run-templates\backend-prod.run.xml ..\.run\backend-prod.run.xml
+```
+
+然后在 IDEA 中编辑对应运行配置：
+
+- local H2：`APP_JWT_SECRET`、`APP_REDIS_PASSWORD`、
+  `APP_DEV_USER_PASSWORD`、`APP_DEV_ADMIN_PASSWORD`
+- prod MySQL：`DB_USERNAME`、`DB_PASSWORD`、`APP_JWT_SECRET`、
+  `APP_REDIS_PASSWORD`、`APP_EMAIL_USERNAME`、`APP_EMAIL_PASSWORD`、
+  `APP_EMAIL_FROM`
+
+凭据由运行配置的环境变量提供，不需要修改 `application-*.yml`：
+
+```text
+DB_USERNAME
+DB_PASSWORD
+APP_JWT_SECRET
+APP_REDIS_PASSWORD
+APP_EMAIL_USERNAME
+APP_EMAIL_PASSWORD
+APP_EMAIL_FROM
+APP_DEV_USER_PASSWORD
+APP_DEV_ADMIN_PASSWORD
+```
+
+`.run/` 已被 Git 忽略，填好的本机配置不会被提交。
+
+如果不想使用 IDEA 模板，也可以在启动前把同一组变量写入当前终端环境。`backend` 在占位符没有替换时会直接拒绝启动，避免误用仓库默认凭据。
+
+### 本地 H2 演示账号
+
+`local` profile 会根据以下环境变量创建两个演示账号：
+
+- 用户名 `demo`：密码读取 `APP_DEV_USER_PASSWORD`
+- 用户名 `admin`：密码读取 `APP_DEV_ADMIN_PASSWORD`
+
+密码只存在于本机环境变量或 `.env` 中，`.env.example` 不包含可直接使用的默认密码。
+
+### Docker Desktop 安装与 Docker Compose 启动
+
+项目提供 `docker-compose.yml`，一次启动 MySQL 8、Redis、Spring Boot 后端和 Vue 前端。
+
+Windows 推荐安装 Docker Desktop，并在安装时启用 WSL 2。Docker Desktop 已包含 Docker Engine、
+`docker` CLI 和 `docker compose`，不需要再单独安装 CLI。安装后启动 Docker Desktop，确认 Engine 正常运行：
+
+```powershell
+docker --version
+docker compose version
+```
+
+首次运行前复制环境变量示例并修改密码与 JWT 密钥：
+
+```powershell
+Copy-Item .env.example .env
+docker compose up -d --build
+```
+
+Compose 主要配置项：
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `MYSQL_ROOT_PASSWORD` | 必填占位符 | MySQL root 密码 |
+| `MYSQL_DATABASE` | `travel` | 业务数据库名 |
+| `MYSQL_USER` | `travel` | 后端使用的 MySQL 用户 |
+| `MYSQL_PASSWORD` | 必填占位符 | 后端数据库密码 |
+| `REDIS_PASSWORD` | 必填占位符 | Redis 密码 |
+| `APP_JWT_SECRET` | 必填占位符 | JWT 签名密钥，至少 32 字节 |
+| `APP_BOOTSTRAP_ADMIN_USERNAME` | `admin` | 首次启动创建的管理员账号 |
+| `APP_BOOTSTRAP_ADMIN_PASSWORD` | 必填占位符 | 首次启动创建的管理员密码 |
+| `MYSQL_PORT` | `3307` | 宿主机 MySQL 端口，避免与本机 3306 冲突 |
+| `REDIS_PORT` | `6381` | 宿主机 Redis 端口 |
+| `BACKEND_PORT` | `8080` | 宿主机后端端口 |
+| `FRONTEND_PORT` | `5174` | 宿主机前端端口 |
+
+`.env` 已被 Git 忽略，不能提交真实密码。生产环境需要替换所有默认凭据。
+
+启动完成后：
+
+- 前端：`http://localhost:5174`
+- 后端健康检查：`http://localhost:8080/api/v1/health`
+- MySQL：`localhost:3307`
+- Redis：`localhost:6381`
+
+全新数据库会创建 Docker 管理员：
+
+```text
+用户名：admin
+密码：.env 中 APP_BOOTSTRAP_ADMIN_PASSWORD 的值
+```
+
+Compose 对数据库密码、Redis 密码、JWT 密钥和管理员密码使用必填变量；没有填写时不会启动，
+避免误用仓库默认密码。
+
+Docker 开发环境使用本地邮箱发件箱模拟验证码投递，验证码不打印到普通应用日志：
+
+```powershell
+docker compose exec backend cat /app/target/local-email-outbox.log
+```
+
+查看状态和日志：
+
+```powershell
+docker compose ps
+docker compose logs -f backend
+```
+
+停止服务：
+
+```powershell
+docker compose down
+```
+
+数据库和 Redis 数据保存在 Docker volume 中，`docker compose down` 不会删除数据；需要清空时才使用 `docker compose down -v`。
+
+Docker Desktop 不可用时，仍可按前文的“快速开始”和“本机 Redis”方式运行，但需要自行保证
+MySQL、Redis、Java 和 Node.js 的版本与配置一致。
+
+### 本机 Redis
+
+`local` profile 默认启用本机 Redis，用于邮箱验证码和登录会话撤销。Redis 若设置了
+`requirepass`，启动前通过环境变量注入密码；密码不要写进仓库配置：
+
+```powershell
+$env:APP_AUTH_REDIS_ENABLED = "true"
+$env:APP_REDIS_HOST = "127.0.0.1"
+$env:APP_REDIS_PORT = "6380"
+$env:APP_REDIS_PASSWORD = "你的本机 Redis 密码"
+$env:APP_REDIS_DATABASE = "0"
+$env:APP_REDIS_SSL = "false"
+$env:APP_REDIS_TIMEOUT = "2s"
+
+mvn -f backend/pom.xml spring-boot:run
+```
+
+自动化测试会强制关闭 Redis，继续使用内存实现，因此不依赖开发机上的 Redis 服务。
+
+## 联调约定
+
+- 前端开发服务器已把 `/api` 代理到 `http://localhost:8080`（见 `frontend/vite.config.ts`），后端监听 8080 即可。
+- 后端健康检查：GET /api/v1/health；前端封装在 `frontend/src/api/health.ts`。
+- 后端 artifactId 为 `travel-planner-backend`，前端包名为 `travel-planner-frontend`。
+- Java 版本：21；包名：com.travelagent.travelplanner。
+
+## 权限模型
+
+- 基础角色为 `USER`、`ADMIN`、`SUPER_ADMIN`，超级管理员可继续创建自定义角色。
+- 用户与角色、角色与权限分别存于 `sys_user_role`、`sys_role_permission`；JWT 只负责身份，权限每次按用户 ID 从数据库恢复。
+- `users.role` 已由 Flyway V4 删除；`/users/me.role` 仍保留，但改为按 `SUPER_ADMIN > ADMIN > USER` 动态计算主角色。
+- `/api/v1/admin/**` 在 URL 级要求 `admin.console.access` 权限码，不再硬编码 ADMIN 角色；具体操作继续用 `@PreAuthorize("hasAuthority('...')")` 校验权限点。
+- 超级管理员专属接口同时要求 `ROLE_SUPER_ADMIN` 和 `admin.rbac.manage`。
+- 超级管理员可在可视化界面创建、编辑、启用、停用和删除自定义角色；停用或删除后权限立即失效。
+- 权限点按 `目录 -> 菜单/页面/按钮/接口` 组织，包含父级、类型、路由和状态字段；新权限会自动授予超级管理员。
+- 超级管理员可新增和软删除自定义权限点；删除后权限立即失效但保留审计记录，系统内置权限不可删除。
+- 角色权限、用户角色、权限新增删除等授权操作写入 `sys_auth_audit_log`，可在 RBAC 页面“变更记录”中查看。
+- 权限支持依赖关系和内置权限包；勾选权限时前端自动补齐前置权限，并提供用户基础、行程操作、后台、审计和权限管理五个快速权限包。
+- 支持复制角色资料、权限和成员；权限保存前展示新增/移除预览，新增高风险权限必须二次确认。
+- 用户有效授权按权限版本缓存，RBAC 变更后版本号递增并使缓存失效。
+- `USER`、`ADMIN`、`SUPER_ADMIN` 是内置角色，禁止停用或删除；超级管理员权限固定为全部权限。
+- 部门树保存在 `sys_department`，用户可归属多个部门，首次升级时已有用户统一归入总部。
+- 角色支持五种数据范围：全部数据、指定部门、本部门、本部门及下级部门、仅本人。
+- 旅行计划保存到 `travel_plan`，写入时记录所有者与主部门；列表查询使用数据范围 SQL 过滤，单条详情和删除再次校验资源归属。
+- 越权访问单条资源统一返回 `404 RESOURCE_NOT_FOUND`，避免泄露其他部门或用户是否拥有该资源。
+
+### 本地 RBAC 手动演示
+
+`local` profile 会自动创建两个账号：
+
+| 角色 | 账号 | 密码 |
+| --- | --- | --- |
+| 普通用户 | `demo` | `APP_DEV_USER_PASSWORD` |
+| 管理员 | `admin` | `APP_DEV_ADMIN_PASSWORD` |
+
+先把 `.run-templates/backend-local.run.xml` 复制到 `.run/` 并替换密码占位符，
+然后在 IDEA 运行配置中选择“backend: local H2 (edit placeholders)”。原来的
+“backend: spring-boot:run”连接的是 MySQL `prod` 环境，不会执行本地演示账号初始化。
+
+启动后访问 `http://127.0.0.1:5174`，登录任一账号，再进入“权限验证”页面：
+
+- 普通用户显示“访问被拒绝”，接口返回 403。
+- 超级管理员显示“访问通过”，并展示 `SUPER_ADMIN` 角色和校验结果。
+
+本地管理员同时拥有 `SUPER_ADMIN`，登录后可从顶部导航进入“权限分配”：
+
+```text
+http://127.0.0.1:5174/admin/rbac
+```
+
+页面左侧提供“角色控制”“部门控制”“成员授权”“变更记录”四个纵向入口。角色控制可配置功能权限和数据范围，部门控制维护部门树与成员，成员授权可同时维护角色和所属部门。超级管理员角色固定拥有全部权限，避免误操作导致权限管理入口失效；系统同时禁止移除最后一个超级管理员。
+
+如果本机 Redis 未启动，可临时关闭 Redis 验证：
+
+```powershell
+$env:APP_AUTH_REDIS_ENABLED = "false"
+mvn -f backend/pom.xml spring-boot:run
+```
+
+### 人机验证与接口限流
+
+账号相关页面使用自托管 SVG 图形验证码：
+
+- 发送登录或注册邮箱验证码前必须完成人机验证。
+- 邮箱验证码登录采用统一提示；未注册邮箱会返回正常发送结果，但不会真实生成或投递验证码，避免账号枚举和邮件滥用。
+- 账号密码首次输入错误后，页面立即显示登录验证码；未携带有效验证码的后续请求返回 `428 / code=1010`。
+- CAPTCHA 挑战与当前业务请求一起校验，答案提交后立即消费；默认 2 分钟有效，并绑定 IP、User-Agent 和用途。
+- 普通接口、认证接口和 CAPTCHA 接口分别做 Redis 原子限流；超限返回 `429 / code=1012`。
+- 邮箱验证码额外限制同一客户端每小时最多发送 10 次。
+
+可以通过 `.env.example` 中的 `APP_CAPTCHA_*` 和 `APP_RATE_LIMIT_*` 调整参数。
+
+## 旅行规划智能体
+
+第一版智能体入口：`POST /api/v1/trips/plan`。Spring AI 的 `ChatClient` 调用 DeepSeek，
+把自然语言解析为 `TripRequest`；高德补充城市与景点 POI，和风天气补充未来七天预报，
+最后由 Java 完成预算、时间和行程结构校验。外部服务不可用时自动降级到规则解析和演示景点。
+
+密钥只通过环境变量注入，参考 [`.env.example`](.env.example)，不要提交真实值：
+
+```powershell
+$env:DEEPSEEK_API_KEY = "你的密钥"
+$env:DEEPSEEK_MODEL = "deepseek-v4-flash"
+$env:SPRING_AI_MODEL_CHAT = "deepseek"
+$env:AMAP_API_KEY = "你的高德 Web 服务 Key"
+$env:QWEATHER_API_HOST = "https://你的专属域名.re.qweatherapi.com"
+$env:QWEATHER_API_KEY = "你的和风 API Key"
+
+mvn -f backend/pom.xml spring-boot:run
+```
+
+请求示例：
+
+```json
+{
+  "message": "从北京去杭州玩 4 天，2 人，预算 8000，想轻松一点，不吃辣，不要购物"
+}
+```
+
+前端页面位于 `/trips`（同步结构化生成）和 `/chat`（实时多轮对话）。生成接口会同步保存计划，页面可以按当前角色数据范围查看列表、打开详情和删除计划；对话修改的增量重算仍在迭代。
+
+## 实时对话（SSE）
+
+实时对话对应需求文档「阶段二：AI 对话」：会话与消息先落库，再通过 SSE 推送助手增量。
+入口是 `/chat`，支持多轮上下文、历史消息翻页、断线续传和停止接收。
+
+### 分层与可替换点
+
+```
+ConversationController / ChatStreamController
+        │
+        ▼
+ChatService（事务、归属校验、先落库） ──► ChatReplyWorker（异步生成、部分内容落库）
+        │                                        │
+        ▼                                        ▼
+ConversationRepository / ChatMessageRepository   ChatModelRouter ──► ChatModelPort
+        │                                                              ├─ SpringAiChatModel（DeepSeek）
+        ▼                                                              └─ RuleBasedChatModel（无密钥降级）
+MyBatis Mapper（conversations / messages）          ChatStreamHub（内存回放，可换 Redis/STOMP）
+```
+
+- `ChatModelPort` 是唯一的模型端口：真实模型、规则降级和后续新增的厂商都只是 `infrastructure`
+  实现，用例层不出现 `ChatClient`、HTTP 地址或供应商枚举。
+- `ChatModelRouter` 按 `app.chat.providers` 的候选链选择第一个可用实现；换模型只改配置，
+  主模型失败且尚未产出内容时会自动降级到 `rule`。
+- `ChatStreamHub` 是事件总线端口，当前是单机内存实现（按消息保存带序号的增量缓冲）；
+  多实例部署时把它换成 Redis Pub/Sub 或 STOMP 广播即可，`ChatReplyWorker` 和 SSE 接口不用改。
+- 提示词、上下文条数/字符预算、标题和摘要长度、超时、心跳、线程池全部在 `app.chat.*`，
+  不写死在 Java 代码里。
+- 迁移脚本 `V10__realtime_chat.sql` 建立 `conversations`、`messages` 和 `chat.use` / `chat.delete`
+  权限。助手消息先插入 `PENDING` 占位，生成中按 `flush-interval-ms` 落部分内容并标记
+  `STREAMING`，正常结束 `COMPLETED`，失败 `FAILED` 且保留已生成内容。
+
+### 接口
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/v1/conversations` | 创建会话，`title` 可省略 |
+| GET | `/api/v1/conversations?page=&size=` | 当前用户会话分页 |
+| GET | `/api/v1/conversations/{conversationId}` | 会话详情 |
+| DELETE | `/api/v1/conversations/{conversationId}` | 软删除本人会话 |
+| GET | `/api/v1/conversations/{conversationId}/messages?beforeId=&limit=` | 消息历史，按 id 升序、游标向前翻页 |
+| POST | `/api/v1/conversations/{conversationId}/messages` | 发送消息，返回用户消息与助手占位 |
+| GET | `/api/v1/conversations/{conversationId}/messages/{messageId}/stream` | 订阅助手回复 SSE |
+
+发送消息只负责落库并返回 `{conversation, userMessage, reply}`，`reply.status` 为 `PENDING`；
+前端凭 `reply.id` 订阅 SSE。这样即使浏览器提前断开，生成仍会在后台完成并落库，
+重新进入会话能直接看到完整回复。
+
+### SSE 事件协议
+
+| event | data | 说明 |
+| --- | --- | --- |
+| `ready` | `{messageId}` | 连接建立，开始回放/推送 |
+| `delta` | `{messageId, sequence, content}` | 增量文本，事件 `id` 等于 `sequence` |
+| `done` | `ChatMessageResponse` | 生成完成，内容为完整消息 |
+| `error` | `{code, message}` | 生成失败，走统一错误码 |
+
+- 浏览器 `EventSource` 不能自定义 `Authorization` 头，前端因此使用 `fetch` +
+  `ReadableStream` 读取同一条 SSE 流，Bearer 认证与 401 刷新逻辑复用 `src/api/http.ts`。
+- 生产 Nginx 配置已对 `/api/` 关闭 `proxy_buffering` 并放宽 `proxy_read_timeout`，
+  否则反向代理会把增量攒到响应结束才下发；见 `frontend/nginx.conf`。
+- 断线重连带 `Last-Event-ID: <最后收到的 delta id>`，服务端只回放该序号之后的增量；
+  没有可回放缓冲时会回退为读取数据库中的完整消息。
+- 连接建立前的参数或归属错误仍返回统一 `ApiResponse`；流建立后的错误走 `error` 事件。
+
+### 配置
+
+| 配置 | 默认值 | 说明 |
+| --- | --- | --- |
+| `APP_CHAT_PROVIDERS` | `spring-ai,rule` | 模型候选链，按顺序选择可用实现 |
+| `DEEPSEEK_API_KEY` + `SPRING_AI_MODEL_CHAT=deepseek` | 空 / `none` | 配置后启用真实大模型；否则走规则降级 |
+| `APP_CHAT_CONTEXT_MESSAGES` | `20` | 带入提示词的历史消息条数 |
+| `APP_CHAT_CONTEXT_CHAR_BUDGET` | `12000` | 历史消息总字符预算 |
+| `APP_CHAT_MAX_CONTENT_CHARS` | `4000` | 单条用户消息最大长度 |
+| `APP_CHAT_STREAM_TIMEOUT` | `5m` | SSE 连接超时 |
+| `APP_CHAT_HEARTBEAT_INTERVAL` | `15s` | SSE 心跳间隔 |
+| `APP_CHAT_FLUSH_INTERVAL_MS` | `800` | 生成中部分内容落库的最小间隔 |
+| `APP_CHAT_RULE_CHUNK_DELAY` | `25ms` | 仅规则降级模式的增量间隔，便于本地看到流式效果，设 `0` 关闭 |
+| `APP_CHAT_EXECUTOR_*` | `4/16/200` | 生成线程池核心/最大/队列 |
+
+完整变量见 [`.env.example`](.env.example)。系统提示词在 `application.yml` 的
+`app.chat.system-prompt`，支持 `{{today}}` 占位符，改提示词不需要改 Java。
+
+### 本地体验
+
+1. 启动后端（`local` profile 使用 H2；无需 Redis 也能跑对话）。
+2. `npm --prefix frontend run dev`，打开 `http://localhost:5174/chat`。
+3. 用本地 `demo` 账号登录后新建对话，输入「从成都去云南 5 天，2 个人，预算 8000，休闲一点，不要购物」。
+4. 没有配置 DeepSeek 密钥时会显示「本地规则」回复，仍能演示落库、SSE 增量、断线重连和会话切换；
+   配置密钥后自动切换为大模型。
+
+「停止接收」只停止当前浏览器的接收，后台生成不会中断，这是为了满足「消息先落库再推送」和
+断线恢复；需要真正取消生成时应扩展 `ChatReplyWorker` 的取消语义，而不是在传输层做假删除。
+
+## 当前已实现接口
+
+以下列表以当前后端 Controller 和 OpenAPI 契约为准，不代表需求文档中的全部 58 个目标接口。
+
+### 认证与用户
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/v1/auth/register` | 邮箱验证码注册 |
+| POST | `/api/v1/auth/login` | 账号密码或邮箱验证码登录 |
+| POST | `/api/v1/auth/refresh` | 刷新令牌 |
+| POST | `/api/v1/auth/logout` | 撤销当前登录会话 |
+| POST | `/api/v1/auth/email-code` | 发送 REGISTER、LOGIN 或 UPDATE_PROFILE 验证码 |
+| POST | `/api/v1/auth/captcha/challenge` | 获取 SVG 图形验证码 |
+| GET | `/api/v1/users/me` | 当前用户资料、角色和权限 |
+| PUT | `/api/v1/users/me` | 更新基础资料或安全资料 |
+| GET | `/api/v1/users/me/overview` | 本人行程统计、下一段行程和最近行程 |
+| POST | `/api/v1/users/me/avatar` | 上传并更新头像，后端统一裁切为 512×512 PNG |
+| GET | `/api/v1/users/avatars/{fileName}` | 读取头像文件，文件名不可预测且可公开缓存 |
+| GET | `/api/v1/users/me/preferences` | 获取长期旅行偏好 |
+| PUT | `/api/v1/users/me/preferences` | 更新长期旅行偏好 |
+| GET | `/api/v1/users/me/sessions` | 查询有效登录会话 |
+| DELETE | `/api/v1/users/me/sessions/{sessionId}` | 撤销指定登录会话 |
+| GET | `/api/v1/users/me/security-log` | 查询最近账号安全事件 |
+| GET | `/api/v1/users/me/notification-preferences` | 获取通知偏好 |
+| PUT | `/api/v1/users/me/notification-preferences` | 更新通知偏好 |
+| GET | `/api/v1/users/me/export` | 导出资料、偏好、通知设置和本人旅行计划 |
+| POST | `/api/v1/users/me/deletion` | 验证当前邮箱后注销并脱敏账号 |
+
+账号密码首次输入错误后必须完成人机验证。修改用户名、密码或邮箱时，必须验证当前邮箱；修改邮箱时还必须验证新邮箱。
+头像仅接受 JPEG/PNG，原图限制 2MB；本地默认保存在 `backend/uploads/avatars`，
+Docker Compose 使用独立 `avatar-data` volume。
+账号注销需要 `UPDATE_PROFILE` 用途的当前邮箱验证码。注销后全部登录会话立即失效，
+用户名和邮箱替换为不可登录的脱敏值，昵称、手机号、头像和简介被清空，旅行计划保留但不再关联可识别资料。
+
+### RBAC 管理
+
+| 方法 | 路径 | 权限 |
+| --- | --- | --- |
+| GET | `/api/v1/admin/rbac/overview` | 超级管理员 |
+| POST | `/api/v1/admin/rbac/departments` | 超级管理员 |
+| PUT | `/api/v1/admin/rbac/departments/{departmentId}` | 超级管理员 |
+| DELETE | `/api/v1/admin/rbac/departments/{departmentId}` | 超级管理员 |
+| PUT | `/api/v1/admin/rbac/departments/{departmentId}/members` | 超级管理员 |
+| PUT | `/api/v1/admin/rbac/roles/{roleId}/data-scope` | 超级管理员 |
+| PUT | `/api/v1/admin/rbac/roles/{roleId}/permissions` | 超级管理员 |
+| PUT | `/api/v1/admin/rbac/users/{userId}/roles` | 超级管理员 |
+| PUT | `/api/v1/admin/rbac/users/{userId}/departments` | 超级管理员 |
+| GET | `/api/v1/admin/rbac/audit` | 超级管理员 |
+| GET | `/api/v1/admin/access-check` | `admin.console.access` |
+
+基础角色为 `USER`、`ADMIN`、`SUPER_ADMIN`。超级管理员固定拥有全部权限，系统禁止移除最后一个超级管理员。
+
+### 智能规划与基础接口
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/v1/trips/plan` | 同步生成旅行计划 |
+| GET | `/api/v1/trips` | 查询当前数据范围内可见计划 |
+| GET | `/api/v1/trips/{planId}` | 查询计划详情并校验资源归属 |
+| DELETE | `/api/v1/trips/{planId}` | 删除计划并校验资源归属 |
+| GET | `/api/v1/health` | 统一业务健康检查 |
+| GET | `/actuator/health` | Spring Boot 健康检查 |
+| GET | `/api/v1/demo/hello` | 登录态接口自检 |
+
+### 实时对话
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/v1/conversations` | 创建对话会话 |
+| GET | `/api/v1/conversations` | 当前用户会话分页 |
+| GET | `/api/v1/conversations/{conversationId}` | 会话详情 |
+| DELETE | `/api/v1/conversations/{conversationId}` | 软删除本人会话 |
+| GET | `/api/v1/conversations/{conversationId}/messages` | 消息历史 |
+| POST | `/api/v1/conversations/{conversationId}/messages` | 发送消息并创建助手占位 |
+| GET | `/api/v1/conversations/{conversationId}/messages/{messageId}/stream` | SSE 订阅助手回复 |
+
+## 接口契约（前后端唯一可信源）
+
+接口结构只保留一份来源：**后端的 DTO 与 Controller**，经 `docs/openapi.json` 传给前端。
+
+```
+backend DTO / Controller  --(springdoc /v3/api-docs)-->  docs/openapi.json  --(npm run gen:api)-->  frontend/src/api/schema.ts
+        真源                                                 契约（提交进仓库）                          生成的 TS 类型（不手改）
+```
+
+改接口的四步，缺一步 CI 就会红：
+
+```powershell
+# 1. 改后端 DTO / Controller
+# 2. 重新生成契约
+mvn -f backend/pom.xml test -Dopenapi.write=true
+# 3. 重新生成前端类型
+npm --prefix frontend run gen:api
+# 4. 把后端代码 + docs/openapi.json + frontend/src/api/schema.ts 放进同一个提交
+```
+
+两道防线：后端 `backend/src/test/java/com/travelagent/travelplanner/OpenApiContractTest.java` 保证
+后端实际输出的 OpenAPI 与 `docs/openapi.json` 一致（普通 `mvn test` 就会跑到）；
+CI 的前端 job 重新执行 `npm run gen:api` 并比对 `src/api/schema.ts`，保证契约与前端类型一致。
+细节见 [docs/README.md](docs/README.md)。
+
+前端引用类型一律 `import type { ApiResponseXxx } from '@/api/schema'`：不要手写接口类型，也不要手改 `schema.ts`。
+
+## 错误码
+
+失败响应与成功响应同构，都是 `ApiResponse`，前端按 `code` 判分支、不解析 `message`。
+完整码表与用法见 [docs/error-codes.md](docs/error-codes.md)：业务代码抛
+`com.travelagent.travelplanner.common.error.BusinessException`（不依赖任何框架类型），
+由 `api/GlobalExceptionHandler` 统一转成响应和 HTTP 状态。
+
+## 各自的规范
+
+| 位置 | 编码 | 校验命令 |
+| --- | --- | --- |
+| `backend/` | UTF-8、4 空格、JDK 21 | `mvn -f backend/pom.xml -Pquality verify` |
+| `frontend/` | UTF-8、2 空格、ESLint + Prettier | `npm --prefix frontend run lint` |
+| 前端测试 | Vitest + jsdom | `npm --prefix frontend run test` |
+
+生成信息（脚手架版本、选择的依赖）见根目录 `scaffold.json`，仅作初始结构的追溯，当前代码以本目录为准。
+
+## 开发指南：新增一个模块放哪里
+
+分层约定：前端只通过 `/api` 调后端；后端按 `api → application → domain ← infrastructure` 单向依赖，
+外部工具（大模型、机票、酒店、天气、地图）统一收敛在 `infrastructure`，领域层不出现框架注解与 SQL。
+
+### 后端：新增一个业务模块（以「行程生成 itinerary」为例）
+
+| 步骤 | 放哪里 | 写什么 |
+| --- | --- | --- |
+| 1 | `backend/src/main/java/com/travelagent/travelplanner/itinerary/domain/` | 领域模型：`Itinerary`、`DayPlan` 等实体，以及 `ItineraryRepository` 接口 |
+| 2 | `backend/src/main/java/com/travelagent/travelplanner/itinerary/infrastructure/` | 仓储实现与外部适配：MyBatis-Plus Mapper、大模型/机票/酒店/天气客户端 |
+| 3 | `backend/src/main/java/com/travelagent/travelplanner/itinerary/application/` | 用例编排：`ItineraryService`，管事务、调领域对象与工具、组装结果 |
+| 4 | `backend/src/main/java/com/travelagent/travelplanner/itinerary/api/` | 接口层：`ItineraryController` + 请求/响应 DTO，返回统一 `ApiResponse`，入参加 `@Valid` |
+| 5 | `backend/src/main/resources/db/migration/` | 迁移脚本 `V2__itinerary.sql`；**已执行过的脚本只增不改**，也不要手工改库 |
+| 6 | `backend/src/test/java/com/travelagent/travelplanner/itinerary/` | 单元测试与 MockMvc 接口测试，和被测类同包 |
+
+需要交给 Spring 管理的类加 `@Service` / `@Component` / `@Mapper` 即可，包路径在启动类扫描范围内，不用改配置。
+新增配置项写进 `application.yml`，敏感项用 `${ENV_VAR:默认值}`，生产值走环境变量，不要提交进仓库。
+
+跨模块复用：能被两个以上模块用到的实体或工具，提到 `com/travelagent/travelplanner/common/` 下，不要互相 import 对方的 `infrastructure`。
+
+### 前端：新增一个页面 / 模块
+
+| 步骤 | 放哪里 | 写什么 |
+| --- | --- | --- |
+| 1 | `frontend/src/api/itinerary.ts` | 接口封装：用 `src/api/http.ts` 的实例，不在页面里直接调 axios、不手拼 URL |
+| 2 | `frontend/src/views/ItineraryView.vue` | 页面组件 |
+| 3 | `frontend/src/router/index.ts` | 注册路由，页面用懒加载 `() => import('@/views/ItineraryView.vue')` |
+| 4 | `frontend/src/components/` | 可复用组件；图表直接复用现成的 `EChartsPanel.vue` |
+| 5 | `frontend/src/stores/` | 需要跨页面共享状态时新建 Pinia store（骨架未预置，按需创建） |
+| 6 | `frontend/src/__tests__/ItineraryView.spec.ts` | Vitest 用例，`npm run test` 直接跑 |
+
+实时推送（行程生成进度、Agent 执行状态）复用 `frontend/src/realtime/stompClient.ts`，
+后端端点是 `/ws`、订阅地址 `/topic/trips/{tripId}`（见 `WebSocketConfig`）。
+
+### 改完自检
+
+```powershell
+mvn -f backend/pom.xml -Pquality verify    # 后端：测试 + Checkstyle
+npm --prefix frontend run lint:ci          # 前端：ESLint（只检查）
+npm --prefix frontend run format:check     # 前端：Prettier（只检查）
+npm --prefix frontend run test             # 前端：Vitest
+```
+
+改了接口的话，前面还要加「重新生成契约 + 重新生成前端类型」两步（见上一节）。
+
+这几条也跑在 CI 里（`.github/workflows/ci.yml`，本地路径按仓库根目录写即可），
+推送和 PR 会自动执行；本地 `npm run lint` 带 `--fix` 会自动改文件，CI 用的是只检查的 `npm run lint:ci`。
