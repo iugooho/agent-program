@@ -4,6 +4,7 @@ import { http } from '@/api/http'
 import type {
   ApiResponseListRbacAuditLogResponse,
   ApiResponseRbacDepartmentResponse,
+  ApiResponseRbacEffectivePermissionResponse,
   ApiResponseRbacPermissionResponse,
   ApiResponseRbacOverviewResponse,
   ApiResponseRbacRoleResponse,
@@ -14,6 +15,7 @@ import type {
   PermissionCreateRequest,
   RbacAuditLogResponse,
   RbacDepartmentResponse,
+  RbacEffectivePermissionResponse,
   RbacOverviewResponse,
   RbacPermissionResponse,
   RbacRoleResponse,
@@ -63,6 +65,23 @@ export async function fetchRbacAuditLogs(limit = 50): Promise<RbacAuditLogRespon
     return response.data.data
   } catch (error: unknown) {
     throw readableError(error, '授权变更记录加载失败')
+  }
+}
+
+/** 读取用户最终生效的权限并集。 */
+export async function fetchEffectivePermissions(
+  userId: number
+): Promise<RbacEffectivePermissionResponse> {
+  try {
+    const response = await http.get<ApiResponseRbacEffectivePermissionResponse>(
+      `/v1/admin/rbac/users/${userId}/effective`
+    )
+    if (response.data.code !== 0) {
+      throw new RbacApiError(response.status, response.data.message)
+    }
+    return response.data.data
+  } catch (error: unknown) {
+    throw readableError(error, '成员有效权限加载失败')
   }
 }
 

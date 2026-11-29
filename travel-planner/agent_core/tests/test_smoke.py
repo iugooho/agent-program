@@ -231,3 +231,26 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as d:
         test_export_all(Path(d))
     print("all smoke tests passed")
+
+
+def test_origin_understood_from_common_phrasings():
+    """"从成都去西安"和"成都到西安"都要认出出发地，否则会白问一句"从哪儿出发"。"""
+    from app.agents.intake_agent import _origin_from_text, _origin_stated
+
+    assert _origin_from_text("从成都去西安玩4天") == "成都"
+    assert _origin_from_text("从成都出发，西安4天") == "成都"
+    assert _origin_from_text("成都到西安三天两晚") == "成都"
+    # 非城市的"到"不能当出发地
+    assert _origin_from_text("酒店到景区怎么走") == ""
+
+    assert _origin_stated("从成都去西安玩4天")
+    assert not _origin_stated("西安玩三天，两个人")
+
+
+def test_origin_not_counted_as_destination():
+    """规则兜底会把文本里出现的城市全当目的地，出发城市必须剔掉，否则排出"成都→成都"。"""
+    from app.agents.intake_agent import _heuristic_parse
+
+    parsed = _heuristic_parse("从成都去西安玩4天，两个人，预算5000，想看兵马俑")
+    assert parsed["origin"] == "成都"
+    assert parsed["destinations"] == ["西安"]

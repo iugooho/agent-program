@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travelagent.travelplanner.api.ApiResponse;
 import com.travelagent.travelplanner.auth.infrastructure.security.JwtAuthenticationFilter;
 import com.travelagent.travelplanner.common.error.ErrorCode;
+import jakarta.servlet.DispatcherType;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -54,6 +55,12 @@ public class SecurityConfig {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
+                        // Spring Security 6 默认对 ASYNC/ERROR 派发也跑一遍授权。SSE（SseEmitter）
+                        // 完成时容器会重新派发，那条线程上没有 SecurityContext，于是被判定
+                        // Access Denied，又因为响应早已提交，只能打一条 "response already committed"
+                        // 的 ERROR 日志——流本身没事，日志却像出了严重故障。
+                        // 这几条派发是同一个请求的下半场，入口处已经鉴过权了，直接放过。
+                        .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         .requestMatchers(
                                 "/api/v1/health",
                                 "/actuator/health",

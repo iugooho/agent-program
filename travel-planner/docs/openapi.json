@@ -2350,6 +2350,64 @@
         }
       }
     },
+    "/api/v1/trips/{tripId}/history" : {
+      "get" : {
+        "tags" : [ "行程生成" ],
+        "summary" : "规划会话历史",
+        "description" : "重进会话时恢复对话；latestRunId 用于取成稿",
+        "operationId" : "history",
+        "parameters" : [ {
+          "name" : "tripId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePlanningHistoryView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "行程生成" ],
+        "summary" : "删除规划会话",
+        "description" : "软删除，消息随会话一起隐藏",
+        "operationId" : "deleteHistory",
+        "parameters" : [ {
+          "name" : "tripId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trips/{planId}" : {
       "get" : {
         "tags" : [ "旅行规划" ],
@@ -2397,6 +2455,45 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/planning-sessions" : {
+      "get" : {
+        "tags" : [ "行程生成" ],
+        "summary" : "规划会话列表",
+        "description" : "规划页左侧历史，最近活跃在前",
+        "operationId" : "planningSessions",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListPlanningSessionView"
                 }
               }
             }
@@ -3039,6 +3136,34 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseListStepPerf"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rbac/users/{userId}/effective" : {
+      "get" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "查看用户最终生效权限",
+        "operationId" : "effectivePermissions",
+        "parameters" : [ {
+          "name" : "userId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRbacEffectivePermissionResponse"
                 }
               }
             }
@@ -6191,19 +6316,21 @@
       "PermissionCreateRequest" : {
         "type" : "object",
         "properties" : {
-          "code" : {
+          "moduleKey" : {
             "type" : "string",
-            "example" : "report.export",
-            "maxLength" : 100,
+            "example" : "trip",
+            "maxLength" : 60,
             "minLength" : 0,
             "pattern" : "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$"
           },
-          "name" : {
+          "action" : {
             "type" : "string",
-            "maxLength" : 100,
-            "minLength" : 0
+            "example" : "export",
+            "maxLength" : 40,
+            "minLength" : 0,
+            "pattern" : "^[a-z][a-z0-9_]*$"
           },
-          "module" : {
+          "name" : {
             "type" : "string",
             "maxLength" : 100,
             "minLength" : 0
@@ -6234,7 +6361,7 @@
             "minLength" : 0
           }
         },
-        "required" : [ "code", "module", "name", "type" ]
+        "required" : [ "action", "moduleKey", "name", "type" ]
       },
       "ApiResponseRbacPermissionResponse" : {
         "type" : "object",
@@ -6266,6 +6393,12 @@
           "code" : {
             "type" : "string"
           },
+          "moduleKey" : {
+            "type" : "string"
+          },
+          "action" : {
+            "type" : "string"
+          },
           "name" : {
             "type" : "string"
           },
@@ -6291,7 +6424,7 @@
             "type" : "boolean"
           }
         },
-        "required" : [ "builtIn", "code", "description", "id", "module", "name", "riskLevel", "status", "type" ]
+        "required" : [ "action", "builtIn", "code", "description", "id", "module", "moduleKey", "name", "riskLevel", "status", "type" ]
       },
       "DepartmentCreateRequest" : {
         "type" : "object",
@@ -6743,6 +6876,65 @@
           }
         }
       },
+      "ApiResponsePlanningHistoryView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PlanningHistoryView"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "PlanningHistoryView" : {
+        "type" : "object",
+        "properties" : {
+          "conversationId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tripId" : {
+            "type" : "string"
+          },
+          "latestRunId" : {
+            "type" : "string"
+          },
+          "messages" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PlanningMessageView"
+            }
+          }
+        }
+      },
+      "PlanningMessageView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "content" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "ApiResponseSavedTravelPlanResponse" : {
         "type" : "object",
         "properties" : {
@@ -6758,6 +6950,57 @@
           }
         },
         "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponseListPlanningSessionView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PlanningSessionView"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "PlanningSessionView" : {
+        "type" : "object",
+        "properties" : {
+          "conversationId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "threadId" : {
+            "type" : "string"
+          },
+          "tripId" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "latestRunId" : {
+            "type" : "string"
+          },
+          "messageCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lastMessagePreview" : {
+            "type" : "string"
+          },
+          "lastMessageTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
       },
       "ApiResponseListString" : {
         "type" : "object",
@@ -7494,6 +7737,91 @@
           }
         }
       },
+      "ApiResponseRbacEffectivePermissionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/RbacEffectivePermissionResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "RbacAssignedRoleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "builtIn" : {
+            "type" : "boolean"
+          },
+          "dataScope" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "builtIn", "code", "dataScope", "id", "name" ]
+      },
+      "RbacEffectivePermissionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "userId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "roles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RbacAssignedRoleResponse"
+            }
+          },
+          "permissionGroups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RbacPermissionGroupResponse"
+            }
+          },
+          "permissionCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "nickname", "permissionCount", "permissionGroups", "roles", "userId", "username" ]
+      },
+      "RbacPermissionGroupResponse" : {
+        "type" : "object",
+        "properties" : {
+          "module" : {
+            "type" : "string"
+          },
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RbacPermissionResponse"
+            }
+          }
+        },
+        "required" : [ "module", "permissions" ]
+      },
       "ApiResponseRbacOverviewResponse" : {
         "type" : "object",
         "properties" : {
@@ -7565,21 +7893,6 @@
           }
         },
         "required" : [ "permissionId", "requiredPermissionId" ]
-      },
-      "RbacPermissionGroupResponse" : {
-        "type" : "object",
-        "properties" : {
-          "module" : {
-            "type" : "string"
-          },
-          "permissions" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/RbacPermissionResponse"
-            }
-          }
-        },
-        "required" : [ "module", "permissions" ]
       },
       "RbacPermissionPackageResponse" : {
         "type" : "object",

@@ -33,6 +33,22 @@ def _all_city_names() -> list[str]:
     return list(dict.fromkeys(cities))
 
 
+def _origin_from_text(text: str) -> str:
+    """从一句话里抽出发城市，抽不到返回空串。
+
+    <p>两种说法都要认："从成都出发/去/飞到…"是显式的，直接啃介词；
+    "成都到西安""成都飞西安"这种省略"从"的说法，只有当左边真的是城市名时才认，
+    否则"酒店到景区"也会被当成出发地。</p>
+    """
+    matched = re.search(r"从\s*([^\s，,。、]{2,6}?)\s*(?:出发|去|到|飞|坐|前往|走)", text)
+    if matched:
+        return matched.group(1).replace("市", "").strip()
+    for city in _all_city_names():
+        if re.search(re.escape(city) + r"\s*(?:到|飞往|飞)\s*[^\s，,。、]", text):
+            return city
+    return ""
+
+
 def _heuristic_parse(query: str) -> dict[str, Any]:
     """大模型不可用时的规则兜底。"""
     data = default_requirements()
@@ -58,9 +74,9 @@ def _heuristic_parse(query: str) -> dict[str, Any]:
     elif per_person:
         data["budget"] = float(per_person.group(1)) * int(data["people"])
 
-    origin = re.search(r"从(.{2,6}?)出发", text)
-    if origin:
-        data["origin"] = origin.group(1).replace("市", "").strip()
+    origin_city = _origin_from_text(text)
+    if origin_city:
+        data["origin"] = origin_city
 
     # 目的地：省级 → 拆城市；城市名直接命中
     for province, meta in settings.provinces.items():
@@ -73,6 +89,13 @@ def _heuristic_parse(query: str) -> dict[str, Any]:
         hits = [c for c in _all_city_names() if c in text]
         if hits:
             data["destinations"] = list(dict.fromkeys(hits))
+
+    # 出发地不算目的地：文本里必然出现出发城市名，顺手当成"要玩的城"会排出"成都→成都"的怪行程
+    origin_city = str(data.get("origin") or "").strip()
+    if origin_city and origin_city in data["destinations"]:
+        rest = [city for city in data["destinations"] if city != origin_city]
+        if rest:
+            data["destinations"] = rest
 
     if any(w in text for w in ("休闲", "不累", "轻松", "慢慢", "躺平", "松弛")):
         data["pace"] = "轻松"
@@ -145,7 +168,7 @@ def _days_stated(query: str) -> bool:
 
 def _origin_stated(query: str) -> bool:
     """出发地有没有说。没说就按默认城市算，但得先问一句，不然大交通费用会错。"""
-    return bool(re.search(r"从\s*[^\s，,。、]{2,8}?\s*出发|出发地|[^\s，,。、]{2,6}\s*出发", query))
+    return bool(_origin_from_text(query) or "出发地" in query)
 
 
 def _budget_stated(query: str) -> bool:
@@ -179,6 +202,12 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
 
     req = normalize_requirements(raw, base=None if state.get("intent") == "plan" else state.get("requirements"))
     req = _expand_province(req)
+
+    # 模型也可能把"从成都去西安"里的成都塞进目的地，这里统一兜一次
+    origin_city = str(req.get("origin") or "").strip()
+    dests = [city for city in (req.get("destinations") or []) if city != origin_city]
+    if dests:
+        req["destinations"] = dests
 
     missing: list[str] = []
     if not req["destinations"]:

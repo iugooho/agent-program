@@ -1,8 +1,18 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 
-import { cancelRun, describeError, fetchItinerary, generateTrip, resumeRun, reworkItinerary } from '../api'
-import type { EditItem } from '../api'
+import {
+  cancelRun,
+  deletePlanningHistory,
+  describeError,
+  fetchItinerary,
+  fetchPlanningHistory,
+  fetchPlanningSessions,
+  generateTrip,
+  resumeRun,
+  reworkItinerary
+} from '../api'
+import type { EditItem, PlanningSession } from '../api'
 import { copyText, downloadText, safeName, toMarkdown, toPlainText } from '../export'
 import { openRunEvents, type RunEventStream } from '../events'
 import {
@@ -96,6 +106,13 @@ const itineraryMessageId = ref<number | null>(null)
 
 let stream: RunEventStream | null = null
 
+/** 左侧会话历史：与聊天页共用 conversations 表，只是这里只列带行程的会话。 */
+const sessions = ref<PlanningSession[]>([])
+const sessionsLoading = ref(false)
+const sessionError = ref('')
+/** 当前打开的是历史会话时为 true，用来在侧栏高亮。 */
+const activeThreadId = ref('')
+
 /** 本轮是否已经通过 answer 事件把回复显示出来了，避免 run.end 再补一遍。 */
 let answerShown = false
 
@@ -147,9 +164,91 @@ function startConversation() {
   resetRunState()
   tripId.value = newTripId()
   conversationId.value = newConversationId()
+  activeThreadId.value = ''
   pushMessage('assistant', 'text', WELCOME)
   draft.value = ''
 }
+
+/** 拉一次会话列表。失败不弹错，只是侧栏空着——聊天本身还是能用的。 */
+async function loadSessions() {
+  sessionsLoading.value = true
+  sessionError.value = ''
+  try {
+    sessions.value = await fetchPlanningSessions()
+  } catch (error) {
+    sessionError.value = describeError(error)
+  } finally {
+    sessionsLoading.value = false
+  }
+}
+
+/** 打开一条历史会话：恢复对话气泡，再把这一轮最近一次的成稿挂回去。 */
+async function openSession(session: PlanningSession) {
+  if (phase.value === 'running' && runId.value) {
+    try {
+      await cancelRun(tripId.value, runId.value)
+    } catch {
+      // 切会话是用户明确动作，取消失败也照切
+    }
+  }
+  closeStream()
+  resetRunState()
+  messages.value = []
+  messageSeq = 0
+  tripId.value = session.tripId
+  conversationId.value = session.threadId
+  activeThreadId.value = session.threadId
+  draft.value = ''
+
+  try {
+    const history = await fetchPlanningHistory(session.tripId)
+    if (history.conversationId !== 0) {
+      for (const item of history.messages) {
+        const role: MessageRole = item.role === 'USER' ? 'user' : 'assistant'
+        const message = pushMessage(role, 'text', item.content)
+        if (item.status === 'FAILED') {
+          message.kind = 'error'
+        }
+      }
+      if (history.latestRunId) {
+        runId.value = history.latestRunId
+        const result = await fetchItinerary(session.tripId, history.latestRunId)
+        if (result.itinerary) {
+          const card = pushMessage('assistant', 'itinerary')
+          card.itinerary = result.itinerary
+          itineraryMessageId.value = card.id
+          phase.value = 'completed'
+        }
+      }
+    }
+  } catch (error) {
+    sessionError.value = describeError(error)
+  }
+
+  if (messages.value.length === 0) {
+    pushMessage('assistant', 'text', WELCOME)
+  }
+  await scrollToBottom()
+}
+
+/** 删掉一条历史会话。 */
+async function removeSession(session: PlanningSession) {
+  try {
+    await deletePlanningHistory(session.tripId)
+  } catch (error) {
+    sessionError.value = describeError(error)
+    return
+  }
+  sessions.value = sessions.value.filter((item) => item.threadId !== session.threadId)
+  if (session.threadId === conversationId.value) {
+    startConversation()
+    await scrollToBottom()
+  }
+}
+
+onMounted(() => {
+  void loadSessions()
+})
 
 function snapshotProgress() {
   const message = messageById(progressMessageId.value)
@@ -208,6 +307,7 @@ async function send() {
   try {
     const accepted = await generateTrip(tripId.value, text, conversationId.value)
     runId.value = accepted.runId
+    activeThreadId.value = conversationId.value
     subscribe()
   } catch (error) {
     phase.value = 'failed'
@@ -469,6 +569,7 @@ function handleEvent(event: RunEvent) {
         // 只聊不动行程：收起时间线，把回答留在对话里
         dropProgressMessage()
         phase.value = 'completed'
+        void loadSessions()
         const text = asText(event.answer)
         if (!answerShown && text) {
           pushMessage('assistant', 'text', text)
@@ -489,6 +590,7 @@ function handleEvent(event: RunEvent) {
           itineraryMessageId.value = pushMessage('assistant', 'itinerary').id
         }
         void loadItinerary()
+        void loadSessions()
       } else if (status === 'cancelled') {
         phase.value = 'cancelled'
       } else if (status === 'failed') {
@@ -825,465 +927,624 @@ onBeforeUnmount(closeStream)
 </script>
 
 <template>
-  <section class="chat">
-    <header class="chat-head">
-      <div>
-        <p class="eyebrow">LANGGRAPH · MULTI-AGENT</p>
-        <h1>多 Agent 行程规划</h1>
+  <div class="planner-shell">
+    <aside class="sessions" data-testid="planner-sessions">
+      <div class="sessions-head">
+        <span>规划会话</span>
+        <button type="button" class="link" @click="resetChat">＋ 新对话</button>
       </div>
-      <div class="head-actions">
-        <span class="phase" :class="`phase--${phase}`">{{ phaseLabel }}</span>
-        <button type="button" class="ghost" @click="resetChat">新对话</button>
-      </div>
-    </header>
+      <p v-if="sessionError" class="sessions-error">{{ sessionError }}</p>
+      <p v-else-if="sessionsLoading && sessions.length === 0" class="sessions-empty">加载中…</p>
+      <p v-else-if="sessions.length === 0" class="sessions-empty">
+        还没有历史会话，问一句就有一条。
+      </p>
+      <ul v-else class="session-list">
+        <li v-for="session in sessions" :key="session.threadId">
+          <button
+            type="button"
+            class="session"
+            :class="{ 'session--active': session.threadId === activeThreadId }"
+            @click="openSession(session)"
+          >
+            <strong>{{ session.title }}</strong>
+            <span>{{ session.lastMessagePreview || '暂无消息' }}</span>
+          </button>
+          <button
+            type="button"
+            class="session-del"
+            title="删除这个会话"
+            @click.stop="removeSession(session)"
+          >
+            ×
+          </button>
+        </li>
+      </ul>
+    </aside>
 
-    <div ref="listEl" class="messages" aria-live="polite">
-      <div
-        v-for="message in messages"
-        :key="message.id"
-        class="msg"
-        :class="`msg--${message.role}`"
-      >
-        <span class="avatar">{{ message.role === 'user' ? '我' : 'AI' }}</span>
-        <div class="bubble" :class="{ 'bubble--error': message.kind === 'error' }">
-          <p v-if="message.text" class="text">{{ message.text }}</p>
+    <section class="chat">
+      <header class="chat-head">
+        <div>
+          <p class="eyebrow">LANGGRAPH · MULTI-AGENT</p>
+          <h1>多 Agent 行程规划</h1>
+        </div>
+        <div class="head-actions">
+          <span class="phase" :class="`phase--${phase}`">{{ phaseLabel }}</span>
+          <button type="button" class="ghost" @click="resetChat">新对话</button>
+        </div>
+      </header>
 
-          <!-- 进度：一条消息持续更新，历史轮次读快照 -->
-          <div v-if="message.kind === 'progress'" class="progress" data-testid="progress">
-            <div class="progress-head">
-              <span
-                v-if="message.id === progressMessageId && phase === 'running'"
-                class="spinner"
-              />
-              <strong>{{ progressState(message) }}</strong>
-              <span class="frames">· {{ progressFrames(message) }} 帧</span>
+      <div ref="listEl" class="messages" aria-live="polite">
+        <div
+          v-for="message in messages"
+          :key="message.id"
+          class="msg"
+          :class="`msg--${message.role}`"
+        >
+          <span class="avatar">{{ message.role === 'user' ? '我' : 'AI' }}</span>
+          <div class="bubble" :class="{ 'bubble--error': message.kind === 'error' }">
+            <p v-if="message.text" class="text">{{ message.text }}</p>
+
+            <!-- 进度：一条消息持续更新，历史轮次读快照 -->
+            <div v-if="message.kind === 'progress'" class="progress" data-testid="progress">
+              <div class="progress-head">
+                <span
+                  v-if="message.id === progressMessageId && phase === 'running'"
+                  class="spinner"
+                />
+                <strong>{{ progressState(message) }}</strong>
+                <span class="frames">· {{ progressFrames(message) }} 帧</span>
+                <button
+                  v-if="progressSteps(message).length > 0"
+                  type="button"
+                  class="link"
+                  @click="progressOpen = !progressOpen"
+                >
+                  {{ progressOpen ? '收起' : '展开' }}
+                </button>
+              </div>
+              <ol v-if="progressOpen && progressSteps(message).length > 0" class="timeline">
+                <li
+                  v-for="step in progressSteps(message)"
+                  :key="step.key"
+                  :class="`step step--${step.state}`"
+                >
+                  <span class="dot" />
+                  <div class="step-body">
+                    <p class="step-title">
+                      <span class="step-name">{{ step.title }}</span>
+                      <span v-if="step.ms" class="step-ms">{{ step.ms }} ms</span>
+                      <span v-else-if="step.state === 'running'" class="step-ms step-ms--live">
+                        进行中
+                      </span>
+                    </p>
+                    <p v-if="step.detail" class="step-detail">{{ step.detail }}</p>
+                  </div>
+                </li>
+              </ol>
+              <p v-else-if="progressOpen" class="muted">正在启动，等第一个事件…</p>
+            </div>
+
+            <!-- 追问：直接在气泡里填 -->
+            <div v-if="message.kind === 'clarify'" class="clarify" data-testid="clarify">
+              <p class="text">
+                还差 {{ clarifyQuestions.length }} 项信息，一次填完我接着跑（标"可留空"的不填就按默认来）：
+              </p>
+              <div v-for="question in clarifyQuestions" :key="question.field" class="field">
+                <label :for="`answer-${question.field}`">
+                  {{ question.question }}
+                  <span v-if="question.optional" class="muted">可留空</span>
+                </label>
+                <input
+                  :id="`answer-${question.field}`"
+                  v-model="answers[question.field]"
+                  type="text"
+                  :placeholder="question.hint"
+                  @keydown.enter.prevent="submitAnswers"
+                />
+              </div>
               <button
-                v-if="progressSteps(message).length > 0"
                 type="button"
-                class="link"
-                @click="progressOpen = !progressOpen"
+                class="primary"
+                :disabled="submitting"
+                data-testid="clarify-submit"
+                @click="submitAnswers"
               >
-                {{ progressOpen ? '收起' : '展开' }}
+                {{ submitting ? '提交中…' : '提交并继续' }}
               </button>
             </div>
-            <ol v-if="progressOpen && progressSteps(message).length > 0" class="timeline">
-              <li
-                v-for="step in progressSteps(message)"
-                :key="step.key"
-                :class="`step step--${step.state}`"
-              >
-                <span class="dot" />
-                <div class="step-body">
-                  <p class="step-title">
-                    <span class="step-name">{{ step.title }}</span>
-                    <span v-if="step.ms" class="step-ms">{{ step.ms }} ms</span>
-                    <span v-else-if="step.state === 'running'" class="step-ms step-ms--live">
-                      进行中
-                    </span>
-                  </p>
-                  <p v-if="step.detail" class="step-detail">{{ step.detail }}</p>
-                </div>
-              </li>
-            </ol>
-            <p v-else-if="progressOpen" class="muted">正在启动，等第一个事件…</p>
-          </div>
 
-          <!-- 追问：直接在气泡里填 -->
-          <div v-if="message.kind === 'clarify'" class="clarify" data-testid="clarify">
-            <p class="text">
-              还差 {{ clarifyQuestions.length }} 项信息，一次填完我接着跑（标"可留空"的不填就按默认来）：
-            </p>
-            <div v-for="question in clarifyQuestions" :key="question.field" class="field">
-              <label :for="`answer-${question.field}`">
-                {{ question.question }}
-                <span v-if="question.optional" class="muted">可留空</span>
-              </label>
-              <input
-                :id="`answer-${question.field}`"
-                v-model="answers[question.field]"
-                type="text"
-                :placeholder="question.hint"
-                @keydown.enter.prevent="submitAnswers"
-              />
-            </div>
-            <button
-              type="button"
-              class="primary"
-              :disabled="submitting"
-              data-testid="clarify-submit"
-              @click="submitAnswers"
-            >
-              {{ submitting ? '提交中…' : '提交并继续' }}
-            </button>
-          </div>
-
-          <!-- 成稿 -->
-          <div
-            v-if="message.kind === 'itinerary' && message.itinerary"
-            class="itinerary"
-            data-testid="itinerary"
-            :data-itinerary-id="message.id"
-          >
-            <div class="itinerary-head">
-              <div>
-                <p class="eyebrow">ITINERARY</p>
-                <h2>
-                  {{ message.itinerary.title || `${message.itinerary.destination ?? ''} 行程` }}
-                </h2>
-              </div>
-              <div class="metrics">
-                <div class="metric">
-                  <span>估算总价</span>
-                  <strong>{{ money(message.itinerary.estimated_total) }}</strong>
-                </div>
-                <div class="metric">
-                  <span>预算</span>
-                  <strong>{{ money(message.itinerary.budget) }}</strong>
-                </div>
-                <div class="metric">
-                  <span>天数 / 人数</span>
-                  <strong>{{ daysAndPeople(message.itinerary) }}</strong>
-                </div>
-              </div>
-            </div>
-
-            <div class="export-bar">
-              <button type="button" class="export-btn" @click="copyItinerary">复制成稿</button>
-              <button type="button" class="export-btn" @click="downloadItinerary('md')">导出 MD</button>
-              <button type="button" class="export-btn" @click="downloadItinerary('txt')">导出 TXT</button>
-              <button type="button" class="export-btn" @click="printItinerary">导出 PDF</button>
-              <button type="button" class="export-btn" @click="downloadItineraryImage(message)">导出图片</button>
-              <button
-                v-if="!isEditing(message.id)"
-                type="button"
-                class="export-btn"
-                @click="startEdit(message)"
-              >编辑行程</button>
-              <span v-if="exportHint" class="export-hint">{{ exportHint }}</span>
-            </div>
-
-            <p v-if="message.itinerary.narrative" class="narrative">
-              {{ message.itinerary.narrative }}
-            </p>
-
-            <div v-if="budgetRowsOf(message.itinerary).length > 0" class="budget">
-              <h3>
-                费用拆分
-                <span v-if="(message.itinerary.people || 1) > 1" class="budget-scope">
-                  {{ message.itinerary.people }} 人合计
-                </span>
-              </h3>
-              <div
-                v-for="row in budgetRowsOf(message.itinerary)"
-                :key="row.name"
-                class="budget-row"
-              >
-                <span class="budget-name">{{ row.name }}</span>
-                <div class="bar"><span :style="{ width: `${row.percent}%` }" /></div>
-                <span class="budget-value">{{ money(row.value) }}</span>
-              </div>
-            </div>
-
+            <!-- 成稿 -->
             <div
-              v-if="!isEditing(message.id) && (message.itinerary.selected_hotel || (message.itinerary.hotel_options ?? []).length > 0)"
-              class="hotel-block"
+              v-if="message.kind === 'itinerary' && message.itinerary"
+              class="itinerary"
+              data-testid="itinerary"
+              :data-itinerary-id="message.id"
             >
-              <h3>
-                住宿
-                <span v-if="message.itinerary.hotel_note" class="hotel-note">{{ message.itinerary.hotel_note }}</span>
-              </h3>
-              <ul>
-                <li
-                  v-for="option in message.itinerary.hotel_options ?? []"
-                  :key="option.name"
-                  :class="{ picked: option.name === message.itinerary.selected_hotel }"
-                >
-                  <span class="hotel-name">
-                    <em v-if="option.name === message.itinerary.selected_hotel" class="hotel-badge">已选</em>
-                    <em v-if="option.city" class="hotel-city">{{ option.city }}</em>
-                    {{ option.name }}
-                  </span>
-                  <span class="hotel-price">¥{{ Math.round(option.price || 0) }}/晚</span>
-                  <span v-if="option.rating" class="hotel-rating">{{ option.rating.toFixed(1) }} 分</span>
-                  <span v-if="(option.highlights ?? []).length > 0" class="hotel-why">
-                    {{ (option.highlights ?? []).join(' · ') }}
-                  </span>
-                </li>
-              </ul>
-            </div>
-
-            <div v-if="isEditing(message.id)" class="edit-days">
-              <div v-if="(message.itinerary.hotel_options ?? []).length > 1" class="edit-hotel">
-                <label for="hotel-pick">住宿</label>
-                <select id="hotel-pick" v-model="editHotel">
-                  <option value="">保持原来的选择</option>
-                  <option
-                    v-for="option in message.itinerary.hotel_options"
-                    :key="option.name"
-                    :value="option.name"
-                  >
-                    {{ option.name }}<template v-if="option.price"> · ¥{{ Math.round(option.price) }}/晚</template
-                    ><template v-if="option.rating"> · {{ option.rating }} 分</template>
-                  </option>
-                </select>
-                <span class="edit-hint-inline">换一家，重排时会按新房价重算住宿费</span>
-              </div>
-
-              <article
-                v-for="(day, dayIndex) in editDays"
-                :key="`edit-${dayIndex}`"
-                class="day"
-              >
-                <header>
-                  <div>
-                    <span class="day-no">D{{ dayIndex + 1 }}</span>
-                    <strong>{{ dayTitle(day.theme, dayIndex) }}</strong>
-                  </div>
-                  <span class="day-cost">{{ editDayCost(day) }}</span>
-                </header>
-                <ul class="segments">
-                  <li v-for="(item, itemIndex) in day.items" :key="`${dayIndex}-${itemIndex}`">
-                    <span class="seg-type">{{ segmentLabel(item.kind) }}</span>
-                    <span class="seg-time">{{ item.duration_min ? `${item.duration_min} 分钟` : '—' }}</span>
-                    <span class="seg-name">{{ item.name }}</span>
-                    <span class="seg-cost">{{ money(item.cost) }}</span>
-                    <span class="edit-actions">
-                      <button
-                        type="button"
-                        :disabled="itemIndex === 0"
-                        title="上移"
-                        @click="moveEditItem(dayIndex, itemIndex, -1)"
-                      >↑</button>
-                      <button
-                        type="button"
-                        :disabled="itemIndex === day.items.length - 1"
-                        title="下移"
-                        @click="moveEditItem(dayIndex, itemIndex, 1)"
-                      >↓</button>
-                      <button
-                        type="button"
-                        class="edit-del"
-                        title="删掉这一项"
-                        @click="removeEditItem(dayIndex, itemIndex)"
-                      >✕</button>
-                    </span>
-                  </li>
-                </ul>
-                <div class="edit-add">
-                  <input
-                    v-model="addDrafts[dayIndex]"
-                    type="text"
-                    placeholder="加一个安排，比如「大唐不夜城」，回车即可"
-                    @keyup.enter="addEditItem(dayIndex)"
-                  />
-                  <button type="button" @click="addEditItem(dayIndex)">＋ 添加</button>
+              <div class="itinerary-head">
+                <div>
+                  <p class="eyebrow">ITINERARY</p>
+                  <h2>
+                    {{ message.itinerary.title || `${message.itinerary.destination ?? ''} 行程` }}
+                  </h2>
                 </div>
-              </article>
-
-              <div class="edit-footer">
-                <button type="button" class="export-btn edit-save" :disabled="editBusy" @click="saveEdit(message)">
-                  {{ editBusy ? '重排中…' : '保存并重排' }}
-                </button>
-                <button type="button" class="export-btn" :disabled="editBusy" @click="cancelEdit">放弃修改</button>
-                <span v-if="editHint" class="export-hint">{{ editHint }}</span>
-              </div>
-            </div>
-
-            <div v-else class="days">
-              <article
-                v-for="(day, index) in message.itinerary.days ?? []"
-                :key="day.day ?? index"
-                class="day"
-              >
-                <header>
-                  <div>
-                    <span class="day-no">D{{ day.day ?? index + 1 }}</span>
-                    <strong>{{ dayTitle(day.label, index) }}</strong>
+                <div class="metrics">
+                  <div class="metric">
+                    <span>估算总价</span>
+                    <strong>{{ money(message.itinerary.estimated_total) }}</strong>
                   </div>
-                  <span class="day-cost">{{ money(day.cost) }}</span>
-                </header>
-                <ul class="segments">
+                  <div class="metric">
+                    <span>预算</span>
+                    <strong>{{ money(message.itinerary.budget) }}</strong>
+                  </div>
+                  <div class="metric">
+                    <span>天数 / 人数</span>
+                    <strong>{{ daysAndPeople(message.itinerary) }}</strong>
+                  </div>
+                </div>
+              </div>
+
+              <div class="export-bar">
+                <button type="button" class="export-btn" @click="copyItinerary">复制成稿</button>
+                <button type="button" class="export-btn" @click="downloadItinerary('md')">导出 MD</button>
+                <button type="button" class="export-btn" @click="downloadItinerary('txt')">导出 TXT</button>
+                <button type="button" class="export-btn" @click="printItinerary">导出 PDF</button>
+                <button type="button" class="export-btn" @click="downloadItineraryImage(message)">导出图片</button>
+                <button
+                  v-if="!isEditing(message.id)"
+                  type="button"
+                  class="export-btn"
+                  @click="startEdit(message)"
+                >
+                  编辑行程
+                </button>
+                <span v-if="exportHint" class="export-hint">{{ exportHint }}</span>
+              </div>
+
+              <p v-if="message.itinerary.narrative" class="narrative">
+                {{ message.itinerary.narrative }}
+              </p>
+
+              <div v-if="budgetRowsOf(message.itinerary).length > 0" class="budget">
+                <h3>
+                  费用拆分
+                  <span v-if="(message.itinerary.people || 1) > 1" class="budget-scope">
+                    {{ message.itinerary.people }} 人合计
+                  </span>
+                </h3>
+                <div
+                  v-for="row in budgetRowsOf(message.itinerary)"
+                  :key="row.name"
+                  class="budget-row"
+                >
+                  <span class="budget-name">{{ row.name }}</span>
+                  <div class="bar"><span :style="{ width: `${row.percent}%` }" /></div>
+                  <span class="budget-value">{{ money(row.value) }}</span>
+                </div>
+              </div>
+
+              <div
+                v-if="!isEditing(message.id) && (message.itinerary.selected_hotel || (message.itinerary.hotel_options ?? []).length > 0)"
+                class="hotel-block"
+              >
+                <h3>
+                  住宿
+                  <span v-if="message.itinerary.hotel_note" class="hotel-note">{{ message.itinerary.hotel_note }}</span>
+                </h3>
+                <ul>
                   <li
-                    v-for="(segment, segIndex) in day.segments ?? []"
-                    :key="`${index}-${segIndex}`"
+                    v-for="option in message.itinerary.hotel_options ?? []"
+                    :key="option.name"
+                    :class="{ picked: option.name === message.itinerary.selected_hotel }"
                   >
-                    <span class="seg-type">{{ segmentLabel(segment.type) }}</span>
-                    <span class="seg-time">
-                      {{ segment.start || '—' }}<template v-if="segment.end">–{{ segment.end }}</template>
+                    <span class="hotel-name">
+                      <em v-if="option.name === message.itinerary.selected_hotel" class="hotel-badge">已选</em>
+                      <em v-if="option.city" class="hotel-city">{{ option.city }}</em>
+                      {{ option.name }}
                     </span>
-                    <span class="seg-name">
-                      <em v-if="segment.slot" class="seg-slot">{{ segment.slot }}</em>{{ segment.name || '未命名安排' }}
-                    </span>
-                    <span class="seg-cost">{{ money(segment.cost) }}</span>
-                    <span v-if="segment.note" class="seg-note">{{ segment.note }}</span>
-                    <span v-if="segment.address" class="seg-place">
-                      {{ segment.address }}<template v-if="segment.open_time"> · {{ segment.open_time }}</template>
-                    </span>
-                    <span v-if="segment.transfer && transferText(segment.transfer)" class="seg-hop">
-                      ↳ 从上一站：{{ transferText(segment.transfer) }}
+                    <span class="hotel-price">¥{{ Math.round(option.price || 0) }}/晚</span>
+                    <span v-if="option.rating" class="hotel-rating">{{ option.rating.toFixed(1) }} 分</span>
+                    <span v-if="(option.highlights ?? []).length > 0" class="hotel-why">
+                      {{ (option.highlights ?? []).join(' · ') }}
                     </span>
                   </li>
                 </ul>
-              </article>
-            </div>
+              </div>
 
-            <div v-if="message.itinerary.tips && message.itinerary.tips.length > 0" class="tips">
-              <h3>出行提示</h3>
-              <ul>
-                <li v-for="tip in message.itinerary.tips" :key="tip">{{ tip }}</li>
-              </ul>
-            </div>
+              <div v-if="isEditing(message.id)" class="edit-days">
+                <div v-if="(message.itinerary.hotel_options ?? []).length > 1" class="edit-hotel">
+                  <label for="hotel-pick">住宿</label>
+                  <select id="hotel-pick" v-model="editHotel">
+                    <option value="">保持原来的选择</option>
+                    <option
+                      v-for="option in message.itinerary.hotel_options"
+                      :key="option.name"
+                      :value="option.name"
+                    >
+                      {{ option.name }}<template v-if="option.price"> · ¥{{ Math.round(option.price) }}/晚</template><template v-if="option.rating"> · {{ option.rating }} 分</template>
+                    </option>
+                  </select>
+                  <span class="edit-hint-inline">换一家，重排时会按新房价重算住宿费</span>
+                </div>
 
-            <div v-if="message.itinerary.origin_note" class="origin-note">
-              {{ message.itinerary.origin_note }}
-            </div>
+                <article
+                  v-for="(day, dayIndex) in editDays"
+                  :key="`edit-${dayIndex}`"
+                  class="day"
+                >
+                  <header>
+                    <div>
+                      <span class="day-no">D{{ dayIndex + 1 }}</span>
+                      <strong>{{ dayTitle(day.theme, dayIndex) }}</strong>
+                    </div>
+                    <span class="day-cost">{{ editDayCost(day) }}</span>
+                  </header>
+                  <ul class="segments">
+                    <li v-for="(item, itemIndex) in day.items" :key="`${dayIndex}-${itemIndex}`">
+                      <span class="seg-type">{{ segmentLabel(item.kind) }}</span>
+                      <span class="seg-time">{{ item.duration_min ? `${item.duration_min} 分钟` : '—' }}</span>
+                      <span class="seg-name">{{ item.name }}</span>
+                      <span class="seg-cost">{{ money(item.cost) }}</span>
+                      <span class="edit-actions">
+                        <button
+                          type="button"
+                          :disabled="itemIndex === 0"
+                          title="上移"
+                          @click="moveEditItem(dayIndex, itemIndex, -1)"
+                        >↑</button>
+                        <button
+                          type="button"
+                          :disabled="itemIndex === day.items.length - 1"
+                          title="下移"
+                          @click="moveEditItem(dayIndex, itemIndex, 1)"
+                        >↓</button>
+                        <button
+                          type="button"
+                          class="edit-del"
+                          title="删掉这一项"
+                          @click="removeEditItem(dayIndex, itemIndex)"
+                        >✕</button>
+                      </span>
+                    </li>
+                  </ul>
+                  <div class="edit-add">
+                    <input
+                      v-model="addDrafts[dayIndex]"
+                      type="text"
+                      placeholder="加一个安排，比如「大唐不夜城」，回车即可"
+                      @keyup.enter="addEditItem(dayIndex)"
+                    />
+                    <button type="button" @click="addEditItem(dayIndex)">＋ 添加</button>
+                  </div>
+                </article>
 
-            <!-- 多城连线：整条链逐段列出来，只展示去程和返程会让中间的城际段变成空白 -->
-            <div v-if="isMultiCity(message.itinerary)" class="transfer multi-legs">
-              <h3>城际与往返交通</h3>
-              <p class="leg-chain">{{ chainText(message.itinerary) }}</p>
-              <ul>
-                <li v-for="(leg, legIndex) in message.itinerary.legs ?? []" :key="'leg-' + legIndex">
-                  <span class="leg-date">{{ leg.date || '日期待定' }}</span>
-                  <strong>{{ leg.from }} → {{ leg.to }}</strong>
-                  <template v-if="leg.picked && leg.picked.no">
-                    <span class="leg-no">{{ leg.picked.no }}</span>
-                    <span v-if="leg.picked.mode" class="transfer-mode">{{ leg.picked.mode }}</span>
+                <div class="edit-footer">
+                  <button type="button" class="export-btn edit-save" :disabled="editBusy" @click="saveEdit(message)">
+                    {{ editBusy ? '重排中…' : '保存并重排' }}
+                  </button>
+                  <button type="button" class="export-btn" :disabled="editBusy" @click="cancelEdit">放弃修改</button>
+                  <span v-if="editHint" class="export-hint">{{ editHint }}</span>
+                </div>
+              </div>
+
+              <div v-else class="days">
+                <article
+                  v-for="(day, index) in message.itinerary.days ?? []"
+                  :key="day.day ?? index"
+                  class="day"
+                >
+                  <header>
+                    <div>
+                      <span class="day-no">D{{ day.day ?? index + 1 }}</span>
+                      <strong>{{ dayTitle(day.label, index) }}</strong>
+                    </div>
+                    <span class="day-cost">{{ money(day.cost) }}</span>
+                  </header>
+                  <ul class="segments">
+                    <li
+                      v-for="(segment, segIndex) in day.segments ?? []"
+                      :key="`${index}-${segIndex}`"
+                    >
+                      <span class="seg-type">{{ segmentLabel(segment.type) }}</span>
+                      <span class="seg-time">
+                        {{ segment.start || '—' }}<template v-if="segment.end">–{{ segment.end }}</template>
+                      </span>
+                      <span class="seg-name">
+                        <em v-if="segment.slot" class="seg-slot">{{ segment.slot }}</em>{{ segment.name || '未命名安排' }}
+                      </span>
+                      <span class="seg-cost">{{ money(segment.cost) }}</span>
+                      <span v-if="segment.note" class="seg-note">{{ segment.note }}</span>
+                      <span v-if="segment.address" class="seg-place">
+                        {{ segment.address }}<template v-if="segment.open_time"> · {{ segment.open_time }}</template>
+                      </span>
+                      <span v-if="segment.transfer && transferText(segment.transfer)" class="seg-hop">
+                        ↳ 从上一站：{{ transferText(segment.transfer) }}
+                      </span>
+                    </li>
+                  </ul>
+                </article>
+              </div>
+
+              <div v-if="message.itinerary.tips && message.itinerary.tips.length > 0" class="tips">
+                <h3>出行提示</h3>
+                <ul>
+                  <li v-for="tip in message.itinerary.tips" :key="tip">{{ tip }}</li>
+                </ul>
+              </div>
+
+              <div v-if="message.itinerary.origin_note" class="origin-note">
+                {{ message.itinerary.origin_note }}
+              </div>
+
+              <!-- 多城连线：整条链逐段列出来，只展示去程和返程会让中间的城际段变成空白 -->
+              <div v-if="isMultiCity(message.itinerary)" class="transfer multi-legs">
+                <h3>城际与往返交通</h3>
+                <p class="leg-chain">{{ chainText(message.itinerary) }}</p>
+                <ul>
+                  <li v-for="(leg, legIndex) in message.itinerary.legs ?? []" :key="'leg-' + legIndex">
+                    <span class="leg-date">{{ leg.date || '日期待定' }}</span>
+                    <strong>{{ leg.from }} → {{ leg.to }}</strong>
+                    <template v-if="leg.picked && leg.picked.no">
+                      <span class="leg-no">{{ leg.picked.no }}</span>
+                      <span v-if="leg.picked.mode" class="transfer-mode">{{ leg.picked.mode }}</span>
+                      <span class="transfer-time">
+                        {{ leg.picked.depart }} → {{ leg.picked.arrive }}
+                        <template v-if="leg.picked.from_station || leg.picked.to_station">
+                          （{{ leg.picked.from_station }} → {{ leg.picked.to_station }}）
+                        </template>
+                      </span>
+                      <span class="transfer-meta">
+                        {{ leg.picked.seat }} ¥{{ Math.round(leg.picked.price ?? 0) }}
+                      </span>
+                    </template>
+                    <span v-else class="leg-empty">未查到班次，需自行购票</span>
+                  </li>
+                </ul>
+              </div>
+
+              <div
+                v-if="
+                  !isMultiCity(message.itinerary) &&
+                    message.itinerary.transport_options &&
+                    message.itinerary.transport_options.length > 0
+                "
+                class="transfer"
+              >
+                <h3>去程交通</h3>
+                <ul>
+                  <li
+                    v-for="option in message.itinerary.transport_options"
+                    :key="option.mode + option.no + option.depart"
+                  >
+                    <span v-if="option.mode" class="transfer-mode">{{ option.mode }}</span>
+                    <strong>{{ option.no }}</strong>
                     <span class="transfer-time">
-                      {{ leg.picked.depart }} → {{ leg.picked.arrive }}
-                      <template v-if="leg.picked.from_station || leg.picked.to_station">
-                        （{{ leg.picked.from_station }} → {{ leg.picked.to_station }}）
-                      </template>
+                      {{ option.depart }} {{ option.from_station }} → {{ option.arrive }}
+                      {{ option.to_station }}
                     </span>
                     <span class="transfer-meta">
-                      {{ leg.picked.seat }} ¥{{ Math.round(leg.picked.price ?? 0) }}
+                      {{ option.duration_h.toFixed(1) }}h · {{ option.seat }} ¥{{ Math.round(option.price) }}
                     </span>
-                  </template>
-                  <span v-else class="leg-empty">未查到班次，需自行购票</span>
-                </li>
-              </ul>
-            </div>
+                  </li>
+                </ul>
+              </div>
 
-            <div
-              v-if="
-                !isMultiCity(message.itinerary) &&
-                message.itinerary.transport_options &&
-                message.itinerary.transport_options.length > 0
-              "
-              class="transfer"
-            >
-              <h3>去程交通</h3>
-              <ul>
-                <li
-                  v-for="option in message.itinerary.transport_options"
-                  :key="option.mode + option.no + option.depart"
-                >
-                  <span v-if="option.mode" class="transfer-mode">{{ option.mode }}</span>
-                  <strong>{{ option.no }}</strong>
-                  <span class="transfer-time">
-                    {{ option.depart }} {{ option.from_station }} → {{ option.arrive }}
-                    {{ option.to_station }}
-                  </span>
-                  <span class="transfer-meta">
-                    {{ option.duration_h.toFixed(1) }}h · {{ option.seat }} ¥{{ Math.round(option.price) }}
-                  </span>
-                </li>
-              </ul>
-            </div>
+              <div
+                v-if="
+                  !isMultiCity(message.itinerary) &&
+                    message.itinerary.return_options &&
+                    message.itinerary.return_options.length > 0
+                "
+                class="transfer"
+              >
+                <h3>返程交通</h3>
+                <ul>
+                  <li
+                    v-for="option in message.itinerary.return_options"
+                    :key="'back-' + option.mode + option.no + option.depart"
+                  >
+                    <span v-if="option.mode" class="transfer-mode">{{ option.mode }}</span>
+                    <strong>{{ option.no }}</strong>
+                    <span class="transfer-time">
+                      {{ option.depart }} {{ option.from_station }} → {{ option.arrive }}
+                      {{ option.to_station }}
+                    </span>
+                    <span class="transfer-meta">
+                      {{ option.duration_h.toFixed(1) }}h · {{ option.seat }} ¥{{ Math.round(option.price) }}
+                    </span>
+                  </li>
+                </ul>
+              </div>
 
-            <div
-              v-if="
-                !isMultiCity(message.itinerary) &&
-                message.itinerary.return_options &&
-                message.itinerary.return_options.length > 0
-              "
-              class="transfer"
-            >
-              <h3>返程交通</h3>
-              <ul>
-                <li
-                  v-for="option in message.itinerary.return_options"
-                  :key="'back-' + option.mode + option.no + option.depart"
-                >
-                  <span v-if="option.mode" class="transfer-mode">{{ option.mode }}</span>
-                  <strong>{{ option.no }}</strong>
-                  <span class="transfer-time">
-                    {{ option.depart }} {{ option.from_station }} → {{ option.arrive }}
-                    {{ option.to_station }}
-                  </span>
-                  <span class="transfer-meta">
-                    {{ option.duration_h.toFixed(1) }}h · {{ option.seat }} ¥{{ Math.round(option.price) }}
-                  </span>
-                </li>
-              </ul>
-            </div>
+              <div
+                v-if="message.itinerary.data_notes && message.itinerary.data_notes.length > 0"
+                class="data-note"
+              >
+                <h3>数据说明</h3>
+                <ul>
+                  <li v-for="note in message.itinerary.data_notes" :key="note">{{ note }}</li>
+                </ul>
+              </div>
 
-            <div
-              v-if="message.itinerary.data_notes && message.itinerary.data_notes.length > 0"
-              class="data-note"
-            >
-              <h3>数据说明</h3>
-              <ul>
-                <li v-for="note in message.itinerary.data_notes" :key="note">{{ note }}</li>
-              </ul>
-            </div>
-
-            <div
-              v-if="
-                message.itinerary.degraded_agents && message.itinerary.degraded_agents.length > 0
-              "
-              class="notice"
-            >
-              以下环节处于降级状态，信息可能不完整：{{
-                message.itinerary.degraded_agents.map(agentTitle).join('、')
-              }}
+              <div
+                v-if="
+                  message.itinerary.degraded_agents && message.itinerary.degraded_agents.length > 0
+                "
+                class="notice"
+              >
+                以下环节处于降级状态，信息可能不完整：{{
+                  message.itinerary.degraded_agents.map(agentTitle).join('、')
+                }}
+              </div>
             </div>
           </div>
         </div>
       </div>
-    </div>
 
-    <footer class="composer">
-      <div v-if="messages.length <= 1" class="samples">
-        <button
-          v-for="sample in SAMPLES"
-          :key="sample"
-          type="button"
-          class="chip"
-          @click="fillSample(sample)"
-        >
-          {{ sample }}
-        </button>
-      </div>
-      <div class="input-row">
-        <textarea
-          id="planner-input"
-          v-model="draft"
-          rows="2"
-          :disabled="busy"
-          :placeholder="
-            phase === 'clarify'
-              ? '先回答上面的问题，或点“新对话”重新开始'
-              : '例如：从成都去西安玩4天，两个人，预算5000，想看兵马俑'
-          "
-          @keydown.enter.exact.prevent="send"
-        />
-        <button
-          v-if="phase === 'running' || phase === 'clarify'"
-          type="button"
-          class="ghost"
-          @click="stop"
-        >
-          停止
-        </button>
-        <button type="button" class="send" :disabled="!canSend" @click="send">发送</button>
-      </div>
-      <p class="hint">Enter 发送，Shift + Enter 换行；缺参数时我会先反问，答完从断点继续。</p>
-    </footer>
-  </section>
+      <footer class="composer">
+        <div v-if="messages.length <= 1" class="samples">
+          <button
+            v-for="sample in SAMPLES"
+            :key="sample"
+            type="button"
+            class="chip"
+            @click="fillSample(sample)"
+          >
+            {{ sample }}
+          </button>
+        </div>
+        <div class="input-row">
+          <textarea
+            id="planner-input"
+            v-model="draft"
+            rows="2"
+            :disabled="busy"
+            :placeholder="
+              phase === 'clarify'
+                ? '先回答上面的问题，或点“新对话”重新开始'
+                : '例如：从成都去西安玩4天，两个人，预算5000，想看兵马俑'
+            "
+            @keydown.enter.exact.prevent="send"
+          />
+          <button
+            v-if="phase === 'running' || phase === 'clarify'"
+            type="button"
+            class="ghost"
+            @click="stop"
+          >
+            停止
+          </button>
+          <button type="button" class="send" :disabled="!canSend" @click="send">发送</button>
+        </div>
+        <p class="hint">Enter 发送，Shift + Enter 换行；缺参数时我会先反问，答完从断点继续。</p>
+      </footer>
+    </section>
+  </div>
 </template>
 
 <style scoped>
+.planner-shell {
+  display: grid;
+  grid-template-columns: 240px minmax(0, 1fr);
+  gap: 16px;
+  max-width: 1200px;
+  margin: 0 auto;
+}
+
+/* 左侧会话历史：视觉上比聊天区轻，别抢主线 */
+.sessions {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 128px);
+  min-height: 560px;
+  padding: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  background: #f9fafb;
+  overflow: hidden;
+}
+
+.sessions-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 10px;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.session-list {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+}
+
+.session-list li {
+  position: relative;
+  margin-bottom: 6px;
+}
+
+.session {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 26px 8px 10px;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: #ffffff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.session:hover {
+  border-color: #c7d2fe;
+}
+
+.session--active {
+  border-color: #2563eb;
+  background: #eff6ff;
+}
+
+.session strong {
+  overflow: hidden;
+  color: #111827;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session span {
+  overflow: hidden;
+  color: #6b7280;
+  font-size: 11px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.session-del {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  padding: 0 4px;
+  border: none;
+  background: transparent;
+  color: #9ca3af;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.session-del:hover {
+  color: #dc2626;
+}
+
+.sessions-empty,
+.sessions-error {
+  margin: 8px 4px;
+  color: #6b7280;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.sessions-error {
+  color: #dc2626;
+}
+
+@media (max-width: 900px) {
+  .planner-shell {
+    grid-template-columns: 1fr;
+  }
+
+  .sessions {
+    height: auto;
+    max-height: 200px;
+    min-height: 0;
+  }
+}
+
 .chat {
   display: flex;
   flex-direction: column;

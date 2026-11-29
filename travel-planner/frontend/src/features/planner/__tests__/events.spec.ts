@@ -96,8 +96,41 @@ describe('openRunEvents', () => {
     )
   })
 
-  it('close 之后不再重连', async () => {
-    const fetchMock = vi.fn(async () => fakeResponse([]))
+  it('订阅进度时带上 sessionStorage 里的访问令牌（回归：曾误读 localStorage.token 导致 401）', async () => {
+    sessionStorage.setItem('travel-planner.access-token', 'tok-123')
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL, _init?: RequestInit) =>
+      fakeResponse([
+        'id: 1\ndata: {"run_id":"r-3","type":"run.start","seq":1,"ts":1}\n\n',
+        'id: 2\ndata: {"run_id":"r-3","type":"run.end","status":"completed","seq":2,"ts":2}\n\n'
+      ])
+    )
+    vi.stubGlobal('fetch', fetchMock)
+
+    const closed = new Promise<void>((resolve) => {
+      openRunEvents('trip-1', 'r-3', { onEvent: () => undefined, onClose: () => resolve() })
+    })
+    await closed
+
+    const headers = fetchMock.mock.calls[0][1]?.headers as Headers
+    expect(headers.get('Authorization')).toBe('Bearer tok-123')
+    sessionStorage.clear()
+  })
+
+  it('401 不重连，直接报鉴权失败', async () => {
+    const fetchMock = vi.fn(async () => ({ ok: false, status: 401, body: null }) as unknown as Response)
+    vi.stubGlobal('fetch', fetchMock)
+
+    const onError = vi.fn()
+    openRunEvents('trip-1', 'r-4', { onEvent: () => undefined, onError })
+
+    await new Promise((resolve) => setTimeout(resolve, 50))
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(onError).toHaveBeenCalledTimes(1)
+    expect(onError.mock.calls[0][0].message).toContain('无法订阅进度')
+  })
+
+  it('close 之后不再重连', async () => {    const fetchMock = vi.fn(async () => fakeResponse([]))
     vi.stubGlobal('fetch', fetchMock)
 
     const onError = vi.fn()

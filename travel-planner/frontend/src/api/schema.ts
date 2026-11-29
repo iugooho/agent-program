@@ -166,6 +166,12 @@ export interface ApiResponseListItineraryVersionResponse {
   data: ItineraryVersionResponse[]
 }
 
+export interface ApiResponseListPlanningSessionView {
+  code: number
+  message: string
+  data: PlanningSessionView[]
+}
+
 export interface ApiResponseListProductLineView {
   code: number
   message: string
@@ -238,6 +244,12 @@ export interface ApiResponsePageResponseToolCallItemResponse {
   data: PageResponseToolCallItemResponse
 }
 
+export interface ApiResponsePlanningHistoryView {
+  code: number
+  message: string
+  data: PlanningHistoryView
+}
+
 export interface ApiResponseProductLineView {
   code: number
   message: string
@@ -254,6 +266,12 @@ export interface ApiResponseRbacDepartmentResponse {
   code: number
   message: string
   data: RbacDepartmentResponse
+}
+
+export interface ApiResponseRbacEffectivePermissionResponse {
+  code: number
+  message: string
+  data: RbacEffectivePermissionResponse
 }
 
 export interface ApiResponseRbacOverviewResponse {
@@ -827,14 +845,29 @@ export interface PatchOperationRequest {
 }
 
 export interface PermissionCreateRequest {
-  code: string
+  moduleKey: string
+  action: string
   name: string
-  module: string
   type: string
   parentId?: number
   routePath?: string
   riskLevel?: string
   description?: string
+}
+
+export interface PlanningHistoryView {
+  conversationId?: number
+  tripId?: string
+  latestRunId?: string
+  messages?: PlanningMessageView[]
+}
+
+export interface PlanningMessageView {
+  id?: number
+  role?: string
+  content?: string
+  status?: string
+  createTime?: string
 }
 
 export interface PlanningProgressResponse {
@@ -847,6 +880,17 @@ export interface PlanningProgressResponse {
   message?: string
   stages?: StageView[]
   updatedAt?: string
+}
+
+export interface PlanningSessionView {
+  conversationId?: number
+  threadId?: string
+  tripId?: string
+  title?: string
+  latestRunId?: string
+  messageCount?: number
+  lastMessagePreview?: string
+  lastMessageTime?: string
 }
 
 export interface ProductLineCommand {
@@ -915,6 +959,14 @@ export interface RankItem {
   value?: number
 }
 
+export interface RbacAssignedRoleResponse {
+  id: number
+  code: string
+  name: string
+  builtIn: boolean
+  dataScope: string
+}
+
 export interface RbacAuditLogResponse {
   id: number
   operatorId?: number
@@ -937,6 +989,15 @@ export interface RbacDepartmentResponse {
   status: string
   sortOrder: number
   memberIds: number[]
+}
+
+export interface RbacEffectivePermissionResponse {
+  userId: number
+  username: string
+  nickname: string
+  roles: RbacAssignedRoleResponse[]
+  permissionGroups: RbacPermissionGroupResponse[]
+  permissionCount: number
 }
 
 export interface RbacOverviewResponse {
@@ -970,6 +1031,8 @@ export interface RbacPermissionResponse {
   id: number
   parentId?: number
   code: string
+  moduleKey: string
+  action: string
   name: string
   module: string
   type: string

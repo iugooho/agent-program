@@ -8,6 +8,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param id 权限主键
  * @param parentId 父权限主键
  * @param code 权限编码
+ * @param moduleKey 模块键，权限码里点号前的前缀
+ * @param action 方法名，权限码里点号后的动作
  * @param name 权限名称
  * @param module 权限分组
  * @param type 权限类型
@@ -21,6 +23,8 @@ public record RbacPermissionResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long id,
         Long parentId,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String code,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String moduleKey,
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String action,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String name,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String module,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String type,

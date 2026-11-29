@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 
 import {
   copyRole as copyRoleRequest,
@@ -9,6 +9,7 @@ import {
   deleteDepartment as deleteDepartmentRequest,
   deletePermission as deletePermissionRequest,
   deleteRole as deleteRoleRequest,
+  fetchEffectivePermissions,
   fetchRbacAuditLogs,
   fetchRbacOverview,
   RbacApiError,
@@ -24,6 +25,7 @@ import {
 import type {
   RbacAuditLogResponse,
   RbacDepartmentResponse,
+  RbacEffectivePermissionResponse,
   RbacOverviewResponse,
   RbacPermissionGroupResponse,
   RbacPermissionPackageResponse,
@@ -43,6 +45,9 @@ const draftPermissionIds = ref<number[]>([])
 const draftRoleIds = ref<number[]>([])
 const draftDepartmentMemberIds = ref<number[]>([])
 const draftUserDepartmentIds = ref<number[]>([])
+const effectiveAuthorization = ref<RbacEffectivePermissionResponse | null>(null)
+const effectiveLoading = ref(false)
+const effectiveError = ref('')
 const draftRoleDataScope = ref('SELF')
 const draftRoleDataScopeDepartmentIds = ref<number[]>([])
 const loading = ref(true)
@@ -55,7 +60,6 @@ const roleSearch = ref('')
 const departmentSearch = ref('')
 const userSearch = ref('')
 const permissionSearch = ref('')
-const collapsedGroups = ref<string[]>([])
 const roleDialogMode = ref<'create' | 'edit' | null>(null)
 const savingRoleDefinition = ref(false)
 const roleDefinitionError = ref('')
@@ -85,9 +89,9 @@ const roleDefinitionForm = reactive({
 })
 
 const permissionForm = reactive({
-  code: '',
+  moduleKey: '',
+  action: '',
   name: '',
-  module: '',
   type: 'BUTTON',
   parentId: undefined as number | undefined,
   routePath: '',
@@ -198,6 +202,34 @@ const permissionParentOptions = computed(() =>
       (permission.type === 'CATALOG' || permission.type === 'MENU')
   )
 )
+/** 建权时的模块下拉：模块键去重，带上中文名和现有方法数。 */
+const moduleOptions = computed(() => {
+  const map = new Map<string, { moduleKey: string; module: string; count: number }>()
+  allPermissions.value
+    .filter((permission) => permission.type !== 'CATALOG')
+    .forEach((permission) => {
+      const existing = map.get(permission.moduleKey)
+      if (existing) {
+        existing.count += 1
+      } else {
+        map.set(permission.moduleKey, {
+          moduleKey: permission.moduleKey,
+          module: permission.module,
+          count: 1
+        })
+      }
+    })
+  return [...map.values()].sort((left, right) => left.moduleKey.localeCompare(right.moduleKey))
+})
+/** 建权对话框里自动拼出的权限码。 */
+const permissionCodePreview = computed(() => {
+  const moduleKey = permissionForm.moduleKey.trim()
+  const action = permissionForm.action.trim().toLowerCase()
+  if (!moduleKey || !action) {
+    return ''
+  }
+  return `${moduleKey}.${action}`
+})
 const dependencyMap = computed(() => {
   const map = new Map<number, number[]>()
   overview.value?.permissionDependencies.forEach((dependency) => {
@@ -275,6 +307,37 @@ const filteredPermissionGroups = computed<RbacPermissionGroupResponse[]>(() => {
     }))
     .filter((group) => group.permissions.length > 0)
 })
+
+/** 当前正在授权的模块；左侧模块导航决定右侧展示哪一组方法。 */
+const activeModule = ref('')
+const activePermissionGroup = computed<RbacPermissionGroupResponse | null>(() => {
+  const groups = filteredPermissionGroups.value
+  if (groups.length === 0) {
+    return null
+  }
+  return groups.find((group) => group.module === activeModule.value) ?? groups[0]
+})
+watch(filteredPermissionGroups, (groups) => {
+  if (!groups.some((group) => group.module === activeModule.value)) {
+    activeModule.value = groups[0]?.module ?? ''
+  }
+})
+/** 单个模块的已选方法数 / 可分配方法数，用于左侧导航。 */
+const activeGroupModule = computed(() => activePermissionGroup.value?.module ?? '')
+const activeGroupPermissions = computed(() => activePermissionGroup.value?.permissions ?? [])
+function moduleSelectedCount(permissions: RbacPermissionResponse[]): number {
+  return groupSelectedCount(permissions)
+}
+function moduleAssignableCount(permissions: RbacPermissionResponse[]): number {
+  return permissions.filter((permission) => permission.type !== 'CATALOG').length
+}
+function modulePercent(permissions: RbacPermissionResponse[]): number {
+  const total = moduleAssignableCount(permissions)
+  if (total === 0) {
+    return 0
+  }
+  return Math.round((moduleSelectedCount(permissions) / total) * 100)
+}
 
 const roleDirty = computed(() => {
   if (!selectedRole.value) {
@@ -428,7 +491,25 @@ function selectUser(user: RbacUserResponse): void {
   selectedUserId.value = user.id
   draftRoleIds.value = [...user.roleIds].sort((left, right) => left - right)
   draftUserDepartmentIds.value = [...user.departmentIds].sort((left, right) => left - right)
+  void loadEffectivePermissions(user.id)
   clearMessages()
+}
+
+/** 读取成员当前生效的权限并集，用于授权后核对最终效果。 */
+async function loadEffectivePermissions(userId: number): Promise<void> {
+  effectiveLoading.value = true
+  effectiveError.value = ''
+  try {
+    const result = await fetchEffectivePermissions(userId)
+    if (selectedUserId.value === userId) {
+      effectiveAuthorization.value = result
+    }
+  } catch (error: unknown) {
+    effectiveError.value = error instanceof Error ? error.message : '成员有效权限加载失败'
+    effectiveAuthorization.value = null
+  } finally {
+    effectiveLoading.value = false
+  }
 }
 
 function togglePermission(permission: RbacPermissionResponse, event: Event): void {
@@ -526,16 +607,6 @@ function applyPermissionPackage(permissionPackage: RbacPermissionPackageResponse
   draftPermissionIds.value = [...next].sort((left, right) => left - right)
 }
 
-function toggleGroupCollapse(module: string): void {
-  collapsedGroups.value = collapsedGroups.value.includes(module)
-    ? collapsedGroups.value.filter((item) => item !== module)
-    : [...collapsedGroups.value, module]
-}
-
-function isGroupCollapsed(module: string): boolean {
-  return collapsedGroups.value.includes(module)
-}
-
 async function saveRolePermissions(): Promise<void> {
   if (!selectedRole.value || isSuperAdminRole.value) {
     return
@@ -570,6 +641,7 @@ async function saveUserRoles(): Promise<void> {
   try {
     await updateUserRoles(selectedUser.value.id, draftRoleIds.value)
     await loadOverview()
+    await loadEffectivePermissions(selectedUser.value.id)
     message.value = `已保存“${selectedUser.value.username}”的角色`
   } catch (error: unknown) {
     errorMessage.value = error instanceof Error ? error.message : '用户角色保存失败'
@@ -850,9 +922,9 @@ async function saveCopyRole(): Promise<void> {
 function openCreatePermission(): void {
   permissionDialogOpen.value = true
   permissionDialogError.value = ''
-  permissionForm.code = ''
+  permissionForm.moduleKey = moduleOptions.value[0]?.moduleKey ?? ''
+  permissionForm.action = ''
   permissionForm.name = ''
-  permissionForm.module = ''
   permissionForm.type = 'BUTTON'
   permissionForm.parentId = undefined
   permissionForm.routePath = ''
@@ -865,7 +937,7 @@ function syncPermissionModule(): void {
     (permission) => permission.id === permissionForm.parentId
   )
   if (parent) {
-    permissionForm.module = parent.module
+    permissionForm.moduleKey = parent.moduleKey
   }
 }
 
@@ -882,9 +954,9 @@ async function savePermissionDefinition(): Promise<void> {
   savingPermission.value = true
   try {
     await createPermissionRequest({
-      code: permissionForm.code.trim().toLowerCase(),
+      moduleKey: permissionForm.moduleKey.trim(),
+      action: permissionForm.action.trim().toLowerCase(),
       name: permissionForm.name.trim(),
-      module: permissionForm.module.trim(),
       type: permissionForm.type,
       parentId: permissionForm.parentId,
       routePath: permissionForm.routePath.trim(),
@@ -1581,101 +1653,117 @@ function formatAuditTime(value: string): string {
                   </p>
                 </div>
 
-                <div class="permission-scroll">
-                  <section
-                    v-for="group in filteredPermissionGroups"
-                    :key="group.module"
-                    class="permission-group"
-                  >
-                    <header class="group-head">
-                      <button
-                        type="button"
-                        class="group-collapse"
-                        @click="toggleGroupCollapse(group.module)"
-                      >
-                        <span :class="{ collapsed: isGroupCollapsed(group.module) }">⌄</span>
-                        <span>
-                          <strong>{{ group.module }}</strong>
+                <div class="permission-workbench">
+                  <nav class="module-nav" aria-label="权限模块导航">
+                    <button
+                      v-for="group in filteredPermissionGroups"
+                      :key="group.module"
+                      type="button"
+                      class="module-nav-item"
+                      :class="{ active: group.module === activePermissionGroup?.module }"
+                      @click="activeModule = group.module"
+                    >
+                      <span class="module-nav-head">
+                        <strong>{{ group.module }}</strong>
+                        <b>
+                          {{ moduleSelectedCount(group.permissions) }} /
+                          {{ moduleAssignableCount(group.permissions) }}
+                        </b>
+                      </span>
+                      <span class="module-nav-track">
+                        <i :style="{ width: `${modulePercent(group.permissions)}%` }" />
+                      </span>
+                    </button>
+                    <p v-if="filteredPermissionGroups.length === 0" class="module-nav-empty">
+                      没有匹配的权限
+                    </p>
+                  </nav>
+                  <div class="permission-scroll">
+                    <section v-if="activeGroupPermissions.length > 0" class="permission-group">
+                      <header class="group-head">
+                        <div class="group-title">
+                          <strong>{{ activeGroupModule }}</strong>
                           <small>
-                            {{ groupSelectedCount(group.permissions) }} /
-                            {{ group.permissions.filter((item) => item.type !== 'CATALOG').length }}
-                            项已选
+                            {{ moduleSelectedCount(activeGroupPermissions) }} /
+                            {{ moduleAssignableCount(activeGroupPermissions) }} 个方法已授权
                           </small>
-                        </span>
-                      </button>
-                      <label
-                        class="group-toggle"
-                        :class="{ disabled: groupDisabled(group.permissions) }"
-                      >
-                        <input
-                          type="checkbox"
-                          :checked="groupChecked(group.permissions)"
-                          :disabled="groupDisabled(group.permissions)"
-                          @change="toggleGroup(group.permissions, $event)"
-                        />
-                        <span class="checkbox-visual">✓</span>
-                        全选
-                      </label>
-                    </header>
-                    <div v-if="!isGroupCollapsed(group.module)" class="permission-grid">
-                      <label
-                        v-for="permission in group.permissions"
-                        :key="permission.id"
-                        class="permission-item"
-                        :class="{
-                          disabled: permissionDisabled(permission),
-                          checked: draftPermissionIds.includes(permission.id),
-                          catalog: permission.type === 'CATALOG',
-                          inactive: permission.status !== 'ACTIVE'
-                        }"
-                        :style="{ '--permission-depth': permissionDepth(permission) }"
-                      >
-                        <input
-                          type="checkbox"
-                          :checked="draftPermissionIds.includes(permission.id)"
-                          :disabled="permissionDisabled(permission)"
-                          @change="togglePermission(permission, $event)"
-                        />
-                        <span class="checkbox-visual">✓</span>
-                        <span class="permission-copy">
-                          <strong>{{ permission.name }}</strong>
-                          <code>
-                            {{ permission.code }}
-                            <template v-if="permission.routePath">
-                              · {{ permission.routePath }}
-                            </template>
-                          </code>
-                          <small>{{ permission.description }}</small>
-                        </span>
-                        <span class="permission-badges">
-                          <span class="type-chip">{{ permissionTypeLabel(permission.type) }}</span>
-                          <span v-if="permission.code === 'admin.rbac.manage'" class="locked-chip">
-                            超级管理员专属
+                        </div>
+                        <label
+                          class="group-toggle"
+                          :class="{ disabled: groupDisabled(activeGroupPermissions) }"
+                        >
+                          <input
+                            type="checkbox"
+                            :checked="groupChecked(activeGroupPermissions)"
+                            :disabled="groupDisabled(activeGroupPermissions)"
+                            @change="toggleGroup(activeGroupPermissions, $event)"
+                          />
+                          <span class="checkbox-visual">✓</span>
+                          整组全选
+                        </label>
+                      </header>
+                      <div class="permission-grid">
+                        <label
+                          v-for="permission in activeGroupPermissions"
+                          :key="permission.id"
+                          class="permission-item"
+                          :class="{
+                            disabled: permissionDisabled(permission),
+                            checked: draftPermissionIds.includes(permission.id),
+                            catalog: permission.type === 'CATALOG',
+                            inactive: permission.status !== 'ACTIVE'
+                          }"
+                          :style="{ '--permission-depth': permissionDepth(permission) }"
+                        >
+                          <input
+                            type="checkbox"
+                            :checked="draftPermissionIds.includes(permission.id)"
+                            :disabled="permissionDisabled(permission)"
+                            @change="togglePermission(permission, $event)"
+                          />
+                          <span class="checkbox-visual">✓</span>
+                          <span class="permission-copy">
+                            <strong>{{ permission.name }}</strong>
+                            <code>
+                              {{ permission.code }}
+                              <template v-if="permission.routePath">
+                                · {{ permission.routePath }}
+                              </template>
+                            </code>
+                            <small>{{ permission.description }}</small>
                           </span>
-                          <span v-else-if="permission.builtIn" class="builtin-chip">内置</span>
-                          <span
-                            v-if="permission.riskLevel !== 'LOW'"
-                            class="risk-chip"
-                            :class="permission.riskLevel.toLowerCase()"
-                          >
-                            {{ permission.riskLevel === 'HIGH' ? '高风险' : '中风险' }}
+                          <span class="permission-badges">
+                            <span class="type-chip">
+                              {{ permissionTypeLabel(permission.type) }}
+                            </span>
+                            <span v-if="permission.code === 'admin.rbac.manage'" class="locked-chip">
+                              超级管理员专属
+                            </span>
+                            <span v-else-if="permission.builtIn" class="builtin-chip">内置</span>
+                            <span
+                              v-if="permission.riskLevel !== 'LOW'"
+                              class="risk-chip"
+                              :class="permission.riskLevel.toLowerCase()"
+                            >
+                              {{ permission.riskLevel === 'HIGH' ? '高风险' : '中风险' }}
+                            </span>
+                            <button
+                              v-if="!permission.builtIn"
+                              type="button"
+                              class="permission-delete"
+                              :disabled="saving === 'permission-delete'"
+                              @click.stop.prevent="removePermission(permission)"
+                            >
+                              删除
+                            </button>
                           </span>
-                          <button
-                            v-if="!permission.builtIn"
-                            type="button"
-                            class="permission-delete"
-                            :disabled="saving === 'permission-delete'"
-                            @click.stop.prevent="removePermission(permission)"
-                          >
-                            删除
-                          </button>
-                        </span>
-                      </label>
+                        </label>
+                      </div>
+                    </section>
+                    <div v-else class="empty-state">
+                      <strong>没有匹配的权限</strong>
+                      <p>尝试更换关键词，或清空搜索条件。</p>
                     </div>
-                  </section>
-                  <div v-if="filteredPermissionGroups.length === 0" class="empty-state">
-                    <strong>没有匹配的权限</strong>
-                    <p>尝试更换关键词，或清空搜索条件。</p>
                   </div>
                 </div>
 
@@ -2097,6 +2185,55 @@ function formatAuditTime(value: string): string {
                   </div>
                 </div>
 
+                <div class="effective-panel">
+                  <header>
+                    <div>
+                      <span class="section-label">最终生效</span>
+                      <h3>该成员当前能做什么</h3>
+                    </div>
+                    <span v-if="effectiveAuthorization" class="effective-total">
+                      {{ effectiveAuthorization.permissionCount }} 项权限
+                    </span>
+                  </header>
+                  <p v-if="effectiveLoading" class="effective-hint">正在计算角色并集…</p>
+                  <p v-else-if="effectiveError" class="dialog-error">{{ effectiveError }}</p>
+                  <template v-else-if="effectiveAuthorization">
+                    <div class="effective-roles">
+                      <span
+                        v-for="role in effectiveAuthorization.roles"
+                        :key="role.id"
+                        class="effective-role"
+                      >
+                        {{ role.name }}
+                        <code>{{ role.dataScope }}</code>
+                      </span>
+                      <span
+                        v-if="effectiveAuthorization.roles.length === 0"
+                        class="effective-role muted"
+                      >
+                        未分配启用角色
+                      </span>
+                    </div>
+                    <div class="effective-modules">
+                      <article
+                        v-for="group in effectiveAuthorization.permissionGroups"
+                        :key="group.module"
+                      >
+                        <span class="effective-module-head">
+                          <strong>{{ group.module }}</strong>
+                          <b>{{ group.permissions.length }}</b>
+                        </span>
+                        <small>
+                          {{ group.permissions.map((item) => item.name).join('、') }}
+                        </small>
+                      </article>
+                    </div>
+                    <p class="effective-hint">
+                      多个角色的权限按并集计算；保存角色分配后此处会刷新。
+                    </p>
+                  </template>
+                </div>
+
                 <footer class="save-bar">
                   <div>
                     <strong>{{ userDirty ? '成员角色有未保存变更' : '成员角色已同步' }}</strong>
@@ -2290,12 +2427,17 @@ function formatAuditTime(value: string): string {
         </label>
         <label>
           <span>所属模块</span>
-          <input
-            v-model.trim="permissionForm.module"
-            required
-            maxlength="100"
-            placeholder="例如 报表中心"
-          />
+          <select v-model="permissionForm.moduleKey" required>
+            <option value="" disabled>选择模块</option>
+            <option
+              v-for="option in moduleOptions"
+              :key="option.moduleKey"
+              :value="option.moduleKey"
+            >
+              {{ option.module }}（{{ option.moduleKey }} · {{ option.count }} 个方法）
+            </option>
+          </select>
+          <small>模块决定权限码前缀，新方法归入该模块统一勾选。</small>
         </label>
         <label>
           <span>权限类型</span>
@@ -2307,16 +2449,20 @@ function formatAuditTime(value: string): string {
           </select>
         </label>
         <label>
-          <span>权限编码</span>
+          <span>方法名</span>
           <input
-            v-model.trim="permissionForm.code"
+            v-model.trim="permissionForm.action"
             required
-            maxlength="100"
-            pattern="[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)*"
-            placeholder="例如 report.export"
+            maxlength="40"
+            pattern="[a-z][a-z0-9_]*"
+            placeholder="例如 export"
           />
-          <small>使用小写字母、数字、下划线，多个层级之间用点分隔。</small>
+          <small>只填动作本身，例如 view、create、export，系统自动拼成模块.方法。</small>
         </label>
+        <p class="dialog-note code-preview">
+          <span>权限码</span>
+          <code>{{ permissionCodePreview || '模块.方法' }}</code>
+        </p>
         <label>
           <span>权限名称</span>
           <input
@@ -3384,9 +3530,102 @@ button:disabled {
   white-space: nowrap;
 }
 
+.permission-workbench {
+  display: grid;
+  flex: 1;
+  grid-template-columns: 176px minmax(0, 1fr);
+  gap: 12px;
+  min-height: 0;
+}
+
+.module-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 535px;
+  padding: 10px 8px;
+  overflow-y: auto;
+  border: 1px solid #e4e8ee;
+  border-radius: 10px;
+  background: #fbfcfd;
+}
+
+.module-nav-item {
+  display: grid;
+  gap: 6px;
+  padding: 8px 9px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #4b5565;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    background 0.14s ease,
+    border-color 0.14s ease;
+}
+
+.module-nav-item:hover {
+  background: #f1f4f9;
+}
+
+.module-nav-item.active {
+  border-color: #cfdcf0;
+  background: #eef4ff;
+  color: #2c4a7c;
+}
+
+.module-nav-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.module-nav-head strong {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.module-nav-head b {
+  flex: 0 0 auto;
+  color: #8a94a3;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.module-nav-item.active .module-nav-head b {
+  color: #3d68a8;
+}
+
+.module-nav-track {
+  display: block;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e6eaf1;
+}
+
+.module-nav-track i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: #6f93c9;
+}
+
+.module-nav-empty {
+  margin: 10px 6px;
+  color: #98a1ae;
+  font-size: 11px;
+}
+
 .permission-scroll {
   display: grid;
   flex: 1;
+  min-width: 0;
   align-content: start;
   gap: 10px;
   min-height: 420px;
@@ -3413,47 +3652,19 @@ button:disabled {
   background: #f8f9fb;
 }
 
-.group-collapse {
-  display: flex;
-  align-items: center;
-  gap: 9px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: #344054;
-  text-align: left;
-  cursor: pointer;
-}
-
-.group-collapse > span:first-child {
-  display: grid;
-  width: 23px;
-  height: 23px;
-  place-items: center;
-  border-radius: 6px;
-  background: #eaf0fa;
-  color: #45679f;
-  font-size: 14px;
-  transition: transform 0.16s ease;
-}
-
-.group-collapse > span:first-child.collapsed {
-  transform: rotate(-90deg);
-}
-
-.group-collapse > span:last-child {
+.group-title {
   display: grid;
   gap: 2px;
 }
 
-.group-collapse strong {
+.group-title strong {
   color: #38445a;
-  font-size: 12px;
+  font-size: 13px;
 }
 
-.group-collapse small {
+.group-title small {
   color: #8a94a3;
-  font-size: 9px;
+  font-size: 10px;
 }
 
 .group-toggle {
@@ -3806,6 +4017,129 @@ button:disabled {
 .role-assignment {
   min-height: 0;
   padding: 18px;
+}
+
+.effective-panel {
+  display: grid;
+  gap: 12px;
+  margin: 0 18px 16px;
+  padding: 16px 18px;
+  border: 1px solid #e2e8f2;
+  border-radius: 10px;
+  background: #f7f9fc;
+}
+
+.effective-panel > header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.effective-panel h3 {
+  margin: 3px 0 0;
+  color: #2f3a4c;
+  font-size: 14px;
+}
+
+.effective-total {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #e8efff;
+  color: #3d68a8;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.effective-roles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.effective-role {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 9px;
+  border: 1px solid #d9e2f0;
+  border-radius: 6px;
+  background: #fff;
+  color: #43506a;
+  font-size: 11px;
+}
+
+.effective-role code {
+  color: #8a94a3;
+  font-size: 10px;
+}
+
+.effective-role.muted {
+  color: #98a1ae;
+}
+
+.effective-modules {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 8px;
+  max-height: 210px;
+  overflow-y: auto;
+}
+
+.effective-modules article {
+  display: grid;
+  gap: 3px;
+  padding: 8px 10px;
+  border: 1px solid #e6ebf3;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.effective-module-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.effective-module-head strong {
+  color: #3b475c;
+  font-size: 12px;
+}
+
+.effective-module-head b {
+  color: #8695ad;
+  font-size: 10px;
+}
+
+.effective-modules small {
+  display: -webkit-box;
+  overflow: hidden;
+  color: #8a94a3;
+  font-size: 10px;
+  line-height: 1.5;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.effective-hint {
+  margin: 0;
+  color: #8f98a6;
+  font-size: 11px;
+}
+
+.code-preview {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.code-preview code {
+  padding: 2px 8px;
+  border-radius: 5px;
+  background: #eef2f8;
+  color: #3d68a8;
+  font-size: 12px;
 }
 
 .role-assignment > header {

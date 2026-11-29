@@ -327,6 +327,19 @@ public class RbacAdminController {
     }
 
     /**
+     * 查看用户最终生效的权限并集。
+     *
+     * @param userId 用户主键
+     * @return 生效角色与并集权限
+     */
+    @GetMapping("/users/{userId}/effective")
+    @Operation(summary = "查看用户最终生效权限")
+    public ApiResponse<RbacEffectivePermissionResponse> effectivePermissions(
+            @PathVariable long userId) {
+        return ApiResponse.ok(rbacService.effectivePermissions(userId));
+    }
+
+    /**
      * 更新用户角色。
      *
      * @param userId 用户主键

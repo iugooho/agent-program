@@ -46,6 +46,10 @@ public class AgentEventStreamClient {
     public AgentEventStreamClient(AgentServiceProperties properties) {
         this.properties = properties;
         this.httpClient = HttpClient.newBuilder()
+                // 固定 HTTP/1.1：JDK 默认 HTTP_2 会对明文请求先发一次 h2c 升级探测，
+                // uvicorn 不认这种升级，每条 SSE 连接都会打一条 "Unsupported upgrade request" 警告。
+                // 长连接用不上多路复用，退一档换来干净的日志。
+                .version(HttpClient.Version.HTTP_1_1)
                 .connectTimeout(Duration.ofMillis(properties.connectTimeoutMs()))
                 .build();
     }

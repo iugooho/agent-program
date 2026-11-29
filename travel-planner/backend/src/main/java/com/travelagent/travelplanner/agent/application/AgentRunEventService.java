@@ -8,6 +8,9 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -40,6 +43,9 @@ public class AgentRunEventService {
     /** 每 run 保留的帧数，与 Python 侧环形缓冲同量级。 */
     private static final int RECENT_LIMIT = 200;
 
+    /** run 收尾后缓冲的保留时长：留给"慢半拍才连上"的前端做补播。 */
+    private static final long REPLAY_GRACE_SECONDS = 300;
+
     /** JSON 解析目标类型。 */
     private static final TypeReference<Map<String, Object>> MAP_TYPE = new TypeReference<>() {
     };
@@ -49,6 +55,12 @@ public class AgentRunEventService {
     private final AgentTraceService traceService;
 
     private final ObjectMapper objectMapper;
+
+    /** 规划会话：run 收尾时把"这一轮聊了什么"回写到会话里，规划页历史才有内容。 */
+    private final PlanningSessionService planningSessionService;
+
+    /** runId -> 本轮准备回写会话的助手文本（取最后一条 answer/clarify/itinerary/error）。 */
+    private final Map<String, String> pendingReply = new ConcurrentHashMap<>();
 
     /** runId -> 正在等事件的浏览器连接。 */
     private final Map<String, List<SseEmitter>> subscribers = new ConcurrentHashMap<>();
@@ -62,19 +74,32 @@ public class AgentRunEventService {
     /** 正在拉流的 run，保证一个 run 只有一条上游连接。 */
     private final Set<String> pumping = ConcurrentHashMap.newKeySet();
 
+    /** 已收尾的 run：缓冲还在保留期内，晚到的前端只能补播、不能再起上游连接。 */
+    private final Set<String> finished = ConcurrentHashMap.newKeySet();
+
+    /** 收尾后延迟清理内存缓冲的定时器，避免请求线程里 sleep。 */
+    private final ScheduledExecutorService cleaner = Executors.newSingleThreadScheduledExecutor(runnable -> {
+        Thread thread = new Thread(runnable, "agent-events-cleanup");
+        thread.setDaemon(true);
+        return thread;
+    });
+
     /**
      * 构造服务。
      *
      * @param streamClient 事件流客户端
      * @param traceService 轨迹落库服务
      * @param objectMapper JSON 解析器
+     * @param planningSessionService 规划会话落库服务
      */
     public AgentRunEventService(AgentEventStreamClient streamClient,
                                 AgentTraceService traceService,
-                                ObjectMapper objectMapper) {
+                                ObjectMapper objectMapper,
+                                PlanningSessionService planningSessionService) {
         this.streamClient = streamClient;
         this.traceService = traceService;
         this.objectMapper = objectMapper;
+        this.planningSessionService = planningSessionService;
     }
 
     /**
@@ -90,6 +115,10 @@ public class AgentRunEventService {
             return;
         }
         tripOf.put(runId, tripId == null ? "" : tripId);
+        // 已经收尾的 run 不再拉上游：缓冲还在，前端进来只补播（见 subscribe）
+        if (finished.contains(runId)) {
+            return;
+        }
         if (!pumping.add(runId)) {
             return;
         }
@@ -113,6 +142,11 @@ public class AgentRunEventService {
 
         replay(runId, lastSeq, emitter);
         track(tripId, runId);
+        // run 已经跑完（对话类回复往往几毫秒就结束）：补播完就收流，
+        // 否则前端会一直挂着等一个永远不会来的事件，界面停在"0 帧"
+        if (finished.contains(runId)) {
+            emitter.complete();
+        }
         return emitter;
     }
 
@@ -181,6 +215,10 @@ public class AgentRunEventService {
         if ("agent.result".equals(type) && !tripId.isBlank()) {
             traceService.recordAgentResult(tripId, runId, event);
         }
+        captureReply(runId, type, event);
+        if ("run.end".equals(type)) {
+            flushReply(tripId, runId, event);
+        }
 
         long seq = asLong(event.get("seq"));
         Frame frame = new Frame(seq, data);
@@ -198,6 +236,128 @@ public class AgentRunEventService {
                 send(runId, emitter, frame);
             }
         }
+    }
+
+    /**
+     * 记住本轮"该回给用户的话"。
+     *
+     * <p>只取最后一条：一轮里 clarify 之后可能还有 answer，以最终结果为准。</p>
+     *
+     * @param runId run 标识
+     * @param type 事件类型
+     * @param event 事件载荷
+     */
+    private void captureReply(String runId, String type, Map<String, Object> event) {
+        switch (type) {
+            case "answer" -> {
+                String text = asString(event.get("text"));
+                if (!text.isBlank()) {
+                    pendingReply.put(runId, text);
+                }
+            }
+            case "clarify" -> pendingReply.put(runId, clarifyText(event.get("questions")));
+            case "itinerary" -> pendingReply.put(runId, itineraryText(event));
+            case "error" -> pendingReply.put(runId, "生成失败：" + asString(event.get("message")));
+            default -> {
+                // 其余事件（run.start / step.* / heartbeat）不构成对话内容
+            }
+        }
+    }
+
+    /**
+     * run 收尾时把本轮回复写进规划会话。
+     *
+     * <p>写库失败只记 warn：对话记录是体验增强，不能反过来把已经跑完的 run 判死。</p>
+     *
+     * @param tripId 行程标识
+     * @param runId run 标识
+     * @param event run.end 载荷
+     */
+    private void flushReply(String tripId, String runId, Map<String, Object> event) {
+        String text = pendingReply.remove(runId);
+        String status = asString(event.get("status"));
+        boolean failed = "failed".equals(status) || "cancelled".equals(status);
+        if (text == null || text.isBlank()) {
+            text = switch (status) {
+                case "completed" -> "行程已生成，可在右侧查看完整方案。";
+                case "clarify" -> "还需要补充一些信息，请看下面的追问。";
+                case "cancelled" -> "本轮已取消。";
+                case "failed" -> "本轮生成失败，请换个说法重试。";
+                default -> "已完成。";
+            };
+        }
+        if (tripId == null || tripId.isBlank()) {
+            log.debug("规划会话回写跳过：tripId 为空 run={}", runId);
+            return;
+        }
+        try {
+            log.debug("规划会话回写 trip={} run={} status={} text={}", tripId, runId, status, text);
+            planningSessionService.recordAssistantForTrip(tripId, text, failed);
+        } catch (RuntimeException exc) {
+            log.warn("规划会话回写失败 trip={}：{}", tripId, exc.getMessage());
+        }
+    }
+
+    /**
+     * 把追问列表压成一句可读的话。
+     *
+     * @param questions 追问事件里的 questions 字段
+     * @return 文本
+     */
+    private String clarifyText(Object questions) {
+        if (!(questions instanceof List<?> list) || list.isEmpty()) {
+            return "还需要补充一些信息。";
+        }
+        StringBuilder builder = new StringBuilder("还需要确认：");
+        for (int index = 0; index < list.size(); index++) {
+            Object item = list.get(index);
+            String text = item instanceof Map<?, ?> map
+                    ? asString(map.get("question")).isBlank()
+                        ? asString(map.get("text"))
+                        : asString(map.get("question"))
+                    : asString(item);
+            if (text.isBlank()) {
+                continue;
+            }
+            if (builder.length() > "还需要确认：".length()) {
+                builder.append("；");
+            }
+            builder.append(text);
+        }
+        return builder.toString();
+    }
+
+    /**
+     * 把成稿事件压成一句摘要：标题 + 天数 + 预估花费。
+     *
+     * @param event itinerary 事件载荷
+     * @return 文本
+     */
+    private String itineraryText(Map<String, Object> event) {
+        String title = asString(event.get("title"));
+        long days = asLong(event.get("days"));
+        long total = asLong(event.get("estimated_total"));
+        StringBuilder builder = new StringBuilder("行程已生成");
+        if (!title.isBlank()) {
+            builder.append("《").append(title).append("》");
+        }
+        if (days > 0) {
+            builder.append("：").append(days).append(" 天");
+        }
+        if (total > 0) {
+            builder.append("，预估 ¥").append(total);
+        }
+        return builder.append("，可在右侧查看完整方案。").toString();
+    }
+
+    /**
+     * 安全转字符串。
+     *
+     * @param value 原值
+     * @return 字符串，null 转空串
+     */
+    private String asString(Object value) {
+        return value == null ? "" : String.valueOf(value);
     }
 
     /**
@@ -255,14 +415,19 @@ public class AgentRunEventService {
      */
     private void finish(String runId) {
         pumping.remove(runId);
+        finished.add(runId);
         List<SseEmitter> targets = subscribers.remove(runId);
         if (targets != null) {
             for (SseEmitter emitter : targets) {
                 emitter.complete();
             }
         }
-        recent.remove(runId);
-        tripOf.remove(runId);
+        // 缓冲不立刻清：晚几百毫秒才连上的前端还要靠它补播完整轨迹
+        cleaner.schedule(() -> {
+            recent.remove(runId);
+            tripOf.remove(runId);
+            finished.remove(runId);
+        }, REPLAY_GRACE_SECONDS, TimeUnit.SECONDS);
     }
 
     /**
@@ -291,3 +456,4 @@ public class AgentRunEventService {
     record Frame(long seq, String json) {
     }
 }
+

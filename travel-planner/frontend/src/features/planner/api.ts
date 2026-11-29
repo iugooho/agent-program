@@ -128,8 +128,7 @@ export async function reworkItinerary(
   return (response.data.data.itinerary as Itinerary | null) ?? null
 }
 
-/** 提交给 agent 重排的一天：条目只带"是什么、待多久、在哪、多少钱"。 */
-export interface EditItem {
+/** 提交给 agent 重排的一天：条目只带"是什么、待多久、在哪、多少钱"。 */export interface EditItem {
   name: string
   kind: string
   cost: number
@@ -151,3 +150,52 @@ export interface EditDay {
   theme?: string
   items: EditItem[]
 }
+
+/** 规划会话在左侧列表里的一条。 */
+export interface PlanningSession {
+  conversationId: number
+  threadId: string
+  tripId: string
+  title: string
+  latestRunId: string | null
+  messageCount: number
+  lastMessagePreview: string
+  lastMessageTime: string | null
+}
+
+/** 会话里的一条历史消息。 */
+export interface PlanningHistoryMessage {
+  id: number
+  role: string
+  content: string
+  status: string
+  createTime: string
+}
+
+/** 会话历史：打开旧对话时恢复整屏所需的最小集合。 */
+export interface PlanningHistory {
+  conversationId: number
+  tripId: string
+  latestRunId: string | null
+  messages: PlanningHistoryMessage[]
+}
+
+/** 拉规划会话列表（最近活跃在前）。 */
+export async function fetchPlanningSessions(page = 1, size = 30): Promise<PlanningSession[]> {
+  const response = await http.get<{ data: PlanningSession[] }>('/v1/trips/planning-sessions', {
+    params: { page, size }
+  })
+  return response.data.data ?? []
+}
+
+/** 按行程取会话历史；没有会话时 conversationId 为 0、messages 为空。 */
+export async function fetchPlanningHistory(tripId: string): Promise<PlanningHistory> {
+  const response = await http.get<{ data: PlanningHistory }>(`/v1/trips/${tripId}/history`)
+  return response.data.data
+}
+
+/** 删除一个规划会话。 */
+export async function deletePlanningHistory(tripId: string): Promise<void> {
+  await http.delete(`/v1/trips/${tripId}/history`)
+}
+

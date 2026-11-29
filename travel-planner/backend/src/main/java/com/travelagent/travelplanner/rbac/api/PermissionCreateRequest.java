@@ -8,9 +8,12 @@ import jakarta.validation.constraints.Size;
 /**
  * 创建自定义权限点请求。
  *
- * @param code 权限编码
+ * <p>按「模块 × 方法」建权：模块键决定权限码前缀，方法名是权限码最后一段，
+ * 最终编码由服务端拼成 {@code moduleKey.action}，后台不再手写整串权限码。
+ *
+ * @param moduleKey 模块键，例如 trip、tool、admin.user
+ * @param action 方法名，例如 export、create
  * @param name 权限名称
- * @param module 权限分组
  * @param type 权限类型
  * @param parentId 父权限主键
  * @param routePath 对应前端路由
@@ -19,13 +22,16 @@ import jakarta.validation.constraints.Size;
  */
 public record PermissionCreateRequest(
         @NotBlank
-        @Size(max = 100)
+        @Size(max = 60)
         @Pattern(
                 regexp = "^[a-z][a-z0-9_]*(\\.[a-z][a-z0-9_]*)*$",
-                message = "code 必须为点分隔的小写权限码")
-        @Schema(example = "report.export") String code,
+                message = "moduleKey 必须为点分隔的小写模块键")
+        @Schema(example = "trip") String moduleKey,
+        @NotBlank
+        @Size(max = 40)
+        @Pattern(regexp = "^[a-z][a-z0-9_]*$", message = "action 必须为小写方法名")
+        @Schema(example = "export") String action,
         @NotBlank @Size(max = 100) String name,
-        @NotBlank @Size(max = 100) String module,
         @NotBlank
         @Pattern(regexp = "MENU|PAGE|BUTTON|API", message = "type 必须为 MENU、PAGE、BUTTON 或 API")
         @Schema(example = "BUTTON") String type,

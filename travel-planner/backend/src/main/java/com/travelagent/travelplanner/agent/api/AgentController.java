@@ -4,11 +4,17 @@ import com.travelagent.travelplanner.agent.api.dto.AgentItineraryResponse;
 import com.travelagent.travelplanner.agent.api.dto.AgentRunAcceptedResponse;
 import com.travelagent.travelplanner.agent.api.dto.AgentRunStatusResponse;
 import com.travelagent.travelplanner.agent.api.dto.GenerateTripRequest;
+import com.travelagent.travelplanner.agent.api.dto.PlanningHistoryView;
+import com.travelagent.travelplanner.agent.api.dto.PlanningSessionView;
 import com.travelagent.travelplanner.agent.api.dto.ResumeAgentRunRequest;
 import com.travelagent.travelplanner.agent.api.dto.ReworkItineraryRequest;
 import com.travelagent.travelplanner.agent.application.AgentRunEventService;
 import com.travelagent.travelplanner.agent.application.AgentRunService;
+import com.travelagent.travelplanner.agent.application.PlanningSessionService;
 import com.travelagent.travelplanner.api.ApiResponse;
+import com.travelagent.travelplanner.auth.infrastructure.security.AuthenticatedUser;
+import com.travelagent.travelplanner.common.error.BusinessException;
+import com.travelagent.travelplanner.common.error.ErrorCode;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -18,10 +24,18 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import java.util.ArrayList;
+import java.util.List;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.validation.annotation.Validated;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -47,19 +61,27 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @Tag(name = "行程生成", description = "LangGraph 多 Agent 行程生成")
 public class AgentController {
 
+    private static final Logger log = LoggerFactory.getLogger(AgentController.class);
+
     private final AgentRunService agentRunService;
 
     private final AgentRunEventService agentRunEventService;
+
+    private final PlanningSessionService planningSessionService;
 
     /**
      * 构造控制器。
      *
      * @param agentRunService 行程生成应用服务
      * @param agentRunEventService 事件转推与轨迹落库服务
+     * @param planningSessionService 规划会话落库服务
      */
-    public AgentController(AgentRunService agentRunService, AgentRunEventService agentRunEventService) {
+    public AgentController(AgentRunService agentRunService,
+                           AgentRunEventService agentRunEventService,
+                           PlanningSessionService planningSessionService) {
         this.agentRunService = agentRunService;
         this.agentRunEventService = agentRunEventService;
+        this.planningSessionService = planningSessionService;
     }
 
     /**
@@ -67,6 +89,8 @@ public class AgentController {
      *
      * <p>重复调用同一个 tripId 时，智能体侧会返回 409/2205，保证"重复 generate 只产生一个版本"。
      * 这里不做去重，因为进程内去重挡不住多实例部署。</p>
+     *
+     * <p>生成前先把这一轮用户输入写进规划会话：规划页左侧的会话历史就是靠它长出来的。</p>
      *
      * @param tripId 行程 ID
      * @param request 生成请求
@@ -80,10 +104,83 @@ public class AgentController {
             @Valid @RequestBody GenerateTripRequest request,
             HttpServletRequest servletRequest) {
         String userId = servletRequest.getUserPrincipal() == null ? "" : servletRequest.getUserPrincipal().getName();
+        long conversationId = rememberUserInput(tripId, request.conversationId(), request.query());
         AgentRunAcceptedResponse accepted = agentRunService.start(tripId, request, userId, clientIpOf(servletRequest));
         // 立刻跟踪事件流：轨迹落库不该取决于"用户有没有打开进度页"
         agentRunEventService.track(tripId, accepted.runId());
+        rememberRun(tripId, accepted.runId());
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.ok(accepted));
+    }
+
+    /**
+     * 列出当前用户的规划会话（左侧历史列表）。
+     *
+     * @param page 页码，从 1 开始
+     * @param size 每页条数
+     * @return 会话摘要
+     */
+    @GetMapping("/planning-sessions")
+    @Operation(summary = "规划会话列表", description = "规划页左侧历史，最近活跃在前")
+    public ApiResponse<List<PlanningSessionView>> planningSessions(
+            @RequestParam(defaultValue = "1") int page,
+            @RequestParam(defaultValue = "20") int size) {
+        long userId = requireCurrentUserId();
+        int safeSize = Math.max(1, Math.min(size, 100));
+        int safePage = Math.max(1, page);
+        List<PlanningSessionService.Summary> summaries =
+                planningSessionService.list(userId, safeSize, (safePage - 1) * safeSize);
+        List<PlanningSessionView> views = new ArrayList<>(summaries.size());
+        for (PlanningSessionService.Summary summary : summaries) {
+            views.add(new PlanningSessionView(
+                    summary.conversationId(),
+                    summary.threadId(),
+                    summary.tripId(),
+                    summary.title(),
+                    summary.latestRunId(),
+                    summary.messageCount(),
+                    summary.lastMessagePreview(),
+                    summary.lastMessageTime()));
+        }
+        return ApiResponse.ok(views);
+    }
+
+    /**
+     * 取一个规划会话的历史，用于重进会话时恢复整屏对话。
+     *
+     * @param tripId 行程 ID
+     * @return 会话 id + 消息 + 最近 run
+     */
+    @GetMapping("/{tripId}/history")
+    @Operation(summary = "规划会话历史", description = "重进会话时恢复对话；latestRunId 用于取成稿")
+    public ApiResponse<PlanningHistoryView> history(
+            @PathVariable @NotBlank @Size(max = 64) String tripId) {
+        long userId = requireCurrentUserId();
+        PlanningSessionService.History history = planningSessionService.history(userId, tripId);
+        List<PlanningHistoryView.PlanningMessageView> messages = new ArrayList<>(history.messages().size());
+        for (PlanningSessionService.HistoryMessage message : history.messages()) {
+            messages.add(new PlanningHistoryView.PlanningMessageView(
+                    message.id(),
+                    message.role(),
+                    message.content(),
+                    message.status(),
+                    message.createTime()));
+        }
+        return ApiResponse.ok(new PlanningHistoryView(
+                history.conversationId(), history.tripId(), history.latestRunId(), messages));
+    }
+
+    /**
+     * 删除一个规划会话。
+     *
+     * @param tripId 行程 ID
+     * @return 无内容
+     */
+    @DeleteMapping("/{tripId}/history")
+    @Operation(summary = "删除规划会话", description = "软删除，消息随会话一起隐藏")
+    public ApiResponse<Void> deleteHistory(@PathVariable @NotBlank @Size(max = 64) String tripId) {
+        long userId = requireCurrentUserId();
+        planningSessionService.delete(userId, tripId);
+        return ApiResponse.ok(null);
     }
 
     /**
@@ -188,6 +285,55 @@ public class AgentController {
             @PathVariable @NotBlank @Size(max = 64) String runId,
             @RequestParam(defaultValue = "0") long lastSeq) {
         return agentRunEventService.subscribe(tripId, runId, lastSeq);
+    }
+
+    /**
+     * 取当前登录用户主键，未登录直接 401。
+     *
+     * @return 用户主键
+     */
+    private static long requireCurrentUserId() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.getPrincipal() instanceof AuthenticatedUser user) {
+            return user.id();
+        }
+        throw new BusinessException(ErrorCode.UNAUTHENTICATED);
+    }
+
+    /**
+     * 把本轮的规划会话准备好，并记下用户原话。
+     *
+     * <p>未登录时返回 0：历史是登录用户才有的能力，不该因此拦住生成本身。</p>
+     *
+     * @param tripId 行程 ID
+     * @param threadId 前端线程号（conversationId）
+     * @param query 用户输入
+     * @return 会话主键，未登录或落库失败时为 0
+     */
+    private long rememberUserInput(String tripId, String threadId, String query) {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication == null || !(authentication.getPrincipal() instanceof AuthenticatedUser user)) {
+            return 0L;
+        }
+        try {
+            long conversationId =
+                    planningSessionService.ensureConversation(user.id(), threadId, tripId, query);
+            planningSessionService.recordUserMessage(conversationId, query);
+            return conversationId;
+        } catch (RuntimeException exc) {
+            log.warn("规划会话准备失败 trip={}：{}", tripId, exc.getMessage());
+            return 0L;
+        }
+    }
+
+    /**
+     * 记住最近一次 run，重进会话时据此取成稿。
+     *
+     * @param tripId 行程 ID
+     * @param runId run 标识
+     */
+    private void rememberRun(String tripId, String runId) {
+        planningSessionService.recordLatestRun(tripId, runId);
     }
 
     /**

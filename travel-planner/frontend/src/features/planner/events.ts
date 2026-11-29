@@ -1,3 +1,5 @@
+import { API_BASE_URL, authorizedFetch } from '@/api/http'
+
 import type { RunEvent } from './types'
 
 /**
@@ -89,6 +91,19 @@ export interface RunEventStream {
 /** 上游断线后的重连上限；超过就交给页面提示"用状态接口兜底"。 */
 const MAX_RETRY = 3
 
+/**
+ * 鉴权失败专用错误。
+ *
+ * <p>401 不是"网络抖了一下"，重连三次还是 401，只会让用户多等三秒半才看到提示；
+ * 这类错误必须直接上报，不进重连循环。</p>
+ */
+class RunEventAuthError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'RunEventAuthError'
+  }
+}
+
 /** 退避：0.5s / 1s / 2s，别把后端当压力测试机。 */
 function backoff(attempt: number): number {
   return 500 * 2 ** (attempt - 1)
@@ -120,16 +135,17 @@ export function openRunEvents(
   let ended = false
 
   async function connectOnce(): Promise<void> {
-    const token = localStorage.getItem('token')
-    const response = await fetch(`/api/v1/trips/${tripId}/runs/${runId}/events?lastSeq=${seq}`, {
-      headers: {
-        Accept: 'text/event-stream',
-        ...(token ? { Authorization: `Bearer ${token}` } : {})
-      },
-      signal: controller.signal
-    })
+    // 必须走 authorizedFetch：令牌存在 sessionStorage（tokenStorage.ts），不是 localStorage.token；
+    // 而且它会在 401 时用刷新令牌续命，避免长连接拿着过期令牌被直接判"未登录"
+    const response = await authorizedFetch(
+      `${API_BASE_URL}/v1/trips/${tripId}/runs/${runId}/events?lastSeq=${seq}`,
+      {
+        headers: { Accept: 'text/event-stream' },
+        signal: controller.signal
+      }
+    )
     if (response.status === 401) {
-      throw new Error('未登录或登录已失效，无法订阅进度。')
+      throw new RunEventAuthError('未登录或登录已失效，无法订阅进度。')
     }
     if (!response.ok || !response.body) {
       throw new Error(`订阅进度失败：HTTP ${response.status}`)
@@ -148,6 +164,9 @@ export function openRunEvents(
       if (typeof event.seq === 'number' && event.seq > seq) {
         seq = event.seq
       }
+      // 收到真帧说明上游是活着的，重连预算重新算：
+      // 否则一条断过几次的长流会把额度耗光，后面真断线就没得重连了
+      retries = 0
       if (event.type === 'run.end') {
         const status = String(event.status ?? '')
         // 追问是"暂停"而不是"结束"，流必须留着：用户补完参数后事件还会继续从这里来
@@ -188,6 +207,11 @@ export function openRunEvents(
           return
         }
         if (error instanceof DOMException && error.name === 'AbortError') {
+          return
+        }
+        // 令牌无效就到此为止：重连拿到的还是 401，只会让提示晚三秒才出现
+        if (error instanceof RunEventAuthError) {
+          handlers.onError?.(error)
           return
         }
         retries += 1

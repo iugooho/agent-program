@@ -7,8 +7,10 @@ import com.travelagent.travelplanner.common.error.ErrorCode;
 import com.travelagent.travelplanner.rbac.api.PermissionCreateRequest;
 import com.travelagent.travelplanner.rbac.api.DepartmentCreateRequest;
 import com.travelagent.travelplanner.rbac.api.DepartmentUpdateRequest;
+import com.travelagent.travelplanner.rbac.api.RbacAssignedRoleResponse;
 import com.travelagent.travelplanner.rbac.api.RbacAuditLogResponse;
 import com.travelagent.travelplanner.rbac.api.RbacDepartmentResponse;
+import com.travelagent.travelplanner.rbac.api.RbacEffectivePermissionResponse;
 import com.travelagent.travelplanner.rbac.api.RbacOverviewResponse;
 import com.travelagent.travelplanner.rbac.api.RbacPermissionDependencyResponse;
 import com.travelagent.travelplanner.rbac.api.RbacPermissionGroupResponse;
@@ -27,6 +29,7 @@ import com.travelagent.travelplanner.rbac.domain.RbacPermissionVersionStore;
 import com.travelagent.travelplanner.rbac.domain.RbacRepository;
 import com.travelagent.travelplanner.rbac.domain.RbacRole;
 import com.travelagent.travelplanner.rbac.domain.RbacSnapshot;
+import com.travelagent.travelplanner.rbac.domain.RbacUser;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -348,11 +351,13 @@ public class RbacService {
     public RbacPermissionResponse createPermission(
             PermissionCreateRequest request,
             RbacOperator operator) {
-        String code = request.code().strip().toLowerCase(Locale.ROOT);
+        String action = request.action().strip().toLowerCase(Locale.ROOT);
         RbacPermission parent = request.parentId() == null
                 ? null
                 : requirePermissionParent(request.parentId());
-        String module = parent == null ? request.module().strip() : parent.module();
+        String moduleKey = request.moduleKey().strip().toLowerCase(Locale.ROOT);
+        String module = resolveModule(moduleKey);
+        String code = moduleKey + "." + action;
         String type = request.type().strip().toUpperCase(Locale.ROOT);
         String riskLevel = request.riskLevel() == null
                 ? "LOW"
@@ -696,6 +701,60 @@ public class RbacService {
         log.info("RBAC user role updated user={} roles={}", userId, normalizedIds);
     }
 
+    /**
+     * 计算用户最终生效的权限：多个启用角色的权限取并集，超级管理员拥有全部权限。
+     *
+     * @param userId 用户主键
+     * @return 角色与并集权限
+     */
+    public RbacEffectivePermissionResponse effectivePermissions(long userId) {
+        RbacSnapshot snapshot = repository.loadSnapshot();
+        RbacUser user = snapshot.users().stream()
+                .filter(item -> item.id() == userId)
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "用户不存在"));
+        List<Long> assignedRoleIds = snapshot.userRoleIds().getOrDefault(userId, List.of());
+        List<RbacRole> activeRoles = snapshot.roles().stream()
+                .filter(role -> assignedRoleIds.contains(role.id()) && "ACTIVE".equals(role.status()))
+                .toList();
+        boolean superAdmin = activeRoles.stream()
+                .anyMatch(role -> ROLE_SUPER_ADMIN.equals(role.code()));
+        Set<Long> permissionIds = new LinkedHashSet<>();
+        if (superAdmin) {
+            snapshot.permissions().forEach(permission -> permissionIds.add(permission.id()));
+        } else {
+            activeRoles.forEach(role -> permissionIds.addAll(
+                    snapshot.rolePermissionIds().getOrDefault(role.id(), List.of())));
+        }
+
+        Map<String, List<RbacPermissionResponse>> grouped = new LinkedHashMap<>();
+        for (RbacPermission permission : snapshot.permissions()) {
+            if (!permissionIds.contains(permission.id())) {
+                continue;
+            }
+            grouped.computeIfAbsent(permission.module(), key -> new java.util.ArrayList<>())
+                    .add(permissionResponse(permission));
+        }
+        List<RbacPermissionGroupResponse> groups = grouped.entrySet().stream()
+                .map(entry -> new RbacPermissionGroupResponse(entry.getKey(), entry.getValue()))
+                .toList();
+        List<RbacAssignedRoleResponse> roles = activeRoles.stream()
+                .map(role -> new RbacAssignedRoleResponse(
+                        role.id(),
+                        role.code(),
+                        role.name(),
+                        role.builtIn(),
+                        role.dataScope()))
+                .toList();
+        return new RbacEffectivePermissionResponse(
+                user.id(),
+                user.username(),
+                user.nickname(),
+                roles,
+                groups,
+                permissionIds.size());
+    }
+
     private RbacOverviewResponse toResponse(RbacSnapshot snapshot) {
         Map<Long, Integer> userCounts = snapshot.users().stream()
                 .flatMap(user -> snapshot.userRoleIds()
@@ -726,6 +785,8 @@ public class RbacService {
                             permission.id(),
                             permission.parentId(),
                             permission.code(),
+                            permission.moduleKey(),
+                            permission.action(),
                             permission.name(),
                             permission.module(),
                             permission.type(),
@@ -907,6 +968,8 @@ public class RbacService {
                 permission.id(),
                 permission.parentId(),
                 permission.code(),
+                permission.moduleKey(),
+                permission.action(),
                 permission.name(),
                 permission.module(),
                 permission.type(),
@@ -915,6 +978,24 @@ public class RbacService {
                 permission.status(),
                 permission.riskLevel(),
                 permission.builtIn());
+    }
+
+    /**
+     * 解析模块键对应的中文模块名称。
+     *
+     * <p>模块名称沿用该模块已有权限的写法，保证同一模块键在权限树里始终归到同一组；
+     * 模块键不存在时拒绝创建，避免后台随手敲出孤立权限码。
+     *
+     * @param moduleKey 模块键
+     * @return 模块名称
+     */
+    private String resolveModule(String moduleKey) {
+        return repository.loadSnapshot().permissions().stream()
+                .filter(permission -> moduleKey.equals(permission.moduleKey()))
+                .map(RbacPermission::module)
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.PARAM_INVALID, "模块不存在：" + moduleKey));
     }
 
     private RbacPermission requirePermissionParent(long parentId) {

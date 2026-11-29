@@ -60,13 +60,13 @@ class RbacAdminControllerTest {
     @Test
     @DisplayName("超级管理员可创建和删除自定义权限点")
     void customPermissionLifecycle() throws Exception {
-        String code = "custom."
-                + "p"
+        String action = "p"
                 + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toLowerCase();
+        String code = "admin.rbac." + action;
         String body = objectMapper.writeValueAsString(Map.of(
-                "code", code,
+                "moduleKey", "admin.rbac",
+                "action", action,
                 "name", "自定义导出",
-                "module", "扩展功能",
                 "type", "BUTTON",
                 "parentId", overview().permissionId("catalog.rbac"),
                 "riskLevel", "LOW",
@@ -78,6 +78,8 @@ class RbacAdminControllerTest {
                         .content(body))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.code").value(code))
+                .andExpect(jsonPath("$.data.moduleKey").value("admin.rbac"))
+                .andExpect(jsonPath("$.data.action").value(action))
                 .andExpect(jsonPath("$.data.module").value("权限管理"))
                 .andExpect(jsonPath("$.data.type").value("BUTTON"))
                 .andExpect(jsonPath("$.data.status").value("ACTIVE"))
@@ -102,6 +104,23 @@ class RbacAdminControllerTest {
                 .andExpect(jsonPath("$.code").value(0));
 
         assertFalse(overview().containsPermission(code), "删除后的权限不应再出现在配置列表");
+    }
+
+    @Test
+    @DisplayName("未知模块建权被拒绝")
+    void createPermissionRejectsUnknownModule() throws Exception {
+        String body = objectMapper.writeValueAsString(Map.of(
+                "moduleKey", "ghost",
+                "action", "view",
+                "name", "幽灵模块查看",
+                "type", "BUTTON",
+                "riskLevel", "LOW"));
+
+        mockMvc.perform(post("/api/v1/admin/rbac/permissions")
+                        .header(HttpHeaders.AUTHORIZATION, adminBearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andExpect(status().isBadRequest());
     }
 
     @Test

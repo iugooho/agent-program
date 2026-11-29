@@ -5,6 +5,7 @@ import {
   createPermission,
   copyRole,
   deletePermission,
+  fetchEffectivePermissions,
   fetchRbacAuditLogs,
   fetchRbacOverview
 } from '@/api/rbac'
@@ -24,6 +25,7 @@ vi.mock('@/api/rbac', () => {
     RbacApiError: MockRbacApiError,
     fetchRbacOverview: vi.fn(),
     fetchRbacAuditLogs: vi.fn(),
+    fetchEffectivePermissions: vi.fn(),
     createPermission: vi.fn(),
     createDepartment: vi.fn(),
     copyRole: vi.fn(),
@@ -44,6 +46,7 @@ vi.mock('@/api/rbac', () => {
 
 const mockedFetchRbacOverview = vi.mocked(fetchRbacOverview)
 const mockedFetchRbacAuditLogs = vi.mocked(fetchRbacAuditLogs)
+const mockedFetchEffectivePermissions = vi.mocked(fetchEffectivePermissions)
 const mockedCreatePermission = vi.mocked(createPermission)
 const mockedCopyRole = vi.mocked(copyRole)
 const mockedDeletePermission = vi.mocked(deletePermission)
@@ -52,6 +55,34 @@ describe('RbacAdminView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockedFetchRbacAuditLogs.mockResolvedValue([])
+    mockedFetchEffectivePermissions.mockResolvedValue({
+      userId: 1,
+      username: 'demo',
+      nickname: '演示用户',
+      roles: [{ id: 1, code: 'USER', name: '普通用户', builtIn: true, dataScope: 'SELF' }],
+      permissionGroups: [
+        {
+          module: '行程规划',
+          permissions: [
+            {
+              id: 1,
+              code: 'trip.create',
+              moduleKey: 'trip',
+              action: 'create',
+              name: '创建行程',
+              module: '行程规划',
+              type: 'API',
+              routePath: '/trips',
+              description: '发起旅行规划',
+              status: 'ACTIVE',
+              riskLevel: 'LOW',
+              builtIn: true
+            }
+          ]
+        }
+      ],
+      permissionCount: 1
+    })
     mockedFetchRbacOverview.mockResolvedValue({
       roles: [
         {
@@ -86,6 +117,8 @@ describe('RbacAdminView', () => {
             {
               id: 1,
               code: 'trip.create',
+              moduleKey: 'trip',
+              action: 'create',
               name: '创建行程',
               module: '行程规划',
               type: 'API',
@@ -98,6 +131,8 @@ describe('RbacAdminView', () => {
             {
               id: 2,
               code: 'admin.rbac.manage',
+              moduleKey: 'admin.rbac',
+              action: 'manage',
               name: '管理角色权限',
               module: '行程规划',
               type: 'PAGE',
@@ -110,6 +145,8 @@ describe('RbacAdminView', () => {
             {
               id: 3,
               code: 'report.export',
+              moduleKey: 'report',
+              action: 'export',
               name: '导出报表',
               module: '行程规划',
               type: 'BUTTON',
@@ -185,6 +222,25 @@ describe('RbacAdminView', () => {
     expect(wrapper.text()).toContain('demo@example.com')
   })
 
+  it('按模块切换授权范围并展示成员有效权限并集', async () => {
+    const wrapper = mount(RbacAdminView)
+    await flushPromises()
+
+    const moduleNav = wrapper.findAll('.module-nav-item')
+    expect(moduleNav).toHaveLength(1)
+    expect(moduleNav[0].classes()).toContain('active')
+    expect(moduleNav[0].text()).toContain('行程规划')
+    expect(wrapper.text()).toContain('整组全选')
+
+    const memberNav = wrapper.findAll('.nav-item').find((item) => item.text().includes('成员授权'))
+    await memberNav!.trigger('click')
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('该成员当前能做什么')
+    expect(wrapper.text()).toContain('1 项权限')
+    expect(wrapper.text()).toContain('普通用户')
+  })
+
   it('切换部门控制后显示部门树和组织归属', async () => {
     const wrapper = mount(RbacAdminView)
     await flushPromises()
@@ -203,9 +259,11 @@ describe('RbacAdminView', () => {
   it('可以打开新增权限弹窗并提交', async () => {
     mockedCreatePermission.mockResolvedValue({
       id: 4,
-      code: 'audit.export',
+      code: 'trip.export',
+      moduleKey: 'trip',
+      action: 'export',
       name: '导出审计记录',
-      module: '审计中心',
+      module: '行程规划',
       type: 'BUTTON',
       description: '导出审计日志',
       status: 'ACTIVE',
@@ -221,16 +279,18 @@ describe('RbacAdminView', () => {
     expect(createButton).toBeDefined()
     await createButton!.trigger('click')
 
-    await wrapper.find('input[placeholder="例如 报表中心"]').setValue('审计中心')
-    await wrapper.find('input[placeholder="例如 report.export"]').setValue('audit.export')
+    const selects = wrapper.findAll('form.role-dialog select')
+    await selects[1].setValue('trip')
+    await wrapper.find('input[placeholder="例如 export"]').setValue('export')
     await wrapper.find('input[placeholder="例如 导出报表"]').setValue('导出审计记录')
+    expect(wrapper.find('.code-preview').text()).toContain('trip.export')
     await wrapper.find('form.role-dialog').trigger('submit')
     await flushPromises()
 
     expect(mockedCreatePermission).toHaveBeenCalledWith({
-      code: 'audit.export',
+      moduleKey: 'trip',
+      action: 'export',
       name: '导出审计记录',
-      module: '审计中心',
       type: 'BUTTON',
       parentId: undefined,
       routePath: '',

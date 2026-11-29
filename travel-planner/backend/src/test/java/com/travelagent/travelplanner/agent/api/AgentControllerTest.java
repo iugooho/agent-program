@@ -22,6 +22,7 @@ import com.travelagent.travelplanner.agent.api.dto.GenerateTripRequest;
 import com.travelagent.travelplanner.agent.api.dto.ResumeAgentRunRequest;
 import com.travelagent.travelplanner.agent.application.AgentRunEventService;
 import com.travelagent.travelplanner.agent.application.AgentRunService;
+import com.travelagent.travelplanner.agent.application.PlanningSessionService;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -33,7 +34,7 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
+
 import com.travelagent.travelplanner.support.WebMvcSecurityTestSupport;
 /**
  * 对外接口的行为：异步受理必须回 202，参数非法必须在进服务之前挡住。
@@ -50,6 +51,9 @@ class AgentControllerTest extends WebMvcSecurityTestSupport {
 
     @MockitoBean
     private AgentRunEventService agentRunEventService;
+
+    @MockitoBean
+    private PlanningSessionService planningSessionService;
 
     @Test
     @DisplayName("generate 返回 202 与 runId，并开始跟踪事件流")

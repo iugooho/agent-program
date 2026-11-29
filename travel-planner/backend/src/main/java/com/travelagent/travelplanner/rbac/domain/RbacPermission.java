@@ -3,6 +3,9 @@ package com.travelagent.travelplanner.rbac.domain;
 /**
  * RBAC 权限点。
  *
+ * <p>权限码按「模块键 + 方法名」组织，例如 {@code trip.create} 的模块键是 {@code trip}、
+ * 方法名是 {@code create}。界面上的模块名称另外存在 {@code module} 里，便于本地化展示。
+ *
  * @param id 权限主键
  * @param parentId 父权限主键
  * @param code 权限编码
@@ -27,4 +30,22 @@ public record RbacPermission(
         String status,
         String riskLevel,
         boolean builtIn) {
+
+    /** 权限码里的模块键，即最后一个点之前的部分。 */
+    public String moduleKey() {
+        if (code == null) {
+            return "";
+        }
+        int separator = code.lastIndexOf('.');
+        return separator <= 0 ? code : code.substring(0, separator);
+    }
+
+    /** 权限码里的方法名，即最后一个点之后的部分。 */
+    public String action() {
+        if (code == null) {
+            return "";
+        }
+        int separator = code.lastIndexOf('.');
+        return separator < 0 ? code : code.substring(separator + 1);
+    }
 }
