@@ -51,6 +51,7 @@ onBeforeUnmount(() => {
         个人中心
       </RouterLink>
       <RouterLink to="/dashboard"> 数据大屏 </RouterLink>
+      <RouterLink to="/admin"> 运营配置 </RouterLink>
       <RouterLink v-if="auth.can('admin.console.access')" to="/admin/access"> 权限验证 </RouterLink>
       <RouterLink v-if="auth.can('admin.rbac.manage')" to="/admin/rbac"> 权限分配 </RouterLink>
       <RouterLink to="/demo"> Demo </RouterLink>

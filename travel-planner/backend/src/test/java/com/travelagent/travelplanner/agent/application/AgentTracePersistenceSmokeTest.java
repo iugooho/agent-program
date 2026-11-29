@@ -14,7 +14,7 @@ import java.util.Map;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.travelagent.travelplanner.App;
+import com.travelagent.travelplanner.TravelPlannerApplication;
 import com.travelagent.travelplanner.agent.infrastructure.persistence.AgentTraceMapper;
 import com.travelagent.travelplanner.agent.infrastructure.persistence.AgentTraceRecord;
 
@@ -31,7 +31,7 @@ import org.springframework.boot.test.context.SpringBootTest;
  * 单测证明不了的事：Mapper 的驼峰/下划线映射对不对、Flyway 建的表在 MySQL 兼容模式下能写、
  * 唯一键真的能挡住重复行。</p>
  */
-@SpringBootTest(classes = App.class)
+@SpringBootTest(classes = TravelPlannerApplication.class)
 @EnabledIfEnvironmentVariable(named = "AGENT_SERVICE_SMOKE", matches = "true")
 class AgentTracePersistenceSmokeTest {
 

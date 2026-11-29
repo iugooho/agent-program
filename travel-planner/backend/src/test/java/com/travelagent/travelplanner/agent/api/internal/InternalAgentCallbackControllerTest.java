@@ -20,14 +20,15 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-
+
+import com.travelagent.travelplanner.support.WebMvcSecurityTestSupport;
 /**
  * 完稿回调：同一 run 重复回调必须只落库一次，runId 与路径不一致要挡住。
  */
 @WebMvcTest(InternalAgentCallbackController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import(AgentRunCompletionService.class)
-class InternalAgentCallbackControllerTest {
+class InternalAgentCallbackControllerTest extends WebMvcSecurityTestSupport {
 
     private static final String BODY =
             "{\"run_id\":\"run-1\",\"status\":\"completed\",\"itinerary\":{\"days\":[{\"day\":1}]},"

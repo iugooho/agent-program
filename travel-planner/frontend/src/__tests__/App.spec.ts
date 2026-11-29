@@ -11,6 +11,7 @@ import HomeView from '@/views/HomeView.vue'
 const DashboardStub = { name: 'DashboardStub', render: () => null }
 const DemoStub = { name: 'DemoStub', render: () => null }
 const TripsStub = { name: 'TripsStub', render: () => null }
+const PlannerStub = { name: 'PlannerStub', render: () => null }
 const ChatStub = { name: 'ChatStub', render: () => null }
 const LoginStub = { name: 'LoginStub', render: () => null }
 const RegisterStub = { name: 'RegisterStub', render: () => null }

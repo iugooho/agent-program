@@ -19,13 +19,14 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-
+
+import com.travelagent.travelplanner.support.WebMvcSecurityTestSupport;
 /**
  * 轨迹回放接口：按 run 返回一串按写入顺序排列的记录。
  */
 @WebMvcTest(InternalAgentTraceController.class)
 @AutoConfigureMockMvc(addFilters = false)
-class InternalAgentTraceControllerTest {
+class InternalAgentTraceControllerTest extends WebMvcSecurityTestSupport {
 
     @Autowired
     private MockMvc mockMvc;

@@ -1,15 +1,20 @@
 package com.travelagent.travelplanner.config;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import com.travelagent.travelplanner.auth.application.AccessTokenClaims;
 import com.travelagent.travelplanner.auth.application.AuthToken;
 import com.travelagent.travelplanner.auth.application.RefreshTokenClaims;
 import com.travelagent.travelplanner.auth.application.TokenService;
 import com.travelagent.travelplanner.auth.domain.UserAccount;
+import com.travelagent.travelplanner.rbac.application.RbacAuthorizationCache;
+import com.travelagent.travelplanner.rbac.domain.EffectiveAuthorization;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
@@ -21,6 +26,9 @@ import org.springframework.mock.web.MockHttpServletResponse;
 
 /**
  * WebSocket 握手鉴权测试：没 token 不让连、token 不对不让连、token 对了才放行。
+ *
+ * <p>合并后握手会按 token 里的 userId 去 RBAC 缓存取主角色，所以这里把缓存 mock 掉，
+ * 只验证握手本身的放行与属性写入。</p>
  */
 class StompHandshakeAuthInterceptorTest {
 
@@ -30,7 +38,8 @@ class StompHandshakeAuthInterceptorTest {
 
     @Test
     void rejectsHandshakeWithoutToken() {
-        StompHandshakeAuthInterceptor interceptor = new StompHandshakeAuthInterceptor(new StubTokenService(), true);
+        StompHandshakeAuthInterceptor interceptor =
+                new StompHandshakeAuthInterceptor(new StubTokenService(), cacheWith("ADMIN"), true);
         Map<String, Object> attributes = new HashMap<>();
         MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -43,7 +52,8 @@ class StompHandshakeAuthInterceptorTest {
 
     @Test
     void rejectsHandshakeWithInvalidToken() {
-        StompHandshakeAuthInterceptor interceptor = new StompHandshakeAuthInterceptor(new StubTokenService(), true);
+        StompHandshakeAuthInterceptor interceptor =
+                new StompHandshakeAuthInterceptor(new StubTokenService(), cacheWith("ADMIN"), true);
         Map<String, Object> attributes = new HashMap<>();
         MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -57,7 +67,8 @@ class StompHandshakeAuthInterceptorTest {
 
     @Test
     void acceptsHandshakeWithValidTokenAndStoresUserId() {
-        StompHandshakeAuthInterceptor interceptor = new StompHandshakeAuthInterceptor(new StubTokenService(), true);
+        StompHandshakeAuthInterceptor interceptor =
+                new StompHandshakeAuthInterceptor(new StubTokenService(), cacheWith("ADMIN"), true);
         Map<String, Object> attributes = new HashMap<>();
         MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -72,13 +83,20 @@ class StompHandshakeAuthInterceptorTest {
 
     @Test
     void allowsHandshakeWhenAuthDisabled() {
-        StompHandshakeAuthInterceptor interceptor = new StompHandshakeAuthInterceptor(new StubTokenService(), false);
+        StompHandshakeAuthInterceptor interceptor =
+                new StompHandshakeAuthInterceptor(new StubTokenService(), cacheWith("ADMIN"), false);
         Map<String, Object> attributes = new HashMap<>();
 
         boolean allowed = interceptor.beforeHandshake(
                 request(null), new ServletServerHttpResponse(new MockHttpServletResponse()), null, attributes);
 
         assertThat(allowed).isTrue();
+    }
+
+    private static RbacAuthorizationCache cacheWith(String role) {
+        RbacAuthorizationCache cache = mock(RbacAuthorizationCache.class);
+        when(cache.load(USER_ID)).thenReturn(new EffectiveAuthorization(List.of(role), List.of()));
+        return cache;
     }
 
     private static ServletServerHttpRequest request(String token) {
@@ -98,11 +116,16 @@ class StompHandshakeAuthInterceptorTest {
         }
 
         @Override
+        public AuthToken issue(UserAccount user, String sessionId) {
+            throw new UnsupportedOperationException("测试不需要签发");
+        }
+
+        @Override
         public AccessTokenClaims validateAccessToken(String token) {
             if (!VALID_TOKEN.equals(token)) {
                 throw new IllegalArgumentException("token 无效");
             }
-            return new AccessTokenClaims(USER_ID, "admin", "ADMIN", "session-1", "token-1",
+            return new AccessTokenClaims(USER_ID, "admin", "session-1", "token-1",
                     Instant.now().plusSeconds(60));
         }
 

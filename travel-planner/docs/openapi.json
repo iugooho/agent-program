@@ -9,8 +9,26 @@
     "description" : "Generated server url"
   } ],
   "tags" : [ {
+    "name" : "统计大屏",
+    "description" : "后台数据大屏的汇总、趋势与榜单"
+  }, {
+    "name" : "行程生成",
+    "description" : "LangGraph 多 Agent 行程生成"
+  }, {
+    "name" : "人机验证",
+    "description" : "自托管图形验证码与一次性验证票据"
+  }, {
+    "name" : "实时对话",
+    "description" : "旅行规划多轮对话、消息历史与流式回复"
+  }, {
+    "name" : "旅行工具-溯源与审计",
+    "description" : "行程数据来源证据、工具调用记录查询"
+  }, {
     "name" : "用户",
     "description" : "当前登录用户资料"
+  }, {
+    "name" : "旅行工具-景点与交通",
+    "description" : "景点检索、详情、大交通、餐饮与预约校验"
   }, {
     "name" : "RBAC 权限管理",
     "description" : "超级管理员分配用户角色与角色权限"
@@ -18,17 +36,17 @@
     "name" : "认证",
     "description" : "账号注册、密码和邮箱验证码登录、令牌刷新与退出"
   }, {
-    "name" : "人机验证",
-    "description" : "自托管图形验证码与一次性验证票据"
-  }, {
     "name" : "后台权限",
     "description" : "后台角色与功能权限校验"
   }, {
     "name" : "旅行规划",
     "description" : "将自然语言旅行需求转换为经过规则校验的行程"
   }, {
-    "name" : "实时对话",
-    "description" : "旅行规划多轮对话、消息历史与流式回复"
+    "name" : "运营后台",
+    "description" : "运行统计与话术风格配置"
+  }, {
+    "name" : "旅行工具-住宿天气与矩阵",
+    "description" : "住宿检索、天气预报、多点位距离矩阵"
   } ],
   "paths" : {
     "/api/v1/users/me" : {
@@ -162,6 +180,92 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseNotificationPreferencesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/{tripId}/runs/{runId}/itinerary" : {
+      "get" : {
+        "tags" : [ "行程生成" ],
+        "summary" : "查询行程成稿",
+        "description" : "run 结束后取完整 itinerary；未完成时 itinerary 为空",
+        "operationId" : "itinerary",
+        "parameters" : [ {
+          "name" : "tripId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "runId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAgentItineraryResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "行程生成" ],
+        "summary" : "手动改稿后重排",
+        "description" : "增删景点、调序、换酒店，时间与费用由 agent 重算",
+        "operationId" : "rework",
+        "parameters" : [ {
+          "name" : "tripId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "runId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReworkItineraryRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAgentItineraryResponse"
                 }
               }
             }
@@ -525,6 +629,159 @@
         }
       }
     },
+    "/api/v1/admin/prompts/{configKey}" : {
+      "get" : {
+        "tags" : [ "运营后台" ],
+        "summary" : "读取话术配置",
+        "description" : "按风格标签取当前生效的一版",
+        "operationId" : "prompt",
+        "parameters" : [ {
+          "name" : "configKey",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "style",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePromptConfigView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "运营后台" ],
+        "summary" : "发布话术配置",
+        "description" : "发布即新版本，旧版停用但留痕",
+        "operationId" : "publishPrompt",
+        "parameters" : [ {
+          "name" : "configKey",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/PromptPublishCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePromptConfigView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/product-lines/{id}" : {
+      "put" : {
+        "tags" : [ "运营后台" ],
+        "summary" : "修改线路",
+        "description" : "已上架的线路改完仍做一次上架校验",
+        "operationId" : "updateProductLine",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProductLineCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseProductLineView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/product-lines/{id}/status" : {
+      "put" : {
+        "tags" : [ "运营后台" ],
+        "summary" : "上架或下架",
+        "description" : "上架前校验名称、城市、天数、价格齐全",
+        "operationId" : "changeProductLineStatus",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProductLineStatusCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseProductLineView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/me/deletion" : {
       "post" : {
         "tags" : [ "用户" ],
@@ -635,6 +892,94 @@
         }
       }
     },
+    "/api/v1/trips/{tripId}/runs/{runId}/resume" : {
+      "post" : {
+        "tags" : [ "行程生成" ],
+        "summary" : "补参续跑",
+        "description" : "用于缺参追问后的断点续跑",
+        "operationId" : "resume",
+        "parameters" : [ {
+          "name" : "tripId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "runId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ResumeAgentRunRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAgentRunAcceptedResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/{tripId}/runs/{runId}/cancel" : {
+      "post" : {
+        "tags" : [ "行程生成" ],
+        "summary" : "取消生成",
+        "description" : "用户主动中止，已产出的事件仍可回放",
+        "operationId" : "cancel",
+        "parameters" : [ {
+          "name" : "tripId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "runId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAgentRunAcceptedResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trips/{tripId}/messages" : {
       "post" : {
         "tags" : [ "实时对话" ],
@@ -673,6 +1018,46 @@
         }
       }
     },
+    "/api/v1/trips/{tripId}/generate" : {
+      "post" : {
+        "tags" : [ "行程生成" ],
+        "summary" : "触发行程生成",
+        "description" : "异步：返回 runId，进度由事件流推送",
+        "operationId" : "generate",
+        "parameters" : [ {
+          "name" : "tripId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/GenerateTripRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAgentRunAcceptedResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trips/plan" : {
       "post" : {
         "tags" : [ "旅行规划" ],
@@ -696,6 +1081,452 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseTripPlanResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/weather" : {
+      "post" : {
+        "tags" : [ "旅行工具-住宿天气与矩阵" ],
+        "summary" : "查询天气",
+        "description" : "逐日预报、穿衣建议、降雨提示与恶劣天气提示",
+        "operationId" : "getWeather",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/WeatherRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseToolResultWeatherForecast"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/transport/search" : {
+      "post" : {
+        "tags" : [ "旅行工具-景点与交通" ],
+        "summary" : "检索大交通",
+        "description" : "飞机、高铁、火车，支持时间优先与价格优先排序",
+        "operationId" : "searchTransport",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TransportSearchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseToolResultListTransportOption"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/routes/matrix" : {
+      "post" : {
+        "tags" : [ "旅行工具-住宿天气与矩阵" ],
+        "summary" : "计算多点位矩阵",
+        "description" : "返回各点位两两之间的距离与通行时间，超远距离标记不可达",
+        "operationId" : "getRouteMatrix",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RouteMatrixRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseToolResultRouteMatrix"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/restaurants/search" : {
+      "post" : {
+        "tags" : [ "旅行工具-景点与交通" ],
+        "summary" : "检索餐饮",
+        "description" : "按位置、口味、预算与忌口检索，支持按行程点位顺路过滤",
+        "operationId" : "searchRestaurants",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RestaurantSearchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseToolResultListRestaurantItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/reservations/check" : {
+      "post" : {
+        "tags" : [ "旅行工具-景点与交通" ],
+        "summary" : "校验预约要求",
+        "description" : "按景点、日期与人数判断是否需要预约及可预约渠道",
+        "operationId" : "checkReservation",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReservationCheckRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseToolResultReservationCheckResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/hotels/search" : {
+      "post" : {
+        "tags" : [ "旅行工具-住宿天气与矩阵" ],
+        "summary" : "检索住宿",
+        "description" : "按位置、入住日期、预算与设施检索，返回推荐理由与价格提示",
+        "operationId" : "searchHotels",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/HotelSearchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseToolResultListHotelItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/attractions/search" : {
+      "post" : {
+        "tags" : [ "旅行工具-景点与交通" ],
+        "summary" : "检索景点",
+        "description" : "按城市、日期、风格与游玩时长检索景点，返回坐标与溯源信息",
+        "operationId" : "searchAttractions",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AttractionSearchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseToolResultListAttractionSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/attractions/detail" : {
+      "post" : {
+        "tags" : [ "旅行工具-景点与交通" ],
+        "summary" : "查询景点详情",
+        "description" : "返回门票、开放时间、预约要求、建议游玩时长与临时闭园提示",
+        "operationId" : "getAttractionDetail",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/AttractionDetailRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseToolResultAttractionDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries/{itineraryId}/share" : {
+      "post" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "生成行程分享链接",
+        "operationId" : "share",
+        "parameters" : [ {
+          "name" : "itineraryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseShareResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries/{itineraryId}/optimize" : {
+      "post" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "增量重算行程",
+        "operationId" : "optimize",
+        "parameters" : [ {
+          "name" : "itineraryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/OptimizeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseItineraryDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries/{itineraryId}/export/word" : {
+      "post" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "导出行程 Word",
+        "operationId" : "exportWord",
+        "parameters" : [ {
+          "name" : "itineraryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseExportSubmitResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries/{itineraryId}/export/pdf" : {
+      "post" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "导出行程 PDF",
+        "operationId" : "exportPdf",
+        "parameters" : [ {
+          "name" : "itineraryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseExportSubmitResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries/{itineraryId}/export/longtext" : {
+      "post" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "导出行程微信长文",
+        "operationId" : "exportLongText",
+        "parameters" : [ {
+          "name" : "itineraryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseExportSubmitResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries/{itineraryId}/export/image" : {
+      "post" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "导出行程长图",
+        "operationId" : "exportImage",
+        "parameters" : [ {
+          "name" : "itineraryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseExportSubmitResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries/adopt/{planId}" : {
+      "post" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "采纳已有规划为行程",
+        "operationId" : "adopt",
+        "parameters" : [ {
+          "name" : "planId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseItineraryDetailResponse"
                 }
               }
             }
@@ -1028,6 +1859,33 @@
         }
       }
     },
+    "/api/v1/admin/stats/aggregate" : {
+      "post" : {
+        "tags" : [ "统计大屏" ],
+        "summary" : "手动触发某天聚合，用于答辩现场补数",
+        "operationId" : "aggregate",
+        "parameters" : [ {
+          "name" : "date",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAggregate"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/rbac/roles" : {
       "post" : {
         "tags" : [ "RBAC 权限管理" ],
@@ -1146,6 +2004,100 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseRbacDepartmentResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/product-lines" : {
+      "get" : {
+        "tags" : [ "运营后台" ],
+        "summary" : "线路库列表",
+        "description" : "按更新时间倒序，可按上架状态过滤",
+        "operationId" : "productLines",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListProductLineView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "运营后台" ],
+        "summary" : "新建线路",
+        "description" : "新建一律为草稿，上架要再点一次",
+        "operationId" : "createProductLine",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProductLineCommand"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseProductLineView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries/{itineraryId}/itinerary" : {
+      "patch" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "手动编辑行程明细",
+        "operationId" : "patch",
+        "parameters" : [ {
+          "name" : "itineraryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ItineraryPatchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseItineraryDetailResponse"
                 }
               }
             }
@@ -1282,6 +2234,122 @@
         }
       }
     },
+    "/api/v1/trips/{tripId}/sources" : {
+      "get" : {
+        "tags" : [ "旅行工具-溯源与审计" ],
+        "summary" : "查询行程数据来源",
+        "description" : "返回该行程引用的实时数据来源、查询时间与有效期",
+        "operationId" : "listTripSources",
+        "parameters" : [ {
+          "name" : "tripId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTripSourceResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/{tripId}/runs/{runId}" : {
+      "get" : {
+        "tags" : [ "行程生成" ],
+        "summary" : "查询 run 状态",
+        "description" : "SSE 不可用时的兜底轮询",
+        "operationId" : "status",
+        "parameters" : [ {
+          "name" : "tripId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "runId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAgentRunStatusResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/{tripId}/runs/{runId}/events" : {
+      "get" : {
+        "tags" : [ "行程生成" ],
+        "summary" : "订阅生成进度",
+        "description" : "SSE；断线用 lastSeq 续传，run 结束自动关闭",
+        "operationId" : "events",
+        "parameters" : [ {
+          "name" : "tripId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "runId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "lastSeq",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64",
+            "default" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "text/event-stream" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/SseEmitter"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trips/{planId}" : {
       "get" : {
         "tags" : [ "旅行规划" ],
@@ -1336,6 +2404,246 @@
         }
       }
     },
+    "/api/v1/tools/names" : {
+      "get" : {
+        "tags" : [ "旅行工具-景点与交通" ],
+        "summary" : "列出工具名",
+        "description" : "供前端与智能体确认当前可调用的工具清单",
+        "operationId" : "listToolNames",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListString"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/calls" : {
+      "get" : {
+        "tags" : [ "旅行工具-溯源与审计" ],
+        "summary" : "查询工具调用记录",
+        "description" : "按当前登录用户分页返回工具名、参数、状态与耗时",
+        "operationId" : "listToolCalls",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseToolCallItemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/tools/calls/{toolCallId}/evidence" : {
+      "get" : {
+        "tags" : [ "旅行工具-溯源与审计" ],
+        "summary" : "查询单次调用的证据",
+        "description" : "返回该次工具调用写入的来源证据与有效期",
+        "operationId" : "listCallEvidence",
+        "parameters" : [ {
+          "name" : "toolCallId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseToolCallEvidenceResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/share/{token}" : {
+      "get" : {
+        "tags" : [ "行程分享" ],
+        "summary" : "读取分享行程",
+        "operationId" : "shared",
+        "parameters" : [ {
+          "name" : "token",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseItineraryDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries" : {
+      "get" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "我的行程列表",
+        "operationId" : "list_2",
+        "parameters" : [ {
+          "name" : "keyword",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "cursor",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseItineraryPageResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries/{itineraryId}" : {
+      "get" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "行程详情",
+        "operationId" : "detail_1",
+        "parameters" : [ {
+          "name" : "itineraryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseItineraryDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "删除行程",
+        "operationId" : "delete_1",
+        "parameters" : [ {
+          "name" : "itineraryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/itineraries/{itineraryId}/versions" : {
+      "get" : {
+        "tags" : [ "行程引擎" ],
+        "summary" : "行程历史版本",
+        "operationId" : "versions",
+        "parameters" : [ {
+          "name" : "itineraryId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListItineraryVersionResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/health" : {
       "get" : {
         "tags" : [ "health-controller" ],
@@ -1347,6 +2655,97 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseHealthResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/export-tasks/{taskId}" : {
+      "get" : {
+        "tags" : [ "行程导出" ],
+        "summary" : "查询导出任务进度",
+        "operationId" : "task",
+        "parameters" : [ {
+          "name" : "taskId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseExportTaskResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/export-files/{fileId}" : {
+      "get" : {
+        "tags" : [ "行程导出" ],
+        "summary" : "查询导出文件",
+        "operationId" : "file",
+        "parameters" : [ {
+          "name" : "fileId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseExportFileResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/export-files/{fileId}/content" : {
+      "get" : {
+        "tags" : [ "行程导出" ],
+        "summary" : "下载导出文件",
+        "operationId" : "download",
+        "parameters" : [ {
+          "name" : "fileId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "token",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
                 }
               }
             }
@@ -1376,7 +2775,7 @@
       "get" : {
         "tags" : [ "实时对话" ],
         "summary" : "查询对话会话详情",
-        "operationId" : "detail_1",
+        "operationId" : "detail_2",
         "parameters" : [ {
           "name" : "conversationId",
           "in" : "path",
@@ -1402,7 +2801,7 @@
       "delete" : {
         "tags" : [ "实时对话" ],
         "summary" : "删除对话会话",
-        "operationId" : "delete_1",
+        "operationId" : "delete_2",
         "parameters" : [ {
           "name" : "conversationId",
           "in" : "path",
@@ -1474,11 +2873,184 @@
         }
       }
     },
+    "/api/v1/admin/tools/calls" : {
+      "get" : {
+        "tags" : [ "旅行工具-溯源与审计" ],
+        "summary" : "审计全部工具调用",
+        "description" : "管理员查看全部用户的工具调用记录",
+        "operationId" : "listAllToolCalls",
+        "parameters" : [ {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePageResponseToolCallItemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/stats" : {
+      "get" : {
+        "tags" : [ "运营后台" ],
+        "summary" : "运行统计",
+        "description" : "数据来自 run 台账，没有数据时返回空曲线",
+        "operationId" : "stats",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseJsonNode"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/stats/trend" : {
+      "get" : {
+        "tags" : [ "统计大屏" ],
+        "summary" : "大屏趋势：近 N 天核心指标折线",
+        "operationId" : "trend",
+        "parameters" : [ {
+          "name" : "days",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 7
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTrend"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/stats/top" : {
+      "get" : {
+        "tags" : [ "统计大屏" ],
+        "summary" : "大屏榜单：热门目的地或导出格式 Top N",
+        "operationId" : "top",
+        "parameters" : [ {
+          "name" : "dim",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "CITY"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 10
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListRankItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/stats/overview" : {
+      "get" : {
+        "tags" : [ "统计大屏" ],
+        "summary" : "大屏总览：当天核心指标与热门目的地",
+        "operationId" : "overview_1",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseOverview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/stats/agent-perf" : {
+      "get" : {
+        "tags" : [ "统计大屏" ],
+        "summary" : "大屏环节耗时：智能体各步骤执行次数与平均耗时",
+        "operationId" : "agentPerf",
+        "parameters" : [ {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 10
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListStepPerf"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/rbac/overview" : {
       "get" : {
         "tags" : [ "RBAC 权限管理" ],
         "summary" : "获取 RBAC 权限分配数据",
-        "operationId" : "overview_1",
+        "operationId" : "overview_2",
         "responses" : {
           "200" : {
             "description" : "OK",
@@ -1515,6 +3087,26 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseListRbacAuditLogResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/prompts" : {
+      "get" : {
+        "tags" : [ "运营后台" ],
+        "summary" : "话术配置列表",
+        "description" : "只列当前生效的版本，历史版本留在库里可查",
+        "operationId" : "prompts",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListPromptConfigView"
                 }
               }
             }
@@ -1850,6 +3442,65 @@
         },
         "required" : [ "emailEnabled", "systemMessage", "tripChange", "tripReminder" ]
       },
+      "ReworkItineraryRequest" : {
+        "type" : "object",
+        "description" : "手动改稿后重排行程",
+        "properties" : {
+          "days" : {
+            "type" : "array",
+            "description" : "改完之后的每日安排",
+            "items" : {
+              "type" : "object",
+              "additionalProperties" : { }
+            },
+            "minItems" : 1
+          },
+          "hotel" : {
+            "type" : "object",
+            "additionalProperties" : { },
+            "description" : "换酒店时的目标酒店，未更换为空"
+          }
+        },
+        "required" : [ "days" ]
+      },
+      "AgentItineraryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "runId" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "itinerary" : {
+            "$ref" : "#/components/schemas/JsonNode"
+          },
+          "error" : {
+            "type" : "string"
+          },
+          "errorCode" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ApiResponseAgentItineraryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AgentItineraryResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "JsonNode" : { },
       "UserRolesRequest" : {
         "type" : "object",
         "properties" : {
@@ -2108,6 +3759,174 @@
         },
         "required" : [ "userIds" ]
       },
+      "PromptPublishCommand" : {
+        "type" : "object",
+        "properties" : {
+          "styleTag" : {
+            "type" : "string"
+          },
+          "content" : {
+            "type" : "string"
+          },
+          "auditLog" : {
+            "type" : "string"
+          },
+          "operator" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponsePromptConfigView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PromptConfigView"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "PromptConfigView" : {
+        "type" : "object",
+        "properties" : {
+          "configKey" : {
+            "type" : "string"
+          },
+          "styleTag" : {
+            "type" : "string"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "content" : {
+            "type" : "string"
+          },
+          "auditLog" : {
+            "type" : "string"
+          },
+          "updateBy" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ProductLineCommand" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "origin" : {
+            "type" : "string"
+          },
+          "cities" : {
+            "type" : "string"
+          },
+          "days" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "highlights" : {
+            "type" : "string"
+          },
+          "auditLog" : {
+            "type" : "string"
+          },
+          "operator" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseProductLineView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ProductLineView"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ProductLineView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "origin" : {
+            "type" : "string"
+          },
+          "cities" : {
+            "type" : "string"
+          },
+          "days" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "price" : {
+            "type" : "number"
+          },
+          "highlights" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "auditLog" : {
+            "type" : "string"
+          },
+          "updateBy" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ProductLineStatusCommand" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string"
+          },
+          "operator" : {
+            "type" : "string"
+          },
+          "auditLog" : {
+            "type" : "string"
+          }
+        }
+      },
       "AccountDeletionRequest" : {
         "type" : "object",
         "properties" : {
@@ -2225,6 +4044,75 @@
             "$ref" : "#/components/schemas/PlanningProgressResponse"
           }
         }
+      },
+      "Answer" : {
+        "type" : "object",
+        "description" : "单个字段的补充值",
+        "properties" : {
+          "field" : {
+            "type" : "string",
+            "example" : "days",
+            "minLength" : 1
+          },
+          "value" : {
+            "type" : "string",
+            "example" : 4,
+            "minLength" : 1
+          }
+        },
+        "required" : [ "field", "value" ]
+      },
+      "ResumeAgentRunRequest" : {
+        "type" : "object",
+        "description" : "缺参追问的补充答案",
+        "properties" : {
+          "answers" : {
+            "type" : "array",
+            "description" : "补充的字段，最多 10 个；全按默认时可为空",
+            "items" : {
+              "$ref" : "#/components/schemas/Answer"
+            },
+            "maxItems" : 10,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "answers" ]
+      },
+      "AgentRunAcceptedResponse" : {
+        "type" : "object",
+        "description" : "行程生成受理结果",
+        "properties" : {
+          "runId" : {
+            "type" : "string",
+            "description" : "run 唯一标识"
+          },
+          "tripId" : {
+            "type" : "string",
+            "description" : "行程 ID"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "run 状态",
+            "example" : "running"
+          }
+        },
+        "required" : [ "runId", "status", "tripId" ]
+      },
+      "ApiResponseAgentRunAcceptedResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AgentRunAcceptedResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
       },
       "SendMessageRequest" : {
         "type" : "object",
@@ -2346,6 +4234,26 @@
           }
         },
         "required" : [ "createTime", "id", "lastMessagePreview", "messageCount", "status", "title", "updateTime" ]
+      },
+      "GenerateTripRequest" : {
+        "type" : "object",
+        "properties" : {
+          "query" : {
+            "type" : "string",
+            "description" : "用户自然语言需求",
+            "example" : "从成都去西安玩4天，两个人，预算5000，想看兵马俑",
+            "maxLength" : 2000,
+            "minLength" : 0
+          },
+          "conversationId" : {
+            "type" : "string",
+            "description" : "会话 ID，作为 LangGraph 的 thread_id；不传则由后端按 tripId 生成",
+            "example" : "c_20261127_001",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "query" ]
       },
       "TripPlanRequest" : {
         "type" : "object",
@@ -2573,6 +4481,1380 @@
           }
         },
         "required" : [ "accommodationPreferences", "budget", "days", "departureCity", "destinations", "foodPreferences", "forbiddenItems", "startDate", "transportPreference", "travelStyles", "travelers" ]
+      },
+      "WeatherRequest" : {
+        "type" : "object",
+        "properties" : {
+          "city" : {
+            "type" : "string"
+          },
+          "startDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "endDate" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
+      "ApiResponseToolResultWeatherForecast" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ToolResultWeatherForecast"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "DailyWeather" : {
+        "type" : "object",
+        "properties" : {
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "temperatureRange" : {
+            "type" : "string"
+          },
+          "lowTemperature" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "highTemperature" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "precipitationChance" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "windScale" : {
+            "type" : "string"
+          },
+          "outdoorFriendly" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ToolProvenance" : {
+        "type" : "object",
+        "properties" : {
+          "sourceName" : {
+            "type" : "string"
+          },
+          "sourceUrl" : {
+            "type" : "string"
+          },
+          "queryTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "degraded" : {
+            "type" : "boolean"
+          },
+          "degradeReason" : {
+            "type" : "string",
+            "enum" : [ "NONE", "TIMEOUT", "CIRCUIT_OPEN", "RATE_LIMITED", "SOURCE_ERROR", "NOT_CONFIGURED", "STALE_CACHE" ]
+          },
+          "disclaimer" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ToolResultWeatherForecast" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/WeatherForecast"
+          },
+          "provenance" : {
+            "$ref" : "#/components/schemas/ToolProvenance"
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "degraded" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "WeatherForecast" : {
+        "type" : "object",
+        "properties" : {
+          "city" : {
+            "type" : "string"
+          },
+          "days" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DailyWeather"
+            }
+          },
+          "dressingAdvice" : {
+            "type" : "string"
+          },
+          "rainTips" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "severeAlerts" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "TransportSearchRequest" : {
+        "type" : "object",
+        "properties" : {
+          "fromCity" : {
+            "type" : "string"
+          },
+          "toCity" : {
+            "type" : "string"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "transportType" : {
+            "type" : "string"
+          },
+          "sortBy" : {
+            "type" : "string"
+          },
+          "maxResults" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ApiResponseToolResultListTransportOption" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ToolResultListTransportOption"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ToolResultListTransportOption" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TransportOption"
+            }
+          },
+          "provenance" : {
+            "$ref" : "#/components/schemas/ToolProvenance"
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "degraded" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "TransportOption" : {
+        "type" : "object",
+        "properties" : {
+          "transportType" : {
+            "type" : "string"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "operator" : {
+            "type" : "string"
+          },
+          "fromStation" : {
+            "type" : "string"
+          },
+          "toStation" : {
+            "type" : "string"
+          },
+          "departTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "arriveTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lowestPrice" : {
+            "type" : "number"
+          },
+          "seatClass" : {
+            "type" : "string"
+          },
+          "transferCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "GeoPoint" : {
+        "type" : "object",
+        "properties" : {
+          "key" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "latitude" : {
+            "type" : "number"
+          },
+          "longitude" : {
+            "type" : "number"
+          }
+        }
+      },
+      "RouteMatrixRequest" : {
+        "type" : "object",
+        "properties" : {
+          "origins" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GeoPoint"
+            }
+          },
+          "destinations" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/GeoPoint"
+            }
+          },
+          "mode" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseToolResultRouteMatrix" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ToolResultRouteMatrix"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "MatrixEntry" : {
+        "type" : "object",
+        "properties" : {
+          "originKey" : {
+            "type" : "string"
+          },
+          "destinationKey" : {
+            "type" : "string"
+          },
+          "distanceMeters" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reachable" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "RouteMatrix" : {
+        "type" : "object",
+        "properties" : {
+          "mode" : {
+            "type" : "string"
+          },
+          "entries" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/MatrixEntry"
+            }
+          }
+        }
+      },
+      "ToolResultRouteMatrix" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/RouteMatrix"
+          },
+          "provenance" : {
+            "$ref" : "#/components/schemas/ToolProvenance"
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "degraded" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "RestaurantSearchRequest" : {
+        "type" : "object",
+        "properties" : {
+          "city" : {
+            "type" : "string"
+          },
+          "location" : {
+            "type" : "string"
+          },
+          "keyword" : {
+            "type" : "string"
+          },
+          "taste" : {
+            "type" : "string"
+          },
+          "dietary" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "anchorLatitude" : {
+            "type" : "number"
+          },
+          "anchorLongitude" : {
+            "type" : "number"
+          },
+          "maxDistanceMeters" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxPricePerPerson" : {
+            "type" : "number"
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ApiResponseToolResultListRestaurantItem" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ToolResultListRestaurantItem"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "RestaurantItem" : {
+        "type" : "object",
+        "properties" : {
+          "restaurantId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "city" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "signatureDishes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "address" : {
+            "type" : "string"
+          },
+          "latitude" : {
+            "type" : "number"
+          },
+          "longitude" : {
+            "type" : "number"
+          },
+          "pricePerPerson" : {
+            "type" : "number"
+          },
+          "score" : {
+            "type" : "number"
+          },
+          "dietaryTags" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "ToolResultListRestaurantItem" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RestaurantItem"
+            }
+          },
+          "provenance" : {
+            "$ref" : "#/components/schemas/ToolProvenance"
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "degraded" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ReservationCheckRequest" : {
+        "type" : "object",
+        "properties" : {
+          "attractionId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "visitDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "visitorCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hasIdCard" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseToolResultReservationCheckResult" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ToolResultReservationCheckResult"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ReservationCheckResult" : {
+        "type" : "object",
+        "properties" : {
+          "attractionId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "attractionName" : {
+            "type" : "string"
+          },
+          "visitDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "visitable" : {
+            "type" : "boolean"
+          },
+          "reservationRequired" : {
+            "type" : "boolean"
+          },
+          "reservationChannel" : {
+            "type" : "string"
+          },
+          "reasons" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "notices" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "ToolResultReservationCheckResult" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/ReservationCheckResult"
+          },
+          "provenance" : {
+            "$ref" : "#/components/schemas/ToolProvenance"
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "degraded" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "HotelSearchRequest" : {
+        "type" : "object",
+        "properties" : {
+          "city" : {
+            "type" : "string"
+          },
+          "location" : {
+            "type" : "string"
+          },
+          "checkIn" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "nights" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "maxPricePerNight" : {
+            "type" : "number"
+          },
+          "facilities" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ApiResponseToolResultListHotelItem" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ToolResultListHotelItem"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "HotelItem" : {
+        "type" : "object",
+        "properties" : {
+          "hotelId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "city" : {
+            "type" : "string"
+          },
+          "location" : {
+            "type" : "string"
+          },
+          "pricePerNight" : {
+            "type" : "number"
+          },
+          "score" : {
+            "type" : "number"
+          },
+          "facilities" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "latitude" : {
+            "type" : "number"
+          },
+          "longitude" : {
+            "type" : "number"
+          },
+          "recommendReason" : {
+            "type" : "string"
+          },
+          "bookingUrl" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ToolResultListHotelItem" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/HotelItem"
+            }
+          },
+          "provenance" : {
+            "$ref" : "#/components/schemas/ToolProvenance"
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "degraded" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "AttractionSearchRequest" : {
+        "type" : "object",
+        "properties" : {
+          "city" : {
+            "type" : "string"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "styles" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "maxDurationHours" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "limit" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ApiResponseToolResultListAttractionSummary" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ToolResultListAttractionSummary"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "AttractionSummary" : {
+        "type" : "object",
+        "properties" : {
+          "attractionId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "city" : {
+            "type" : "string"
+          },
+          "address" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "tags" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "latitude" : {
+            "type" : "number"
+          },
+          "longitude" : {
+            "type" : "number"
+          },
+          "ticketPrice" : {
+            "type" : "number"
+          },
+          "suggestedHours" : {
+            "type" : "number"
+          },
+          "openInfo" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ToolResultListAttractionSummary" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AttractionSummary"
+            }
+          },
+          "provenance" : {
+            "$ref" : "#/components/schemas/ToolProvenance"
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "degraded" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "AttractionDetailRequest" : {
+        "type" : "object",
+        "properties" : {
+          "attractionId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "visitDate" : {
+            "type" : "string",
+            "format" : "date"
+          }
+        }
+      },
+      "ApiResponseToolResultAttractionDetail" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ToolResultAttractionDetail"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "AttractionDetail" : {
+        "type" : "object",
+        "properties" : {
+          "attractionId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "city" : {
+            "type" : "string"
+          },
+          "address" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "tags" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "latitude" : {
+            "type" : "number"
+          },
+          "longitude" : {
+            "type" : "number"
+          },
+          "ticketPrice" : {
+            "type" : "number"
+          },
+          "openInfo" : {
+            "type" : "string"
+          },
+          "suggestedHours" : {
+            "type" : "number"
+          },
+          "reservationRequired" : {
+            "type" : "boolean"
+          },
+          "reservationNote" : {
+            "type" : "string"
+          },
+          "closedNotice" : {
+            "type" : "string"
+          },
+          "visitDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "tips" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        }
+      },
+      "ToolResultAttractionDetail" : {
+        "type" : "object",
+        "properties" : {
+          "data" : {
+            "$ref" : "#/components/schemas/AttractionDetail"
+          },
+          "provenance" : {
+            "$ref" : "#/components/schemas/ToolProvenance"
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "degraded" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseShareResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ShareResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ShareResponse" : {
+        "type" : "object",
+        "properties" : {
+          "shareToken" : {
+            "type" : "string",
+            "description" : "分享令牌"
+          },
+          "shareUrl" : {
+            "type" : "string",
+            "description" : "分享地址"
+          }
+        },
+        "required" : [ "shareToken", "shareUrl" ]
+      },
+      "OptimizeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "expectedVersion" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "客户端持有的版本号"
+          },
+          "operations" : {
+            "type" : "array",
+            "description" : "可选编辑操作，为空时按天修复时间轴",
+            "items" : {
+              "$ref" : "#/components/schemas/PatchOperationRequest"
+            }
+          }
+        },
+        "required" : [ "expectedVersion" ]
+      },
+      "PatchOperationRequest" : {
+        "type" : "object",
+        "properties" : {
+          "operation" : {
+            "type" : "string",
+            "description" : "操作类型：ADD_ATTRACTION/REMOVE_ATTRACTION/REPLACE_HOTEL/CHANGE_DAYS/CHANGE_BUDGET/REORDER_ITEMS"
+          },
+          "dayNo" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "作用天数"
+          },
+          "itemId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "目标明细主键"
+          },
+          "target" : {
+            "type" : "string",
+            "description" : "目标景点或酒店名称"
+          },
+          "targetPosition" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "目标位置，用于重排"
+          },
+          "payload" : {
+            "type" : "object",
+            "additionalProperties" : { },
+            "description" : "附加参数，例如天数或预算金额"
+          }
+        },
+        "required" : [ "operation" ]
+      },
+      "ApiResponseItineraryDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ItineraryDetailResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "BudgetResponse" : {
+        "type" : "object",
+        "properties" : {
+          "transport" : {
+            "type" : "number",
+            "description" : "交通"
+          },
+          "accommodation" : {
+            "type" : "number",
+            "description" : "住宿"
+          },
+          "tickets" : {
+            "type" : "number",
+            "description" : "门票"
+          },
+          "meals" : {
+            "type" : "number",
+            "description" : "餐饮"
+          },
+          "others" : {
+            "type" : "number",
+            "description" : "其他"
+          },
+          "total" : {
+            "type" : "number",
+            "description" : "总额"
+          },
+          "perPerson" : {
+            "type" : "number",
+            "description" : "人均"
+          },
+          "budgetLimit" : {
+            "type" : "number",
+            "description" : "预算上限"
+          },
+          "overBudget" : {
+            "type" : "boolean",
+            "description" : "是否超预算"
+          },
+          "suggestions" : {
+            "type" : "array",
+            "description" : "可替换组合建议",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "accommodation", "budgetLimit", "meals", "others", "overBudget", "perPerson", "suggestions", "tickets", "total", "transport" ]
+      },
+      "HotelResponse" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string",
+            "description" : "酒店名"
+          },
+          "address" : {
+            "type" : "string",
+            "description" : "地址"
+          },
+          "nightlyCost" : {
+            "type" : "number",
+            "description" : "每晚价格"
+          },
+          "checkInDate" : {
+            "type" : "string",
+            "description" : "入住日期"
+          },
+          "checkOutDate" : {
+            "type" : "string",
+            "description" : "退房日期"
+          },
+          "notes" : {
+            "type" : "string",
+            "description" : "备注"
+          }
+        },
+        "required" : [ "address", "checkInDate", "checkOutDate", "name", "nightlyCost", "notes" ]
+      },
+      "ItineraryDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "行程主键"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "版本号"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "状态"
+          },
+          "title" : {
+            "type" : "string",
+            "description" : "标题"
+          },
+          "totalCost" : {
+            "type" : "number",
+            "description" : "总费用"
+          },
+          "shareToken" : {
+            "type" : "string",
+            "description" : "分享令牌"
+          },
+          "startDate" : {
+            "type" : "string",
+            "description" : "出发日期"
+          },
+          "totalDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "总天数"
+          },
+          "travelers" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "出行人数"
+          },
+          "destinations" : {
+            "type" : "array",
+            "description" : "目的地",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "budget" : {
+            "$ref" : "#/components/schemas/BudgetResponse",
+            "description" : "预算"
+          },
+          "days" : {
+            "type" : "array",
+            "description" : "按天排期",
+            "items" : {
+              "$ref" : "#/components/schemas/TripDayPlanResponse"
+            }
+          },
+          "warnings" : {
+            "type" : "array",
+            "description" : "告警",
+            "items" : {
+              "$ref" : "#/components/schemas/WarningResponse"
+            }
+          },
+          "evidences" : {
+            "type" : "array",
+            "description" : "数据来源",
+            "items" : {
+              "$ref" : "#/components/schemas/TripEvidenceRefResponse"
+            }
+          },
+          "updateTime" : {
+            "type" : "string",
+            "description" : "更新时间"
+          }
+        },
+        "required" : [ "budget", "days", "destinations", "evidences", "id", "shareToken", "startDate", "status", "title", "totalCost", "totalDays", "travelers", "updateTime", "version", "warnings" ]
+      },
+      "TransportResponse" : {
+        "type" : "object",
+        "properties" : {
+          "mode" : {
+            "type" : "string",
+            "description" : "方式"
+          },
+          "fromCity" : {
+            "type" : "string",
+            "description" : "出发城市"
+          },
+          "toCity" : {
+            "type" : "string",
+            "description" : "到达城市"
+          },
+          "departTime" : {
+            "type" : "string",
+            "description" : "出发时间"
+          },
+          "arriveTime" : {
+            "type" : "string",
+            "description" : "到达时间"
+          },
+          "durationMinutes" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "耗时（分钟）"
+          },
+          "cost" : {
+            "type" : "number",
+            "description" : "费用"
+          },
+          "notes" : {
+            "type" : "string",
+            "description" : "备注"
+          }
+        },
+        "required" : [ "arriveTime", "cost", "departTime", "durationMinutes", "fromCity", "mode", "notes", "toCity" ]
+      },
+      "TripDayPlanResponse" : {
+        "type" : "object",
+        "properties" : {
+          "dayNo" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "第几天"
+          },
+          "date" : {
+            "type" : "string",
+            "description" : "当天日期"
+          },
+          "city" : {
+            "type" : "string",
+            "description" : "当天城市"
+          },
+          "intensity" : {
+            "type" : "string",
+            "description" : "当天强度"
+          },
+          "hotel" : {
+            "$ref" : "#/components/schemas/HotelResponse",
+            "description" : "当晚住宿"
+          },
+          "transport" : {
+            "$ref" : "#/components/schemas/TransportResponse",
+            "description" : "交通段"
+          },
+          "items" : {
+            "type" : "array",
+            "description" : "当天明细",
+            "items" : {
+              "$ref" : "#/components/schemas/TripItineraryItemResponse"
+            }
+          },
+          "dayTips" : {
+            "type" : "string",
+            "description" : "当天提示"
+          }
+        },
+        "required" : [ "city", "date", "dayNo", "dayTips", "hotel", "intensity", "items", "transport" ]
+      },
+      "TripEvidenceRefResponse" : {
+        "type" : "object",
+        "properties" : {
+          "source" : {
+            "type" : "string",
+            "description" : "来源"
+          },
+          "description" : {
+            "type" : "string",
+            "description" : "说明"
+          },
+          "fetchedAt" : {
+            "type" : "string",
+            "description" : "采集时间"
+          }
+        },
+        "required" : [ "description", "fetchedAt", "source" ]
+      },
+      "TripItineraryItemResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "明细主键"
+          },
+          "seq" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "日内顺序"
+          },
+          "type" : {
+            "type" : "string",
+            "description" : "类型：ATTRACTION/MEAL/TRANSPORT/HOTEL/REST/SHOPPING/SERVICE"
+          },
+          "title" : {
+            "type" : "string",
+            "description" : "标题"
+          },
+          "startTime" : {
+            "type" : "string",
+            "description" : "开始时间 HH:mm"
+          },
+          "endTime" : {
+            "type" : "string",
+            "description" : "结束时间 HH:mm"
+          },
+          "location" : {
+            "type" : "string",
+            "description" : "地点"
+          },
+          "cost" : {
+            "type" : "number",
+            "description" : "费用"
+          },
+          "fixed" : {
+            "type" : "boolean",
+            "description" : "是否为固定项（重算时不移动）"
+          },
+          "notes" : {
+            "type" : "string",
+            "description" : "备注"
+          }
+        },
+        "required" : [ "cost", "endTime", "fixed", "id", "location", "notes", "seq", "startTime", "title", "type" ]
+      },
+      "WarningResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "description" : "规则编码"
+          },
+          "level" : {
+            "type" : "string",
+            "description" : "级别 INFO/WARN/ERROR"
+          },
+          "dayNo" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "关联天数"
+          },
+          "message" : {
+            "type" : "string",
+            "description" : "说明"
+          }
+        },
+        "required" : [ "code", "dayNo", "level", "message" ]
+      },
+      "ApiResponseExportSubmitResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ExportSubmitResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ExportSubmitResponse" : {
+        "type" : "object",
+        "properties" : {
+          "taskId" : {
+            "type" : "string",
+            "description" : "任务标识"
+          },
+          "fileId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "文件主键"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "状态"
+          },
+          "progress" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "进度"
+          }
+        },
+        "required" : [ "fileId", "progress", "status", "taskId" ]
       },
       "ConversationCreateRequest" : {
         "type" : "object",
@@ -2815,6 +6097,38 @@
         },
         "required" : [ "challengeId", "expiresIn", "imageDataUrl" ]
       },
+      "Aggregate" : {
+        "type" : "object",
+        "properties" : {
+          "statDate" : {
+            "type" : "string"
+          },
+          "tripCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "conversationCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ApiResponseAggregate" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Aggregate"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
       "RoleCreateRequest" : {
         "type" : "object",
         "properties" : {
@@ -3008,6 +6322,28 @@
           }
         },
         "required" : [ "code", "name" ]
+      },
+      "ItineraryPatchRequest" : {
+        "type" : "object",
+        "properties" : {
+          "expectedVersion" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "客户端持有的版本号"
+          },
+          "operations" : {
+            "type" : "array",
+            "description" : "编辑操作列表",
+            "items" : {
+              "$ref" : "#/components/schemas/PatchOperationRequest"
+            }
+          },
+          "notes" : {
+            "type" : "string",
+            "description" : "编辑说明"
+          }
+        },
+        "required" : [ "expectedVersion", "operations" ]
       },
       "ApiResponseListUserSessionResponse" : {
         "type" : "object",
@@ -3282,6 +6618,131 @@
         },
         "required" : [ "code", "data", "message" ]
       },
+      "ApiResponseTripSourceResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/TripSourceResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "EvidenceItemResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "refType" : {
+            "type" : "string"
+          },
+          "refId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "toolCallId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "sourceName" : {
+            "type" : "string"
+          },
+          "sourceUrl" : {
+            "type" : "string"
+          },
+          "queryTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "degraded" : {
+            "type" : "boolean"
+          },
+          "disclaimer" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TripSourceResponse" : {
+        "type" : "object",
+        "properties" : {
+          "tripId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EvidenceItemResponse"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "AgentRunStatusResponse" : {
+        "type" : "object",
+        "description" : "run 状态",
+        "properties" : {
+          "runId" : {
+            "type" : "string"
+          },
+          "tripId" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string",
+            "example" : "running"
+          },
+          "errorCode" : {
+            "type" : "integer",
+            "format" : "int32",
+            "example" : 0
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "errorCode", "message", "runId", "status", "tripId" ]
+      },
+      "ApiResponseAgentRunStatusResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AgentRunStatusResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "SseEmitter" : {
+        "type" : "object",
+        "properties" : {
+          "timeout" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "ApiResponseSavedTravelPlanResponse" : {
         "type" : "object",
         "properties" : {
@@ -3297,6 +6758,288 @@
           }
         },
         "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponseListString" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponsePageResponseToolCallItemResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PageResponseToolCallItemResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "PageResponseToolCallItemResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ToolCallItemResponse"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ToolCallItemResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "toolName" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "conversationId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "messageId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "requestParam" : { },
+          "status" : {
+            "type" : "string"
+          },
+          "costMs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "degraded" : {
+            "type" : "boolean"
+          },
+          "degradeReason" : {
+            "type" : "string"
+          },
+          "errorMessage" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseToolCallEvidenceResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ToolCallEvidenceResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ToolCallEvidenceResponse" : {
+        "type" : "object",
+        "properties" : {
+          "toolCallId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EvidenceItemResponse"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ApiResponseItineraryPageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ItineraryPageResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ItineraryPageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "description" : "当前页",
+            "items" : {
+              "$ref" : "#/components/schemas/ItinerarySummaryResponse"
+            }
+          },
+          "nextCursor" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "下一页游标，空表示没有更多"
+          },
+          "hasMore" : {
+            "type" : "boolean",
+            "description" : "是否还有更多"
+          }
+        },
+        "required" : [ "hasMore", "items", "nextCursor" ]
+      },
+      "ItinerarySummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "行程主键"
+          },
+          "title" : {
+            "type" : "string",
+            "description" : "标题"
+          },
+          "destinations" : {
+            "type" : "array",
+            "description" : "目的地",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "startDate" : {
+            "type" : "string",
+            "description" : "出发日期"
+          },
+          "totalDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "总天数"
+          },
+          "totalCost" : {
+            "type" : "number",
+            "description" : "总费用"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "状态"
+          },
+          "version" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "版本号"
+          },
+          "shareToken" : {
+            "type" : "string",
+            "description" : "分享令牌"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "description" : "更新时间"
+          }
+        },
+        "required" : [ "destinations", "id", "shareToken", "startDate", "status", "title", "totalCost", "totalDays", "updateTime", "version" ]
+      },
+      "ApiResponseListItineraryVersionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ItineraryVersionResponse"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ItineraryVersionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "version" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "版本号"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "状态"
+          },
+          "current" : {
+            "type" : "boolean",
+            "description" : "是否为当前版本"
+          },
+          "totalCost" : {
+            "type" : "number",
+            "description" : "总费用"
+          },
+          "title" : {
+            "type" : "string",
+            "description" : "标题"
+          },
+          "editor" : {
+            "type" : "string",
+            "description" : "编辑者"
+          },
+          "createTime" : {
+            "type" : "string",
+            "description" : "创建时间"
+          }
+        },
+        "required" : [ "createTime", "current", "editor", "status", "title", "totalCost", "version" ]
       },
       "ApiResponseHealthResponse" : {
         "type" : "object",
@@ -3328,6 +7071,130 @@
           }
         },
         "required" : [ "service", "status", "time" ]
+      },
+      "ApiResponseExportTaskResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ExportTaskResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ExportFileResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "文件主键"
+          },
+          "type" : {
+            "type" : "string",
+            "description" : "类型 WORD/PDF/IMAGE/LONGTEXT"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "状态"
+          },
+          "fileName" : {
+            "type" : "string",
+            "description" : "文件名"
+          },
+          "contentType" : {
+            "type" : "string",
+            "description" : "内容类型"
+          },
+          "sizeBytes" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "字节数"
+          },
+          "storagePath" : {
+            "type" : "string",
+            "description" : "存储路径"
+          },
+          "downloadUrl" : {
+            "type" : "string",
+            "description" : "临时下载地址"
+          },
+          "expiresAt" : {
+            "type" : "string",
+            "description" : "过期时间"
+          },
+          "errorMessage" : {
+            "type" : "string",
+            "description" : "失败原因"
+          }
+        },
+        "required" : [ "contentType", "downloadUrl", "errorMessage", "expiresAt", "fileName", "id", "sizeBytes", "status", "storagePath", "type" ]
+      },
+      "ExportTaskResponse" : {
+        "type" : "object",
+        "properties" : {
+          "taskId" : {
+            "type" : "string",
+            "description" : "任务标识"
+          },
+          "itineraryId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "关联行程"
+          },
+          "taskType" : {
+            "type" : "string",
+            "description" : "任务类型"
+          },
+          "status" : {
+            "type" : "string",
+            "description" : "状态"
+          },
+          "step" : {
+            "type" : "string",
+            "description" : "当前步骤"
+          },
+          "progress" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "进度 0-100"
+          },
+          "message" : {
+            "type" : "string",
+            "description" : "进度说明"
+          },
+          "failureReason" : {
+            "type" : "string",
+            "description" : "失败原因"
+          },
+          "file" : {
+            "$ref" : "#/components/schemas/ExportFileResponse",
+            "description" : "结果文件"
+          }
+        },
+        "required" : [ "failureReason", "file", "itineraryId", "message", "progress", "status", "step", "taskId", "taskType" ]
+      },
+      "ApiResponseExportFileResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ExportFileResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
       },
       "ApiResponseString" : {
         "type" : "object",
@@ -3419,6 +7286,213 @@
           }
         },
         "required" : [ "hasMore", "items" ]
+      },
+      "ApiResponseJsonNode" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/JsonNode"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponseTrend" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Trend"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "Trend" : {
+        "type" : "object",
+        "properties" : {
+          "days" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "points" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TrendPoint"
+            }
+          }
+        }
+      },
+      "TrendPoint" : {
+        "type" : "object",
+        "properties" : {
+          "statDate" : {
+            "type" : "string"
+          },
+          "uv" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "conversationCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tripCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "exportCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "conversionRate" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "ApiResponseListRankItem" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankItem"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "RankItem" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ApiResponseOverview" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Overview"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "Overview" : {
+        "type" : "object",
+        "properties" : {
+          "statDate" : {
+            "type" : "string"
+          },
+          "uv" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "newUserCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "conversationCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tripCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "exportCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "conversionRate" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "avgGenerateMs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "toolSuccessRate" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "degradedCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "topCities" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankItem"
+            }
+          }
+        }
+      },
+      "ApiResponseListStepPerf" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StepPerf"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "StepPerf" : {
+        "type" : "object",
+        "properties" : {
+          "step" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "avgMs" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
       },
       "ApiResponseRbacOverviewResponse" : {
         "type" : "object",
@@ -3633,6 +7707,44 @@
           }
         },
         "required" : [ "action", "createTime", "id", "targetType" ]
+      },
+      "ApiResponseListPromptConfigView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PromptConfigView"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponseListProductLineView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ProductLineView"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
       },
       "AdminAccessResponse" : {
         "type" : "object",

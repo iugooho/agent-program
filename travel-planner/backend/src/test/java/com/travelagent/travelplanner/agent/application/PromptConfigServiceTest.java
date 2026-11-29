@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Optional;
 
-import com.travelagent.travelplanner.App;
+import com.travelagent.travelplanner.TravelPlannerApplication;
 import com.travelagent.travelplanner.agent.application.PromptConfigService.PromptConfigView;
 import com.travelagent.travelplanner.agent.application.PromptConfigService.PromptPublishCommand;
 import com.travelagent.travelplanner.common.error.BusinessException;
@@ -23,7 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
  * <p>为什么不只 mock：这条链路的正确性全靠 SQL——"停用旧版"和"取最新生效版"两个条件写错，
  * mock 永远发现不了。用 {@code @Transactional} 让每个用例回滚，不给别的测试留脏数据。</p>
  */
-@SpringBootTest(classes = App.class)
+@SpringBootTest(classes = TravelPlannerApplication.class)
 @Transactional
 class PromptConfigServiceTest {
 

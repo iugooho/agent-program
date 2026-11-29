@@ -23,12 +23,14 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import com.travelagent.travelplanner.common.error.ErrorCode;
+import com.travelagent.travelplanner.support.WebMvcSecurityTestSupport;
 /**
- * 内部工具接口：注册过的工具能出数，没注册的回 1002，不能靠假数据糊过去。
+ * 内部工具接口：注册过的工具能出数，没注册的回 404 与统一错误码，不能靠假数据糊过去。
  */
 @WebMvcTest(InternalToolController.class)
 @AutoConfigureMockMvc(addFilters = false)
-class InternalToolControllerTest {
+class InternalToolControllerTest extends WebMvcSecurityTestSupport {
 
     private static final String CALL_BODY =
             "{\"run_id\":\"run-1\",\"trip_id\":\"trip-1\",\"args\":{\"destination\":\"西安\"}}";
@@ -64,7 +66,7 @@ class InternalToolControllerTest {
     }
 
     @Test
-    @DisplayName("未注册的工具返回 1002，让智能体按降级处理")
+    @DisplayName("未注册的工具返回 404 与统一错误码，让智能体按降级处理")
     void unimplementedToolReturnsNotFound() throws Exception {
         when(registry.find(any())).thenReturn(Optional.empty());
 
@@ -72,11 +74,11 @@ class InternalToolControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CALL_BODY))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value(1002));
+                .andExpect(jsonPath("$.code").value(ErrorCode.RESOURCE_NOT_FOUND.code()));
     }
 
     @Test
-    @DisplayName("校验端点未就绪时同样 1002，而不是假装通过")
+    @DisplayName("校验端点未就绪时同样返回统一错误码，而不是假装通过")
     void validateEndpointReportsNotReady() throws Exception {
         when(registry.find("validate-itinerary")).thenReturn(Optional.empty());
 
@@ -84,6 +86,6 @@ class InternalToolControllerTest {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(CALL_BODY))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value(1002));
+                .andExpect(jsonPath("$.code").value(ErrorCode.RESOURCE_NOT_FOUND.code()));
     }
 }

@@ -137,6 +137,13 @@ app:
   cors:
     # 前端独立部署时把正式域名加进来，多个用逗号分隔
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174}
+  agent:
+    # 智能体服务（Python agent-service）：只在内网/回环可达，浏览器永远不直连
+    base-url: ${APP_AGENT_BASE_URL:http://127.0.0.1:8100}
+    # 与 agent-service 的 INTERNAL_TOKEN 必须一致，不一致会 401
+    internal-token: ${APP_AGENT_INTERNAL_TOKEN:dev-internal-token}
+    connect-timeout-ms: ${APP_AGENT_CONNECT_TIMEOUT_MS:2000}
+    read-timeout-ms: ${APP_AGENT_READ_TIMEOUT_MS:12000}
   stats:
     # 大屏读缓存与聚合节流；Redis 没开时缓存与锁自动跳过，功能不受影响
     cache-ttl: ${APP_STATS_CACHE_TTL:60s}

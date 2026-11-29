@@ -63,6 +63,8 @@ public class SecurityConfig {
                                 // 浏览器 WebSocket 带不了 Authorization 头，所以 /ws 在这层放行，
                                 // 真正的身份校验在 StompHandshakeAuthInterceptor 里做（token 放查询参数）
                                 "/ws",
+                                // 内部接口（Python agent-service 调用）：不走登录态，由 InternalTokenFilter 校验 X-Internal-Token
+                                "/internal/**",
                                 "/error")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/avatars/**").permitAll()
@@ -80,6 +82,7 @@ public class SecurityConfig {
                                 writeSecurityError(response, ErrorCode.UNAUTHENTICATED))
                         .accessDeniedHandler((request, response, exception) ->
                                 writeSecurityError(response, ErrorCode.FORBIDDEN)))
+                .addFilterBefore(internalTokenFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }

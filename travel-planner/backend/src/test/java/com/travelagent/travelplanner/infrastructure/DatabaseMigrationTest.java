@@ -50,7 +50,8 @@ class DatabaseMigrationTest {
 
             try (ResultSet row = statement.executeQuery("SELECT COUNT(*) FROM sys_permission")) {
                 assertTrue(row.next());
-                assertEquals(17, row.getInt(1), "应初始化九个基础权限、六个权限目录和两个对话权限");
+                assertEquals(25, row.getInt(1),
+                        "应初始化九个基础权限、六个权限目录、两个对话权限，以及 V16 的八个旅行工具权限");
             }
 
             try (ResultSet row = statement.executeQuery(

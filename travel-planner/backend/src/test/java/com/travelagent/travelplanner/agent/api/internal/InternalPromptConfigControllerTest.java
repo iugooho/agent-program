@@ -24,13 +24,15 @@ import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-
+
+import com.travelagent.travelplanner.common.error.ErrorCode;
+import com.travelagent.travelplanner.support.WebMvcSecurityTestSupport;
 /**
- * Prompt 内部接口的对外行为：读不到要回 1002，发布要把风格与说明透传。
+ * Prompt 内部接口的对外行为：读不到要回 404 与统一错误码，发布要把风格与说明透传。
  */
 @WebMvcTest(InternalPromptConfigController.class)
 @AutoConfigureMockMvc(addFilters = false)
-class InternalPromptConfigControllerTest {
+class InternalPromptConfigControllerTest extends WebMvcSecurityTestSupport {
 
     @Autowired
     private MockMvc mockMvc;
@@ -53,13 +55,13 @@ class InternalPromptConfigControllerTest {
     }
 
     @Test
-    @DisplayName("没有配置过的键返回 404 与 1002")
+    @DisplayName("没有配置过的键返回 404 与统一错误码")
     void missingKeyReturnsNotFound() throws Exception {
         when(promptConfigService.active(eq("writer.system"), isNull())).thenReturn(Optional.empty());
 
         mockMvc.perform(get("/internal/v1/prompts/writer.system"))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value(1002));
+                .andExpect(jsonPath("$.code").value(ErrorCode.RESOURCE_NOT_FOUND.code()));
     }
 
     @Test

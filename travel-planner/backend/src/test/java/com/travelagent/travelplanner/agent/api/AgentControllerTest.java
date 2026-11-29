@@ -33,13 +33,14 @@ import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
-
+
+import com.travelagent.travelplanner.support.WebMvcSecurityTestSupport;
 /**
  * 对外接口的行为：异步受理必须回 202，参数非法必须在进服务之前挡住。
  */
 @WebMvcTest(AgentController.class)
 @AutoConfigureMockMvc(addFilters = false)
-class AgentControllerTest {
+class AgentControllerTest extends WebMvcSecurityTestSupport {
 
     @Autowired
     private MockMvc mockMvc;

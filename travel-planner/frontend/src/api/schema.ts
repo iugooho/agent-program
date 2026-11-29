@@ -13,10 +13,67 @@ export interface AdminAccessResponse {
   message: string
 }
 
+export interface AgentItineraryResponse {
+  runId?: string
+  status?: string
+  itinerary?: JsonNode
+  error?: string
+  errorCode?: number
+}
+
+export interface AgentRunAcceptedResponse {
+  runId: string
+  tripId: string
+  status: string
+}
+
+export interface AgentRunStatusResponse {
+  runId: string
+  tripId: string
+  status: string
+  errorCode: number
+  message: string
+}
+
+export interface Aggregate {
+  statDate?: string
+  tripCnt?: number
+  conversationCnt?: number
+}
+
+export interface Answer {
+  field: string
+  value: string
+}
+
 export interface ApiResponseAdminAccessResponse {
   code: number
   message: string
   data: AdminAccessResponse
+}
+
+export interface ApiResponseAgentItineraryResponse {
+  code: number
+  message: string
+  data: AgentItineraryResponse
+}
+
+export interface ApiResponseAgentRunAcceptedResponse {
+  code: number
+  message: string
+  data: AgentRunAcceptedResponse
+}
+
+export interface ApiResponseAgentRunStatusResponse {
+  code: number
+  message: string
+  data: AgentRunStatusResponse
+}
+
+export interface ApiResponseAggregate {
+  code: number
+  message: string
+  data: Aggregate
 }
 
 export interface ApiResponseAuthTokenResponse {
@@ -61,10 +118,70 @@ export interface ApiResponseEmailCodeResponse {
   data: EmailCodeResponse
 }
 
+export interface ApiResponseExportFileResponse {
+  code: number
+  message: string
+  data: ExportFileResponse
+}
+
+export interface ApiResponseExportSubmitResponse {
+  code: number
+  message: string
+  data: ExportSubmitResponse
+}
+
+export interface ApiResponseExportTaskResponse {
+  code: number
+  message: string
+  data: ExportTaskResponse
+}
+
 export interface ApiResponseHealthResponse {
   code: number
   message: string
   data: HealthResponse
+}
+
+export interface ApiResponseItineraryDetailResponse {
+  code: number
+  message: string
+  data: ItineraryDetailResponse
+}
+
+export interface ApiResponseItineraryPageResponse {
+  code: number
+  message: string
+  data: ItineraryPageResponse
+}
+
+export interface ApiResponseJsonNode {
+  code: number
+  message: string
+  data: JsonNode
+}
+
+export interface ApiResponseListItineraryVersionResponse {
+  code: number
+  message: string
+  data: ItineraryVersionResponse[]
+}
+
+export interface ApiResponseListProductLineView {
+  code: number
+  message: string
+  data: ProductLineView[]
+}
+
+export interface ApiResponseListPromptConfigView {
+  code: number
+  message: string
+  data: PromptConfigView[]
+}
+
+export interface ApiResponseListRankItem {
+  code: number
+  message: string
+  data: RankItem[]
 }
 
 export interface ApiResponseListRbacAuditLogResponse {
@@ -77,6 +194,18 @@ export interface ApiResponseListSecurityEventResponse {
   code: number
   message: string
   data: SecurityEventResponse[]
+}
+
+export interface ApiResponseListStepPerf {
+  code: number
+  message: string
+  data: StepPerf[]
+}
+
+export interface ApiResponseListString {
+  code: number
+  message: string
+  data: string[]
 }
 
 export interface ApiResponseListTravelPlanSummaryResponse {
@@ -95,6 +224,30 @@ export interface ApiResponseNotificationPreferencesResponse {
   code: number
   message: string
   data: NotificationPreferencesResponse
+}
+
+export interface ApiResponseOverview {
+  code: number
+  message: string
+  data: Overview
+}
+
+export interface ApiResponsePageResponseToolCallItemResponse {
+  code: number
+  message: string
+  data: PageResponseToolCallItemResponse
+}
+
+export interface ApiResponseProductLineView {
+  code: number
+  message: string
+  data: ProductLineView
+}
+
+export interface ApiResponsePromptConfigView {
+  code: number
+  message: string
+  data: PromptConfigView
 }
 
 export interface ApiResponseRbacDepartmentResponse {
@@ -127,10 +280,76 @@ export interface ApiResponseSavedTravelPlanResponse {
   data: SavedTravelPlanResponse
 }
 
+export interface ApiResponseShareResponse {
+  code: number
+  message: string
+  data: ShareResponse
+}
+
 export interface ApiResponseString {
   code: number
   message: string
   data: string
+}
+
+export interface ApiResponseToolCallEvidenceResponse {
+  code: number
+  message: string
+  data: ToolCallEvidenceResponse
+}
+
+export interface ApiResponseToolResultAttractionDetail {
+  code: number
+  message: string
+  data: ToolResultAttractionDetail
+}
+
+export interface ApiResponseToolResultListAttractionSummary {
+  code: number
+  message: string
+  data: ToolResultListAttractionSummary
+}
+
+export interface ApiResponseToolResultListHotelItem {
+  code: number
+  message: string
+  data: ToolResultListHotelItem
+}
+
+export interface ApiResponseToolResultListRestaurantItem {
+  code: number
+  message: string
+  data: ToolResultListRestaurantItem
+}
+
+export interface ApiResponseToolResultListTransportOption {
+  code: number
+  message: string
+  data: ToolResultListTransportOption
+}
+
+export interface ApiResponseToolResultReservationCheckResult {
+  code: number
+  message: string
+  data: ToolResultReservationCheckResult
+}
+
+export interface ApiResponseToolResultRouteMatrix {
+  code: number
+  message: string
+  data: ToolResultRouteMatrix
+}
+
+export interface ApiResponseToolResultWeatherForecast {
+  code: number
+  message: string
+  data: ToolResultWeatherForecast
+}
+
+export interface ApiResponseTrend {
+  code: number
+  message: string
+  data: Trend
 }
 
 export interface ApiResponseTripCreatedResponse {
@@ -143,6 +362,12 @@ export interface ApiResponseTripPlanResponse {
   code: number
   message: string
   data: TripPlanResponse
+}
+
+export interface ApiResponseTripSourceResponse {
+  code: number
+  message: string
+  data: TripSourceResponse
 }
 
 export interface ApiResponseUserDataExportResponse {
@@ -175,11 +400,70 @@ export interface ApiResponseVoid {
   data: unknown
 }
 
+export interface AttractionDetail {
+  attractionId?: number
+  name?: string
+  city?: string
+  address?: string
+  category?: string
+  tags?: string[]
+  latitude?: number
+  longitude?: number
+  ticketPrice?: number
+  openInfo?: string
+  suggestedHours?: number
+  reservationRequired?: boolean
+  reservationNote?: string
+  closedNotice?: string
+  visitDate?: string
+  tips?: string[]
+}
+
+export interface AttractionDetailRequest {
+  attractionId?: number
+  visitDate?: string
+}
+
+export interface AttractionSearchRequest {
+  city?: string
+  date?: string
+  styles?: string[]
+  maxDurationHours?: number
+  limit?: number
+}
+
+export interface AttractionSummary {
+  attractionId?: number
+  name?: string
+  city?: string
+  address?: string
+  category?: string
+  tags?: string[]
+  latitude?: number
+  longitude?: number
+  ticketPrice?: number
+  suggestedHours?: number
+  openInfo?: string
+}
+
 export interface AuthTokenResponse {
   accessToken: string
   refreshToken: string
   tokenType: string
   expiresIn: number
+}
+
+export interface BudgetResponse {
+  transport: number
+  accommodation: number
+  tickets: number
+  meals: number
+  others: number
+  total: number
+  perPerson: number
+  budgetLimit: number
+  overBudget: boolean
+  suggestions: string[]
 }
 
 export interface BudgetSummaryResponse {
@@ -247,6 +531,17 @@ export interface ConversationResponse {
   updateTime: string
 }
 
+export interface DailyWeather {
+  date?: string
+  summary?: string
+  temperatureRange?: string
+  lowTemperature?: number
+  highTemperature?: number
+  precipitationChance?: number
+  windScale?: string
+  outdoorFriendly?: boolean
+}
+
 export interface DayPlanResponse {
   dayNumber: number
   date: string
@@ -287,16 +582,124 @@ export interface EmailCodeResponse {
   retryAfterSeconds: number
 }
 
+export interface EvidenceItemResponse {
+  id?: number
+  refType?: string
+  refId?: number
+  toolCallId?: number
+  sourceName?: string
+  sourceUrl?: string
+  queryTime?: string
+  expiresAt?: string
+  degraded?: boolean
+  disclaimer?: string
+}
+
 export interface EvidenceResponse {
   source: string
   description: string
   fetchedAt: string
 }
 
+export interface ExportFileResponse {
+  id: number
+  type: string
+  status: string
+  fileName: string
+  contentType: string
+  sizeBytes: number
+  storagePath: string
+  downloadUrl: string
+  expiresAt: string
+  errorMessage: string
+}
+
+export interface ExportSubmitResponse {
+  taskId: string
+  fileId: number
+  status: string
+  progress: number
+}
+
+export interface ExportTaskResponse {
+  taskId: string
+  itineraryId: number
+  taskType: string
+  status: string
+  step: string
+  progress: number
+  message: string
+  failureReason: string
+  file: ExportFileResponse
+}
+
+export interface GenerateTripRequest {
+  query: string
+  conversationId?: string
+}
+
+export interface GeoPoint {
+  key?: string
+  name?: string
+  latitude?: number
+  longitude?: number
+}
+
 export interface HealthResponse {
   service: string
   status: string
   time: string
+}
+
+export interface HotelItem {
+  hotelId?: number
+  name?: string
+  city?: string
+  location?: string
+  pricePerNight?: number
+  score?: number
+  facilities?: string[]
+  latitude?: number
+  longitude?: number
+  recommendReason?: string
+  bookingUrl?: string
+}
+
+export interface HotelResponse {
+  name: string
+  address: string
+  nightlyCost: number
+  checkInDate: string
+  checkOutDate: string
+  notes: string
+}
+
+export interface HotelSearchRequest {
+  city?: string
+  location?: string
+  checkIn?: string
+  nights?: number
+  maxPricePerNight?: number
+  facilities?: string[]
+  limit?: number
+}
+
+export interface ItineraryDetailResponse {
+  id: number
+  version: number
+  status: string
+  title: string
+  totalCost: number
+  shareToken: string
+  startDate: string
+  totalDays: number
+  travelers: number
+  destinations: string[]
+  budget: BudgetResponse
+  days: TripDayPlanResponse[]
+  warnings: WarningResponse[]
+  evidences: TripEvidenceRefResponse[]
+  updateTime: string
 }
 
 export interface ItineraryItemResponse {
@@ -309,6 +712,18 @@ export interface ItineraryItemResponse {
   notes: string
 }
 
+export interface ItineraryPageResponse {
+  items: ItinerarySummaryResponse[]
+  nextCursor: number
+  hasMore: boolean
+}
+
+export interface ItineraryPatchRequest {
+  expectedVersion: number
+  operations: PatchOperationRequest[]
+  notes?: string
+}
+
 export interface ItineraryResponse {
   title: string
   totalBudget: number
@@ -318,6 +733,31 @@ export interface ItineraryResponse {
   evidences: EvidenceResponse[]
 }
 
+export interface ItinerarySummaryResponse {
+  id: number
+  title: string
+  destinations: string[]
+  startDate: string
+  totalDays: number
+  totalCost: number
+  status: string
+  version: number
+  shareToken: string
+  updateTime: string
+}
+
+export interface ItineraryVersionResponse {
+  version: number
+  status: string
+  current: boolean
+  totalCost: number
+  title: string
+  editor: string
+  createTime: string
+}
+
+export type JsonNode = unknown
+
 export interface LoginRequest {
   loginType: string
   username?: string
@@ -326,6 +766,14 @@ export interface LoginRequest {
   emailCode?: string
   captchaChallengeId?: string
   captchaAnswer?: string
+}
+
+export interface MatrixEntry {
+  originKey?: string
+  destinationKey?: string
+  distanceMeters?: number
+  durationMinutes?: number
+  reachable?: boolean
 }
 
 export interface NotificationPreferencesRequest {
@@ -341,6 +789,41 @@ export interface NotificationPreferencesResponse {
   systemMessage: boolean
   emailEnabled: boolean
   updateTime?: string
+}
+
+export interface OptimizeRequest {
+  expectedVersion: number
+  operations?: PatchOperationRequest[]
+}
+
+export interface Overview {
+  statDate?: string
+  uv?: number
+  newUserCnt?: number
+  conversationCnt?: number
+  tripCnt?: number
+  exportCnt?: number
+  conversionRate?: number
+  avgGenerateMs?: number
+  toolSuccessRate?: number
+  degradedCnt?: number
+  topCities?: RankItem[]
+}
+
+export interface PageResponseToolCallItemResponse {
+  items?: ToolCallItemResponse[]
+  total?: number
+  page?: number
+  size?: number
+}
+
+export interface PatchOperationRequest {
+  operation: string
+  dayNo?: number
+  itemId?: number
+  target?: string
+  targetPosition?: number
+  payload?: Record<string, unknown>
 }
 
 export interface PermissionCreateRequest {
@@ -366,6 +849,39 @@ export interface PlanningProgressResponse {
   updatedAt?: string
 }
 
+export interface ProductLineCommand {
+  code?: string
+  title?: string
+  origin?: string
+  cities?: string
+  days?: number
+  price?: number
+  highlights?: string
+  auditLog?: string
+  operator?: string
+}
+
+export interface ProductLineStatusCommand {
+  status?: string
+  operator?: string
+  auditLog?: string
+}
+
+export interface ProductLineView {
+  id?: number
+  code?: string
+  title?: string
+  origin?: string
+  cities?: string
+  days?: number
+  price?: number
+  highlights?: string
+  status?: string
+  auditLog?: string
+  updateBy?: string
+  updateTime?: string
+}
+
 export interface ProfileUpdateRequest {
   nickname?: string
   phone?: string
@@ -375,6 +891,28 @@ export interface ProfileUpdateRequest {
   newEmail?: string
   verificationCode?: string
   newEmailCode?: string
+}
+
+export interface PromptConfigView {
+  configKey?: string
+  styleTag?: string
+  version?: number
+  content?: string
+  auditLog?: string
+  updateBy?: string
+  updateTime?: string
+}
+
+export interface PromptPublishCommand {
+  styleTag?: string
+  content?: string
+  auditLog?: string
+  operator?: string
+}
+
+export interface RankItem {
+  name?: string
+  value?: number
 }
 
 export interface RbacAuditLogResponse {
@@ -477,6 +1015,60 @@ export interface RegisterRequest {
   emailCode: string
 }
 
+export interface ReservationCheckRequest {
+  attractionId?: number
+  visitDate?: string
+  visitorCount?: number
+  hasIdCard?: boolean
+}
+
+export interface ReservationCheckResult {
+  attractionId?: number
+  attractionName?: string
+  visitDate?: string
+  visitable?: boolean
+  reservationRequired?: boolean
+  reservationChannel?: string
+  reasons?: string[]
+  notices?: string[]
+}
+
+export interface RestaurantItem {
+  restaurantId?: number
+  name?: string
+  city?: string
+  category?: string
+  signatureDishes?: string[]
+  address?: string
+  latitude?: number
+  longitude?: number
+  pricePerPerson?: number
+  score?: number
+  dietaryTags?: string[]
+}
+
+export interface RestaurantSearchRequest {
+  city?: string
+  location?: string
+  keyword?: string
+  taste?: string
+  dietary?: string[]
+  anchorLatitude?: number
+  anchorLongitude?: number
+  maxDistanceMeters?: number
+  maxPricePerPerson?: number
+  limit?: number
+}
+
+export interface ResumeAgentRunRequest {
+  answers: Answer[]
+}
+
+export interface ReworkItineraryRequest {
+  days: (Record<string, unknown>)[]
+  hotel?: Record<string, unknown>
+}
+
 export interface RoleCopyRequest {
   code: string
   name: string
@@ -511,6 +1103,17 @@ export interface RoleUpdateRequest {
   description?: string
 }
 
+export interface RouteMatrix {
+  mode?: string
+  entries?: MatrixEntry[]
+}
+
+export interface RouteMatrixRequest {
+  origins?: GeoPoint[]
+  destinations?: GeoPoint[]
+  mode?: string
+}
+
 export interface SavedTravelPlanResponse {
   id: number
   ownerId: number
@@ -534,11 +1137,147 @@ export interface SendMessageRequest {
   content: string
 }
 
+export interface ShareResponse {
+  shareToken: string
+  shareUrl: string
+}
+
+export interface SseEmitter {
+  timeout?: number
+}
+
 export interface StageView {
   stage?: string
   stageLabel?: string
   status?: string
   statusLabel?: string
+}
+
+export interface StepPerf {
+  step?: string
+  count?: number
+  avgMs?: number
+}
+
+export interface ToolCallEvidenceResponse {
+  toolCallId?: number
+  items?: EvidenceItemResponse[]
+  total?: number
+}
+
+export interface ToolCallItemResponse {
+  id?: number
+  toolName?: string
+  userId?: number
+  conversationId?: number
+  messageId?: number
+  requestParam?: unknown
+  status?: string
+  costMs?: number
+  degraded?: boolean
+  degradeReason?: string
+  errorMessage?: string
+  createTime?: string
+}
+
+export interface ToolProvenance {
+  sourceName?: string
+  sourceUrl?: string
+  queryTime?: string
+  expiresAt?: string
+  degraded?: boolean
+  degradeReason?: "NONE" | "TIMEOUT" | "CIRCUIT_OPEN" | "RATE_LIMITED" | "SOURCE_ERROR" | "NOT_CONFIGURED" | "STALE_CACHE"
+  disclaimer?: string
+}
+
+export interface ToolResultAttractionDetail {
+  data?: AttractionDetail
+  provenance?: ToolProvenance
+  warnings?: string[]
+  degraded?: boolean
+}
+
+export interface ToolResultListAttractionSummary {
+  data?: AttractionSummary[]
+  provenance?: ToolProvenance
+  warnings?: string[]
+  degraded?: boolean
+}
+
+export interface ToolResultListHotelItem {
+  data?: HotelItem[]
+  provenance?: ToolProvenance
+  warnings?: string[]
+  degraded?: boolean
+}
+
+export interface ToolResultListRestaurantItem {
+  data?: RestaurantItem[]
+  provenance?: ToolProvenance
+  warnings?: string[]
+  degraded?: boolean
+}
+
+export interface ToolResultListTransportOption {
+  data?: TransportOption[]
+  provenance?: ToolProvenance
+  warnings?: string[]
+  degraded?: boolean
+}
+
+export interface ToolResultReservationCheckResult {
+  data?: ReservationCheckResult
+  provenance?: ToolProvenance
+  warnings?: string[]
+  degraded?: boolean
+}
+
+export interface ToolResultRouteMatrix {
+  data?: RouteMatrix
+  provenance?: ToolProvenance
+  warnings?: string[]
+  degraded?: boolean
+}
+
+export interface ToolResultWeatherForecast {
+  data?: WeatherForecast
+  provenance?: ToolProvenance
+  warnings?: string[]
+  degraded?: boolean
+}
+
+export interface TransportOption {
+  transportType?: string
+  code?: string
+  operator?: string
+  fromStation?: string
+  toStation?: string
+  departTime?: string
+  arriveTime?: string
+  durationMinutes?: number
+  lowestPrice?: number
+  seatClass?: string
+  transferCount?: number
+}
+
+export interface TransportResponse {
+  mode: string
+  fromCity: string
+  toCity: string
+  departTime: string
+  arriveTime: string
+  durationMinutes: number
+  cost: number
+  notes: string
+}
+
+export interface TransportSearchRequest {
+  fromCity?: string
+  toCity?: string
+  date?: string
+  transportType?: string
+  sortBy?: string
+  maxResults?: number
 }
 
 export interface TravelPlanSummaryResponse {
@@ -554,6 +1293,20 @@ export interface TravelPlanSummaryResponse {
   createTime: string
 }
 
+export interface Trend {
+  days?: number
+  points?: TrendPoint[]
+}
+
+export interface TrendPoint {
+  statDate?: string
+  uv?: number
+  conversationCnt?: number
+  tripCnt?: number
+  exportCnt?: number
+  conversionRate?: number
+}
+
 export interface TripCreateRequest {
   message: string
 }
@@ -563,6 +1316,36 @@ export interface TripCreatedResponse {
   conversationId?: number
   title?: string
   progress?: PlanningProgressResponse
+}
+
+export interface TripDayPlanResponse {
+  dayNo: number
+  date: string
+  city: string
+  intensity: string
+  hotel: HotelResponse
+  transport: TransportResponse
+  items: TripItineraryItemResponse[]
+  dayTips: string
+}
+
+export interface TripEvidenceRefResponse {
+  source: string
+  description: string
+  fetchedAt: string
+}
+
+export interface TripItineraryItemResponse {
+  id: number
+  seq: number
+  type: string
+  title: string
+  startTime: string
+  endTime: string
+  location: string
+  cost: number
+  fixed: boolean
+  notes: string
 }
 
 export interface TripPlanRequest {
@@ -588,6 +1371,12 @@ export interface TripRequestResponse {
   foodPreferences: string[]
   forbiddenItems: string[]
   accommodationPreferences: string[]
+}
+
+export interface TripSourceResponse {
+  tripId?: number
+  items?: EvidenceItemResponse[]
+  total?: number
 }
 
 export interface UserDataExportResponse {
@@ -655,4 +1444,25 @@ export interface UserSessionResponse {
   lastSeenTime: string
   expiresAt: string
   current: boolean
+}
+
+export interface WarningResponse {
+  code: string
+  level: string
+  dayNo: number
+  message: string
+}
+
+export interface WeatherForecast {
+  city?: string
+  days?: DailyWeather[]
+  dressingAdvice?: string
+  rainTips?: string[]
+  severeAlerts?: string[]
+}
+
+export interface WeatherRequest {
+  city?: string
+  startDate?: string
+  endDate?: string
 }

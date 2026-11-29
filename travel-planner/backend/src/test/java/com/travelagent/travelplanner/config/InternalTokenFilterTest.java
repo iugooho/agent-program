@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.travelagent.travelplanner.common.error.ErrorCode;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -40,7 +41,7 @@ class InternalTokenFilterTest {
 
         assertThat(response.getStatus()).isEqualTo(401);
         JsonNode body = objectMapper.readTree(response.getContentAsString(StandardCharsets.UTF_8));
-        assertThat(body.path("code").asInt()).isEqualTo(1004);
+        assertThat(body.path("code").asInt()).isEqualTo(ErrorCode.UNAUTHENTICATED.code());
         assertThat(chain.getRequest()).isNull();
     }
 
