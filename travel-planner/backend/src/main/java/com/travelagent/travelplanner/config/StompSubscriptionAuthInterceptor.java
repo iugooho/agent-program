@@ -1,0 +1,68 @@
+package com.travelagent.travelplanner.config;
+
+import java.util.Map;
+import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.messaging.Message;
+import org.springframework.messaging.MessageChannel;
+import org.springframework.messaging.MessagingException;
+import org.springframework.messaging.simp.stomp.StompCommand;
+import org.springframework.messaging.simp.stomp.StompHeaderAccessor;
+import org.springframework.messaging.support.ChannelInterceptor;
+import org.springframework.messaging.support.MessageHeaderAccessor;
+import org.springframework.stereotype.Component;
+
+/**
+ * 订阅级授权：{@code /topic/stats/**} 是后台大屏数据，只有管理员能订阅。
+ *
+ * <p>握手拦截器只能证明「你是某个登录用户」，这一层再判断「你能不能看这个主题」。
+ * 大屏在 REST 侧要求 ADMIN / SUPER_ADMIN 加 {@code admin.console.access}，推送不应该比接口更宽松。
+ * 普通用户订阅被拒时，Spring 会给客户端回一帧 ERROR，前端退回轮询。</p>
+ */
+@Component
+public class StompSubscriptionAuthInterceptor implements ChannelInterceptor {
+
+    private static final Logger log = LoggerFactory.getLogger(StompSubscriptionAuthInterceptor.class);
+
+    /** 后台统计主题前缀，需要管理员角色才能订阅。 */
+    public static final String ADMIN_TOPIC_PREFIX = "/topic/stats";
+
+    /** 允许订阅后台统计主题的角色。 */
+    private static final Set<String> ADMIN_ROLES = Set.of("ADMIN", "SUPER_ADMIN");
+
+    private final boolean authEnabled;
+
+    /**
+     * 创建拦截器。
+     *
+     * @param authEnabled 是否开启鉴权，和握手拦截器共用同一个开关
+     */
+    public StompSubscriptionAuthInterceptor(@Value("${app.ws.auth-enabled:true}") boolean authEnabled) {
+        this.authEnabled = authEnabled;
+    }
+
+    @Override
+    public Message<?> preSend(Message<?> message, MessageChannel channel) {
+        if (!authEnabled) {
+            return message;
+        }
+        StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
+        if (accessor == null || accessor.getCommand() != StompCommand.SUBSCRIBE) {
+            return message;
+        }
+        String destination = accessor.getDestination();
+        if (destination == null || !destination.startsWith(ADMIN_TOPIC_PREFIX)) {
+            return message;
+        }
+        Map<String, Object> sessionAttributes = accessor.getSessionAttributes();
+        Object role = sessionAttributes == null
+                ? null : sessionAttributes.get(StompHandshakeAuthInterceptor.USER_ROLE_ATTRIBUTE);
+        if (role instanceof String roleCode && ADMIN_ROLES.contains(roleCode)) {
+            return message;
+        }
+        log.warn("拒绝订阅后台主题 {}：当前角色 {} 不是管理员", destination, role);
+        throw new MessagingException("无权订阅该主题：" + destination);
+    }
+}

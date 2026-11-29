@@ -1,0 +1,33 @@
+[
+  {
+    "path": "/*",
+    "timings": [
+      { "metric": "first-contentful-paint", "budget": 1800 },
+      { "metric": "largest-contentful-paint", "budget": 2500 },
+      { "metric": "interactive", "budget": 3800 },
+      { "metric": "total-blocking-time", "budget": 200 },
+      { "metric": "cumulative-layout-shift", "budget": 0.1 }
+    ],
+    "resourceSizes": [
+      { "resourceType": "script", "budget": 380 },
+      { "resourceType": "image", "budget": 250 },
+      { "resourceType": "font", "budget": 160 },
+      { "resourceType": "total", "budget": 900 }
+    ],
+    "resourceCounts": [
+      { "resourceType": "script", "budget": 12 },
+      { "resourceType": "third-party", "budget": 5 }
+    ]
+  },
+  {
+    "path": "/dashboard",
+    "timings": [
+      { "metric": "largest-contentful-paint", "budget": 3500 },
+      { "metric": "total-blocking-time", "budget": 400 }
+    ],
+    "resourceSizes": [
+      { "resourceType": "script", "budget": 700 },
+      { "resourceType": "total", "budget": 1600 }
+    ]
+  }
+]

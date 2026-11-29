@@ -59,6 +59,9 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
+                                // 浏览器 WebSocket 带不了 Authorization 头，所以 /ws 在这层放行，
+                                // 真正的身份校验在 StompHandshakeAuthInterceptor 里做（token 放查询参数）
+                                "/ws",
                                 "/error")
                         .permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/avatars/**").permitAll()

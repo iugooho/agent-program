@@ -30,6 +30,19 @@ spring:
       chat:
         model: ${DEEPSEEK_MODEL:deepseek-v4-flash}
         temperature: 0.1
+  rabbitmq:
+    # 只有 APP_STATS_MQ_ENABLED=true 时才真的连队列，避免本地没装 RabbitMQ 启动失败
+    host: ${APP_RABBITMQ_HOST:127.0.0.1}
+    port: ${APP_RABBITMQ_PORT:5672}
+    username: ${APP_RABBITMQ_USERNAME:guest}
+    password: ${APP_RABBITMQ_PASSWORD:guest}
+    connection-timeout: ${APP_RABBITMQ_CONNECT_TIMEOUT:10s}
+  task:
+    scheduling:
+      pool:
+        # 默认只有 1 个调度线程；2 秒一次的推送和 5 分钟一次的聚会不会互相堵住
+        size: ${APP_SCHEDULING_POOL_SIZE:2}
+      thread-name-prefix: stats-sched-
 
 app:
   profile:
@@ -124,6 +137,28 @@ app:
   cors:
     # 前端独立部署时把正式域名加进来，多个用逗号分隔
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174}
+  stats:
+    # 大屏读缓存与聚合节流；Redis 没开时缓存与锁自动跳过，功能不受影响
+    cache-ttl: ${APP_STATS_CACHE_TTL:60s}
+    lock-ttl: ${APP_STATS_LOCK_TTL:5m}
+    rank-limit: ${APP_STATS_RANK_LIMIT:10}
+    aggregation-interval: ${APP_STATS_AGGREGATION_INTERVAL:300000}
+    aggregation-initial-delay: ${APP_STATS_AGGREGATION_INITIAL_DELAY:60000}
+    # 当天数据实时算，只用很短的缓存放住并发
+    realtime-cache-ttl: ${APP_STATS_REALTIME_CACHE_TTL:2s}
+    realtime:
+      # 是否把今天的实时快照通过 WebSocket 推给大屏
+      enabled: ${APP_STATS_REALTIME_ENABLED:true}
+      interval-ms: ${APP_STATS_REALTIME_INTERVAL_MS:2000}
+    mq:
+      # 打开前先起 RabbitMQ；关闭时埋点直接落库
+      enabled: ${APP_STATS_MQ_ENABLED:false}
+      exchange: ${APP_STATS_MQ_EXCHANGE:stats.events}
+      queue: ${APP_STATS_MQ_QUEUE:stats.events.queue}
+      routing-key: ${APP_STATS_MQ_ROUTING_KEY:stats.event}
+  ws:
+    # WebSocket 握手是否校验 JWT；联调第三方客户端时可以先关掉
+    auth-enabled: ${APP_WS_AUTH_ENABLED:true}
 
 management:
   endpoints:
