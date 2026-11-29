@@ -1,0 +1,58 @@
+name: 页面效率门禁
+
+# F 负责的页面效率测试：PR 时构建前端 → Lighthouse CI 断言 → 报告归档 + 汇总进 Job Summary。
+# 想让它真正拦住合并按钮，需在仓库 Settings → Branches 里把 `Lighthouse · 性能/可访问性/最佳实践` 设为 required check。
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  lighthouse:
+    name: Lighthouse · 性能/可访问性/最佳实践
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: travel-planner
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: travel-planner/frontend/package-lock.json
+
+      - name: 安装依赖
+        run: npm ci --prefix frontend
+
+      # 采的是构建产物，不是 dev server：dev 模式的分包和产物差异太大，门禁没意义
+      - name: 构建前端
+        run: npm run build --prefix frontend
+
+      - name: Lighthouse CI（断言不通过则本步失败）
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+          LHCI_BUILD_CONTEXT__CURRENT_BRANCH: ${{ github.head_ref }}
+        run: npx --yes @lhci/cli@0.14.0 autorun --config=perf/lighthouse/lighthouserc.json
+
+      - name: 汇总报告写入 Job Summary
+        if: always()
+        run: node perf/summarize-lighthouse.mjs perf/reports/lighthouse >> "$GITHUB_STEP_SUMMARY" || echo "本次没有生成归档（多半是构建或 collect 阶段就失败了）"
+
+      - name: 归档 HTML / JSON 报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: lighthouse-report
+          path: travel-planner/perf/reports/lighthouse
+          retention-days: 30
+          if-no-files-found: warn

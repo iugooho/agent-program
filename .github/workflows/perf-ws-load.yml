@@ -1,0 +1,88 @@
+name: 实时通道压测
+
+# F 负责的 50 并发压测，只在手动触发时跑：它要真起后端 + Redis，
+# 不适合挂在每个 PR 上（PR 门禁走 perf-gate.yml 的 Lighthouse）。
+# 账号从仓库 Secrets 的 PERF_USERNAME / PERF_PASSWORD 取，代码里不放口令。
+on:
+  workflow_dispatch:
+    inputs:
+      connections:
+        description: 并发连接数
+        default: '50'
+      duration:
+        description: 压测时长（秒）
+        default: '60'
+
+permissions:
+  contents: read
+
+jobs:
+  ws-load:
+    name: 50 并发 · STOMP 连接与推送
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: travel-planner
+
+    # 登录接口依赖 Redis 会话：没有它会直接 500，压测连第一步都过不去
+    services:
+      redis:
+        image: redis:7
+        ports:
+          - 6380:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+
+      - name: 安装 Node 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # H2 本地库，不依赖 MySQL；RabbitMQ 没起时项目的埋点是降级直写，功能不受影响
+      - name: 启动后端
+        run: |
+          nohup mvn -q -B -f backend/pom.xml spring-boot:run > backend-perf.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:8080/actuator/health | grep -q 200; then
+              echo "后端就绪"; exit 0
+            fi
+            sleep 5
+          done
+          echo "后端 5 分钟内没起来，日志尾部："; tail -n 80 backend-perf.log; exit 1
+
+      - name: 压测
+        env:
+          PERF_USERNAME: ${{ secrets.PERF_USERNAME }}
+          PERF_PASSWORD: ${{ secrets.PERF_PASSWORD }}
+        run: |
+          node perf/ws-loadtest.mjs \
+            --connections "${{ inputs.connections }}" \
+            --duration "${{ inputs.duration }}" \
+            --out perf/reports
+
+      - name: 归档压测报告
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ws-load-report
+          path: travel-planner/perf/reports/ws-load-*.json
+          retention-days: 30
+          if-no-files-found: warn
+
+      - name: 失败时附上后端日志
+        if: failure()
+        run: tail -n 120 backend-perf.log || true
