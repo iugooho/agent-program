@@ -7,6 +7,7 @@ import jakarta.validation.ConstraintViolationException;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
@@ -172,12 +173,16 @@ public class GlobalExceptionHandler {
     /**
      * 按错误码组装统一响应。
      *
+     * <p>显式声明 JSON：SSE 客户端会带 {@code Accept: text/event-stream}，
+     * 若不指定内容类型，错误响应会因为协商不到 JSON 而被再次抛出。</p>
+     *
      * @param errorCode 错误码
      * @param message 返回给前端的文案
      * @return 带对应 HTTP 状态的统一响应
      */
     private ResponseEntity<ApiResponse<Void>> build(ErrorCode errorCode, String message) {
         return ResponseEntity.status(errorCode.httpStatus())
+                .contentType(MediaType.APPLICATION_JSON)
                 .body(ApiResponse.error(errorCode.code(), message));
     }
 }

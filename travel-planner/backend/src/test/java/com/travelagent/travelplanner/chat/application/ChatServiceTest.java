@@ -17,6 +17,7 @@ import com.travelagent.travelplanner.chat.domain.ConversationStatus;
 import com.travelagent.travelplanner.chat.domain.MessageRole;
 import com.travelagent.travelplanner.chat.domain.MessageStatus;
 import com.travelagent.travelplanner.chat.domain.MessageType;
+import com.travelagent.travelplanner.chat.domain.TripRequestRepository;
 import com.travelagent.travelplanner.chat.support.ChatTestSupport;
 import com.travelagent.travelplanner.common.error.BusinessException;
 import com.travelagent.travelplanner.common.error.ErrorCode;
@@ -34,6 +35,7 @@ class ChatServiceTest {
 
     private ConversationRepository conversationRepository;
     private ChatMessageRepository messageRepository;
+    private TripRequestRepository tripRequestRepository;
     private ApplicationEventPublisher eventPublisher;
     private ChatService chatService;
 
@@ -41,9 +43,14 @@ class ChatServiceTest {
     void setUp() {
         conversationRepository = org.mockito.Mockito.mock(ConversationRepository.class);
         messageRepository = org.mockito.Mockito.mock(ChatMessageRepository.class);
+        tripRequestRepository = org.mockito.Mockito.mock(TripRequestRepository.class);
         eventPublisher = org.mockito.Mockito.mock(ApplicationEventPublisher.class);
         chatService = new ChatService(
-                conversationRepository, messageRepository, ChatTestSupport.properties(), eventPublisher);
+                conversationRepository,
+                messageRepository,
+                tripRequestRepository,
+                ChatTestSupport.properties(),
+                eventPublisher);
     }
 
     @Test

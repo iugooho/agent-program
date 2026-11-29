@@ -8,7 +8,8 @@ import {
   listConversations as listConversationsRequest,
   listMessages as listMessagesRequest,
   sendMessage as sendMessageRequest,
-  streamReply
+  streamReply,
+  type ConversationStatusFilter
 } from '@/api/chat'
 import type { ChatMessageResponse, ConversationResponse } from '@/api/schema'
 
@@ -42,6 +43,7 @@ export const useChatStore = defineStore('chat', () => {
   const notice = ref('')
   const hasMore = ref(false)
   const nextBeforeId = ref<number | null>(null)
+  const statusFilter = ref<'' | ConversationStatusFilter>('')
 
   const activeConversation = computed(
     () => conversations.value.find((item) => item.id === activeConversationId.value) ?? null
@@ -53,13 +55,26 @@ export const useChatStore = defineStore('chat', () => {
   async function loadConversations(): Promise<void> {
     loadingConversations.value = true
     try {
-      const page = await listConversationsRequest(1, 50)
+      const page = await listConversationsRequest(
+        1,
+        50,
+        statusFilter.value === '' ? undefined : statusFilter.value
+      )
       conversations.value = page.items
     } catch (reason: unknown) {
       error.value = readableError(reason)
     } finally {
       loadingConversations.value = false
     }
+  }
+
+  /** 切换状态筛选并重新加载会话列表。 */
+  async function setStatusFilter(value: '' | ConversationStatusFilter): Promise<void> {
+    if (statusFilter.value === value) {
+      return
+    }
+    statusFilter.value = value
+    await loadConversations()
   }
 
   async function createConversation(title?: string): Promise<ConversationResponse> {
@@ -399,7 +414,9 @@ export const useChatStore = defineStore('chat', () => {
     notice,
     hasMore,
     nextBeforeId,
+    statusFilter,
     loadConversations,
+    setStatusFilter,
     createConversation,
     openConversation,
     send,

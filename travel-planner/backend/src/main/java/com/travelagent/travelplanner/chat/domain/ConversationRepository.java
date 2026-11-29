@@ -28,20 +28,26 @@ public interface ConversationRepository {
     /**
      * 分页查询用户的会话列表。
      *
+     * <p>已删除的会话不会出现在任何结果里；按 DELETED 过滤时返回空列表，
+     * 避免软删除的数据重新暴露。</p>
+     *
      * @param userId 当前用户
+     * @param status 状态过滤，为空表示全部未删除会话
      * @param offset 偏移量
      * @param limit 每页条数
      * @return 会话摘要，按最近消息时间倒序
      */
-    List<ConversationSummary> findSummaries(long userId, int offset, int limit);
+    List<ConversationSummary> findSummaries(
+            long userId, ConversationStatus status, int offset, int limit);
 
     /**
      * 统计用户的会话数。
      *
      * @param userId 当前用户
+     * @param status 状态过滤，为空表示全部未删除会话
      * @return 会话数
      */
-    long countByUser(long userId);
+    long countByUser(long userId, ConversationStatus status);
 
     /**
      * 更新最近消息时间。

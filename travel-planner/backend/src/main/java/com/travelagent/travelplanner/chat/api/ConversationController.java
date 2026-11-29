@@ -3,6 +3,7 @@ package com.travelagent.travelplanner.chat.api;
 import com.travelagent.travelplanner.api.ApiResponse;
 import com.travelagent.travelplanner.auth.infrastructure.security.AuthenticatedUser;
 import com.travelagent.travelplanner.chat.application.ChatService;
+import com.travelagent.travelplanner.chat.domain.ConversationStatus;
 import com.travelagent.travelplanner.common.error.BusinessException;
 import com.travelagent.travelplanner.common.error.ErrorCode;
 import io.swagger.v3.oas.annotations.Operation;
@@ -62,6 +63,7 @@ public class ConversationController {
      *
      * @param page 页码
      * @param size 每页条数
+     * @param status 状态过滤，不传表示全部未删除会话
      * @param authentication 当前认证信息
      * @return 会话分页
      */
@@ -70,8 +72,10 @@ public class ConversationController {
     public ApiResponse<ConversationListResponse> list(
             @RequestParam(defaultValue = "1") @Min(1) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(50) int size,
+            @RequestParam(required = false) ConversationStatus status,
             Authentication authentication) {
-        return ApiResponse.ok(chatService.listConversations(currentUser(authentication).id(), page, size));
+        return ApiResponse.ok(chatService.listConversations(
+                currentUser(authentication).id(), status, page, size));
     }
 
     /**

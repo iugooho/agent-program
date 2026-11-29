@@ -20,6 +20,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param maxContentChars 单条用户消息最大字符数
  * @param streamTimeout SSE 连接超时
  * @param heartbeatInterval SSE 心跳间隔
+ * @param progressPollInterval 规划进度轮询间隔
  * @param replayRetention 完成后保留内存回放缓冲的时长
  * @param flushIntervalMs 流式过程中落库部分内容的最小间隔
  * @param maxBufferedChunks 单个回复最多保留的增量块数
@@ -39,6 +40,7 @@ public record ChatProperties(
         int maxContentChars,
         Duration streamTimeout,
         Duration heartbeatInterval,
+        Duration progressPollInterval,
         Duration replayRetention,
         long flushIntervalMs,
         int maxBufferedChunks,

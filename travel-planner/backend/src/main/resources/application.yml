@@ -101,6 +101,8 @@ app:
     max-content-chars: ${APP_CHAT_MAX_CONTENT_CHARS:4000}
     stream-timeout: ${APP_CHAT_STREAM_TIMEOUT:5m}
     heartbeat-interval: ${APP_CHAT_HEARTBEAT_INTERVAL:15s}
+    # 规划进度轮询间隔：进度是状态快照，按间隔读取，仅在有变化时推送。
+    progress-poll-interval: ${APP_CHAT_PROGRESS_POLL_INTERVAL:1s}
     replay-retention: ${APP_CHAT_REPLAY_RETENTION:2m}
     flush-interval-ms: ${APP_CHAT_FLUSH_INTERVAL_MS:800}
     max-buffered-chunks: ${APP_CHAT_MAX_BUFFERED_CHUNKS:20000}

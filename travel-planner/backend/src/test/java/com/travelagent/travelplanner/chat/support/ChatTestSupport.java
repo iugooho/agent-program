@@ -27,6 +27,7 @@ public final class ChatTestSupport {
                 4_000,
                 Duration.ofMinutes(5),
                 Duration.ofSeconds(15),
+                Duration.ofSeconds(1),
                 Duration.ofMinutes(2),
                 800,
                 20_000,

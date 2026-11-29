@@ -325,9 +325,26 @@ MyBatis Mapper（conversations / messages）          ChatStreamHub（内存回�
 | POST | `/api/v1/conversations/{conversationId}/messages` | 发送消息，返回用户消息与助手占位 |
 | GET | `/api/v1/conversations/{conversationId}/messages/{messageId}/stream` | 订阅助手回复 SSE |
 
+规划入口（同一板块，B 负责的通道部分）：
+
+| 方法 | 路径 | 说明 |
+| --- | --- | --- |
+| POST | `/api/v1/trips` | 一句话发起规划：建会话 + 落 `trip_requests` 占位，返回 `tripId` 与首帧进度 |
+| POST | `/api/v1/trips/{tripId}/messages` | 在规划会话里继续对话，落库后返回助手占位 |
+| GET | `/api/v1/trips/{tripId}/stream` | 订阅七段规划进度 SSE（`ready` / `progress` / `done` + 心跳） |
+
 发送消息只负责落库并返回 `{conversation, userMessage, reply}`，`reply.status` 为 `PENDING`；
 前端凭 `reply.id` 订阅 SSE。这样即使浏览器提前断开，生成仍会在后台完成并落库，
 重新进入会话能直接看到完整回复。
+
+`POST /trips` 只做 B 该做的事：开会话、写请求占位、发布 `TripRequestCreated` 事件，
+需求解析属于模块 C，进度快照通过 `PlanningProgressSource` 端口获取。当前实现
+`TripRequestProgressSource` 只根据 `trip_requests.parsed_at` 报真实阶段，其余阶段标为
+「等待中」；等 C/E 的 `planning_tasks` 就绪，注册一个同接口实现的 Bean 即可替换，
+接口与前端都不用改。
+
+进度是**状态快照**而非增量：断线后前端按 `tripId` 重新订阅，服务端立刻推当前快照，
+因此不需要 `Last-Event-ID` 回放；前端 3 秒后自动重连，最多 5 次。
 
 ### SSE 事件协议
 
@@ -345,6 +362,16 @@ MyBatis Mapper（conversations / messages）          ChatStreamHub（内存回�
 - 断线重连带 `Last-Event-ID: <最后收到的 delta id>`，服务端只回放该序号之后的增量；
   没有可回放缓冲时会回退为读取数据库中的完整消息。
 - 连接建立前的参数或归属错误仍返回统一 `ApiResponse`；流建立后的错误走 `error` 事件。
+  全局异常处理器显式声明 `application/json`，否则 SSE 客户端的 `Accept` 会让错误响应协商失败。
+
+规划进度流的事件协议（`GET /api/v1/trips/{tripId}/stream`）：
+
+| event | data | 说明 |
+| --- | --- | --- |
+| `ready` | `{tripId}` | 连接建立 |
+| `progress` | `PlanningProgressResponse` | 当前快照，`stage` 对应七段之一，`percent` 0-100 |
+| `done` | `PlanningProgressResponse` | 终态（完成或失败） |
+| 注释 `: keepalive` | — | 心跳，前端不需要处理 |
 
 ### 配置
 
@@ -357,6 +384,7 @@ MyBatis Mapper（conversations / messages）          ChatStreamHub（内存回�
 | `APP_CHAT_MAX_CONTENT_CHARS` | `4000` | 单条用户消息最大长度 |
 | `APP_CHAT_STREAM_TIMEOUT` | `5m` | SSE 连接超时 |
 | `APP_CHAT_HEARTBEAT_INTERVAL` | `15s` | SSE 心跳间隔 |
+| `APP_CHAT_PROGRESS_POLL_INTERVAL` | `1s` | 规划进度快照的轮询间隔，有变化才推送 |
 | `APP_CHAT_FLUSH_INTERVAL_MS` | `800` | 生成中部分内容落库的最小间隔 |
 | `APP_CHAT_RULE_CHUNK_DELAY` | `25ms` | 仅规则降级模式的增量间隔，便于本地看到流式效果，设 `0` 关闭 |
 | `APP_CHAT_EXECUTOR_*` | `4/16/200` | 生成线程池核心/最大/队列 |

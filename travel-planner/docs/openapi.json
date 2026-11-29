@@ -589,6 +589,90 @@
         }
       }
     },
+    "/api/v1/trips" : {
+      "get" : {
+        "tags" : [ "旅行规划" ],
+        "summary" : "查询旅行计划列表",
+        "operationId" : "list",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListTravelPlanSummaryResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "实时对话" ],
+        "summary" : "一句话发起规划",
+        "operationId" : "create",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TripCreateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTripCreatedResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/{tripId}/messages" : {
+      "post" : {
+        "tags" : [ "实时对话" ],
+        "summary" : "继续对话调整行程",
+        "operationId" : "sendMessage",
+        "parameters" : [ {
+          "name" : "tripId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SendMessageRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseChatExchangeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trips/plan" : {
       "post" : {
         "tags" : [ "旅行规划" ],
@@ -623,7 +707,7 @@
       "get" : {
         "tags" : [ "实时对话" ],
         "summary" : "查询对话会话列表",
-        "operationId" : "list",
+        "operationId" : "list_1",
         "parameters" : [ {
           "name" : "page",
           "in" : "query",
@@ -645,6 +729,14 @@
             "maximum" : 50,
             "minimum" : 1
           }
+        }, {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "enum" : [ "ACTIVE", "ARCHIVED", "DELETED" ]
+          }
         } ],
         "responses" : {
           "200" : {
@@ -662,7 +754,7 @@
       "post" : {
         "tags" : [ "实时对话" ],
         "summary" : "创建对话会话",
-        "operationId" : "create",
+        "operationId" : "create_1",
         "requestBody" : {
           "content" : {
             "application/json" : {
@@ -1165,20 +1257,26 @@
         }
       }
     },
-    "/api/v1/trips" : {
+    "/api/v1/trips/{tripId}/stream" : {
       "get" : {
-        "tags" : [ "旅行规划" ],
-        "summary" : "查询旅行计划列表",
-        "operationId" : "list_1",
+        "tags" : [ "实时对话" ],
+        "summary" : "订阅规划进度",
+        "description" : "text/event-stream，事件名：ready / progress / done",
+        "operationId" : "stream",
+        "parameters" : [ {
+          "name" : "tripId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
         "responses" : {
           "200" : {
-            "description" : "OK",
+            "description" : "SSE 事件流",
             "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseListTravelPlanSummaryResponse"
-                }
-              }
+              "text/event-stream" : { }
             }
           }
         }
@@ -1333,7 +1431,7 @@
         "tags" : [ "实时对话" ],
         "summary" : "订阅助手回复流",
         "description" : "text/event-stream，事件名：ready / delta / done / error",
-        "operationId" : "stream",
+        "operationId" : "stream_1",
         "parameters" : [ {
           "name" : "conversationId",
           "in" : "path",
@@ -2021,6 +2119,234 @@
         },
         "required" : [ "verificationCode" ]
       },
+      "TripCreateRequest" : {
+        "type" : "object",
+        "description" : "一句话发起规划",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "description" : "自然语言旅行需求",
+            "example" : "从成都去云南 5 天，2 个人，预算 8000，休闲一点，不要购物",
+            "maxLength" : 4000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "message" ]
+      },
+      "ApiResponseTripCreatedResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/TripCreatedResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "PlanningProgressResponse" : {
+        "type" : "object",
+        "description" : "规划进度快照",
+        "properties" : {
+          "tripId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "stage" : {
+            "type" : "string"
+          },
+          "stageLabel" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "statusLabel" : {
+            "type" : "string"
+          },
+          "percent" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "stages" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StageView"
+            }
+          },
+          "updatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "StageView" : {
+        "type" : "object",
+        "description" : "单个阶段进度",
+        "properties" : {
+          "stage" : {
+            "type" : "string"
+          },
+          "stageLabel" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "statusLabel" : {
+            "type" : "string"
+          }
+        }
+      },
+      "TripCreatedResponse" : {
+        "type" : "object",
+        "description" : "规划请求已受理",
+        "properties" : {
+          "tripId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "conversationId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "progress" : {
+            "$ref" : "#/components/schemas/PlanningProgressResponse"
+          }
+        }
+      },
+      "SendMessageRequest" : {
+        "type" : "object",
+        "properties" : {
+          "content" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "content" ]
+      },
+      "ApiResponseChatExchangeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ChatExchangeResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ChatExchangeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "conversation" : {
+            "$ref" : "#/components/schemas/ConversationResponse"
+          },
+          "userMessage" : {
+            "$ref" : "#/components/schemas/ChatMessageResponse"
+          },
+          "reply" : {
+            "$ref" : "#/components/schemas/ChatMessageResponse"
+          }
+        },
+        "required" : [ "conversation", "reply", "userMessage" ]
+      },
+      "ChatMessageResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "conversationId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "content" : {
+            "type" : "string"
+          },
+          "msgType" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "model" : {
+            "type" : "string"
+          },
+          "errorMessage" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "content", "conversationId", "createTime", "id", "msgType", "role", "status", "updateTime" ]
+      },
+      "ConversationResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "tripId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "关联的规划请求，普通对话为 null"
+          },
+          "messageCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lastMessagePreview" : {
+            "type" : "string"
+          },
+          "lastMessageTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "createTime", "id", "lastMessagePreview", "messageCount", "status", "title", "updateTime" ]
+      },
       "TripPlanRequest" : {
         "type" : "object",
         "properties" : {
@@ -2273,122 +2599,6 @@
           }
         },
         "required" : [ "code", "data", "message" ]
-      },
-      "ConversationResponse" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "title" : {
-            "type" : "string"
-          },
-          "status" : {
-            "type" : "string"
-          },
-          "messageCount" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "lastMessagePreview" : {
-            "type" : "string"
-          },
-          "lastMessageTime" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "createTime" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "updateTime" : {
-            "type" : "string",
-            "format" : "date-time"
-          }
-        },
-        "required" : [ "createTime", "id", "lastMessagePreview", "messageCount", "status", "title", "updateTime" ]
-      },
-      "SendMessageRequest" : {
-        "type" : "object",
-        "properties" : {
-          "content" : {
-            "type" : "string",
-            "minLength" : 1
-          }
-        },
-        "required" : [ "content" ]
-      },
-      "ApiResponseChatExchangeResponse" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "message" : {
-            "type" : "string"
-          },
-          "data" : {
-            "$ref" : "#/components/schemas/ChatExchangeResponse"
-          }
-        },
-        "required" : [ "code", "data", "message" ]
-      },
-      "ChatExchangeResponse" : {
-        "type" : "object",
-        "properties" : {
-          "conversation" : {
-            "$ref" : "#/components/schemas/ConversationResponse"
-          },
-          "userMessage" : {
-            "$ref" : "#/components/schemas/ChatMessageResponse"
-          },
-          "reply" : {
-            "$ref" : "#/components/schemas/ChatMessageResponse"
-          }
-        },
-        "required" : [ "conversation", "reply", "userMessage" ]
-      },
-      "ChatMessageResponse" : {
-        "type" : "object",
-        "properties" : {
-          "id" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "conversationId" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "role" : {
-            "type" : "string"
-          },
-          "content" : {
-            "type" : "string"
-          },
-          "msgType" : {
-            "type" : "string"
-          },
-          "status" : {
-            "type" : "string"
-          },
-          "model" : {
-            "type" : "string"
-          },
-          "errorMessage" : {
-            "type" : "string"
-          },
-          "createTime" : {
-            "type" : "string",
-            "format" : "date-time"
-          },
-          "updateTime" : {
-            "type" : "string",
-            "format" : "date-time"
-          }
-        },
-        "required" : [ "content", "conversationId", "createTime", "id", "msgType", "role", "status", "updateTime" ]
       },
       "RegisterRequest" : {
         "type" : "object",

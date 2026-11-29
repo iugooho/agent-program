@@ -133,6 +133,12 @@ export interface ApiResponseString {
   data: string
 }
 
+export interface ApiResponseTripCreatedResponse {
+  code: number
+  message: string
+  data: TripCreatedResponse
+}
+
 export interface ApiResponseTripPlanResponse {
   code: number
   message: string
@@ -233,6 +239,7 @@ export interface ConversationResponse {
   id: number
   title: string
   status: string
+  tripId?: number
   messageCount: number
   lastMessagePreview: string
   lastMessageTime?: string
@@ -345,6 +352,18 @@ export interface PermissionCreateRequest {
   routePath?: string
   riskLevel?: string
   description?: string
+}
+
+export interface PlanningProgressResponse {
+  tripId?: number
+  stage?: string
+  stageLabel?: string
+  status?: string
+  statusLabel?: string
+  percent?: number
+  message?: string
+  stages?: StageView[]
+  updatedAt?: string
 }
 
 export interface ProfileUpdateRequest {
@@ -515,6 +534,13 @@ export interface SendMessageRequest {
   content: string
 }
 
+export interface StageView {
+  stage?: string
+  stageLabel?: string
+  status?: string
+  statusLabel?: string
+}
+
 export interface TravelPlanSummaryResponse {
   id: number
   ownerId: number
@@ -526,6 +552,17 @@ export interface TravelPlanSummaryResponse {
   totalBudget: number
   mode: string
   createTime: string
+}
+
+export interface TripCreateRequest {
+  message: string
+}
+
+export interface TripCreatedResponse {
+  tripId?: number
+  conversationId?: number
+  title?: string
+  progress?: PlanningProgressResponse
 }
 
 export interface TripPlanRequest {

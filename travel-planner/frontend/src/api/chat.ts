@@ -41,11 +41,18 @@ export async function createConversation(title?: string): Promise<ConversationRe
   )
 }
 
-/** 分页查询会话。 */
-export async function listConversations(page = 1, size = 20): Promise<ConversationListResponse> {
+/** 会话状态过滤值。 */
+export type ConversationStatusFilter = 'ACTIVE' | 'ARCHIVED'
+
+/** 分页查询会话，可按状态筛选。 */
+export async function listConversations(
+  page = 1,
+  size = 20,
+  status?: ConversationStatusFilter
+): Promise<ConversationListResponse> {
   return unwrap(
     http.get<ApiEnvelope<ConversationListResponse>>('/v1/conversations', {
-      params: { page, size }
+      params: status ? { page, size, status } : { page, size }
     }),
     '加载会话失败'
   )

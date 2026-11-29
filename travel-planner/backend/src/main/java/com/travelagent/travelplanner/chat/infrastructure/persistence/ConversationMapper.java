@@ -46,15 +46,17 @@ public interface ConversationMapper {
             @Param("userId") long userId);
 
     /**
-     * 分页查询用户的会话列表。
+     * 分页查询用户的会话列表，可按状态过滤。
      *
      * @param userId 用户主键
+     * @param status 状态过滤，为空表示全部未删除会话
      * @param limit 每页条数
      * @param offset 偏移量
      * @return 会话摘要行
      */
     @Select("""
-            SELECT c.id, c.title, c.status,
+            <script>
+            SELECT c.id, c.title, c.status, t.id AS tripId,
                    (SELECT COUNT(*) FROM messages m WHERE m.conversation_id = c.id) AS messageCount,
                    (SELECT m2.content FROM messages m2
                     WHERE m2.conversation_id = c.id
@@ -62,29 +64,43 @@ public interface ConversationMapper {
                    c.last_message_time AS lastMessageTime,
                    c.create_time AS createTime, c.update_time AS updateTime
             FROM conversations c
+            LEFT JOIN trip_requests t ON t.conversation_id = c.id
             WHERE c.user_id = #{userId}
-              AND c.status <> 'DELETED'
+              AND c.status != 'DELETED'
+            <if test="status != null">
+              AND c.status = #{status}
+            </if>
             ORDER BY COALESCE(c.last_message_time, c.create_time) DESC, c.id DESC
             LIMIT #{limit} OFFSET #{offset}
+            </script>
             """)
     List<ConversationSummaryRow> findSummaries(
             @Param("userId") long userId,
+            @Param("status") String status,
             @Param("limit") int limit,
             @Param("offset") int offset);
 
     /**
-     * 统计用户未删除的会话数。
+     * 统计用户未删除的会话数，可按状态过滤。
      *
      * @param userId 用户主键
+     * @param status 状态过滤，为空表示全部未删除会话
      * @return 会话数
      */
     @Select("""
+            <script>
             SELECT COUNT(*)
             FROM conversations
             WHERE user_id = #{userId}
-              AND status <> 'DELETED'
+              AND status != 'DELETED'
+            <if test="status != null">
+              AND status = #{status}
+            </if>
+            </script>
             """)
-    long countByUser(@Param("userId") long userId);
+    long countByUser(
+            @Param("userId") long userId,
+            @Param("status") String status);
 
     /**
      * 更新最近消息时间。

@@ -126,6 +126,27 @@ class DatabaseMigrationTest {
                 assertEquals(1, row.getInt(1), "V9 应创建旅行计划资源表");
             }
 
+            try (ResultSet row = statement.executeQuery("""
+                    SELECT COUNT(*)
+                    FROM information_schema.tables
+                    WHERE LOWER(table_schema) = 'public'
+                      AND LOWER(table_name) = 'trip_requests'
+                    """)) {
+                assertTrue(row.next());
+                assertEquals(1, row.getInt(1), "V13 应创建规划请求表");
+            }
+
+            try (ResultSet row = statement.executeQuery("""
+                    SELECT COUNT(*)
+                    FROM information_schema.columns
+                    WHERE LOWER(table_schema) = 'public'
+                      AND LOWER(table_name) = 'trip_requests'
+                      AND LOWER(column_name) IN ('conversation_id', 'request_json', 'parsed_at')
+                    """)) {
+                assertTrue(row.next());
+                assertEquals(3, row.getInt(1), "trip_requests 应保存会话、请求原文与解析时间");
+            }
+
             try (ResultSet row = statement.executeQuery(
                     "SELECT id, status, create_time, update_time FROM users WHERE username = 'tester'")) {
                 assertTrue(row.next(), "应该能查到刚插入的用户");

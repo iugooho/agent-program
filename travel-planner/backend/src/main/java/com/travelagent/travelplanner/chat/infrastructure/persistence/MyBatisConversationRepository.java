@@ -39,15 +39,16 @@ public class MyBatisConversationRepository implements ConversationRepository {
     }
 
     @Override
-    public List<ConversationSummary> findSummaries(long userId, int offset, int limit) {
-        return mapper.findSummaries(userId, limit, offset).stream()
+    public List<ConversationSummary> findSummaries(
+            long userId, ConversationStatus status, int offset, int limit) {
+        return mapper.findSummaries(userId, statusName(status), limit, offset).stream()
                 .map(this::toSummary)
                 .toList();
     }
 
     @Override
-    public long countByUser(long userId) {
-        return mapper.countByUser(userId);
+    public long countByUser(long userId, ConversationStatus status) {
+        return mapper.countByUser(userId, statusName(status));
     }
 
     @Override
@@ -63,6 +64,10 @@ public class MyBatisConversationRepository implements ConversationRepository {
     @Override
     public void softDelete(long conversationId) {
         mapper.softDelete(conversationId);
+    }
+
+    private String statusName(ConversationStatus status) {
+        return status == null ? null : status.name();
     }
 
     private Conversation toDomain(ConversationRow row) {
@@ -81,6 +86,7 @@ public class MyBatisConversationRepository implements ConversationRepository {
                 row.id(),
                 row.title(),
                 ConversationStatus.valueOf(row.status()),
+                row.tripId(),
                 row.messageCount(),
                 row.lastMessagePreview() == null ? "" : row.lastMessagePreview(),
                 row.lastMessageTime(),

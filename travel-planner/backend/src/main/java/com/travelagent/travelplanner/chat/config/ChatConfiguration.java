@@ -50,4 +50,23 @@ public class ChatConfiguration {
         };
         return Executors.newScheduledThreadPool(1, factory);
     }
+
+    /**
+     * 规划进度轮询调度器。
+     *
+     * <p>每个订阅每秒取一次快照，且每个订阅长期占用一个调度任务，因此给两个线程，
+     * 避免一个慢查询把其它订阅的推送全部拖住。</p>
+     *
+     * @return 调度器
+     */
+    @Bean(name = "planningScheduler", destroyMethod = "shutdownNow")
+    public ScheduledExecutorService planningScheduler() {
+        AtomicInteger index = new AtomicInteger();
+        ThreadFactory factory = runnable -> {
+            Thread thread = new Thread(runnable, "planning-progress-" + index.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        };
+        return Executors.newScheduledThreadPool(2, factory);
+    }
 }

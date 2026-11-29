@@ -2,16 +2,21 @@
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import PlanningProgress from '@/components/planning/PlanningProgress.vue'
 import type { ChatMessageResponse } from '@/api/schema'
 import { useChatStore } from '@/stores/chat'
+import { usePlanningStore } from '@/stores/planning'
 
 const route = useRoute()
 const router = useRouter()
 const chat = useChatStore()
+const planning = usePlanningStore()
 
 const draft = ref('')
 const listRef = ref<HTMLElement | null>(null)
 const nearBottom = ref(true)
+const planningMode = ref(false)
+const statusFilter = ref<'' | 'ACTIVE' | 'ARCHIVED'>('')
 
 const suggestions = [
   '从成都去云南 5 天，2 个人，预算 8000，休闲一点，不要购物',
@@ -31,6 +36,27 @@ const activeTitle = computed(() => chat.activeConversation?.title ?? '实时对�
 const lastMessage = computed(() => chat.messages[chat.messages.length - 1] ?? null)
 const composerDisabled = computed(() => chat.sending || chat.streaming)
 const canSend = computed(() => draft.value.trim().length > 0 && !composerDisabled.value)
+const progressVisible = computed(
+  () => planning.tripId !== null && planning.conversationId === chat.activeConversationId
+)
+
+watch(
+  () => [chat.activeConversationId, chat.activeConversation?.tripId] as const,
+  ([conversationId, tripId]) => {
+    if (conversationId !== null && tripId) {
+      planning.resume(tripId, conversationId)
+      return
+    }
+    if (planning.conversationId !== conversationId) {
+      planning.reset()
+    }
+  },
+  { immediate: true }
+)
+
+watch(statusFilter, (value) => {
+  void chat.setStatusFilter(value)
+})
 
 watch(
   routeConversationId,
@@ -92,6 +118,7 @@ async function selectConversation(id: number): Promise<void> {
 
 async function newConversation(): Promise<void> {
   try {
+    planning.reset()
     const conversation = await chat.createConversation()
     draft.value = ''
     await router.push(`/chat/${conversation.id}`)
@@ -105,6 +132,10 @@ async function sendDraft(): Promise<void> {
     return
   }
   const text = draft.value
+  if (planningMode.value) {
+    await sendPlanningRequest(text)
+    return
+  }
   const sent = await chat.send(text)
   if (!sent) {
     draft.value = text
@@ -118,6 +149,20 @@ async function sendDraft(): Promise<void> {
     await router.replace(`/chat/${chat.activeConversationId}`)
   }
   await scrollToBottom(true)
+}
+
+async function sendPlanningRequest(text: string): Promise<void> {
+  try {
+    const conversationId = await planning.start(text)
+    draft.value = ''
+    if (conversationId !== null) {
+      await chat.openConversation(conversationId, true)
+      await chat.loadConversations()
+      await router.replace(`/chat/${conversationId}`)
+    }
+  } catch {
+    draft.value = text
+  }
 }
 
 function onComposerKeydown(event: KeyboardEvent): void {
@@ -197,6 +242,15 @@ function modelLabel(message: ChatMessageResponse): string {
         <button class="new-button" type="button" @click="newConversation">新对话</button>
       </div>
 
+      <label class="panel-filter">
+        <span>状态</span>
+        <select v-model="statusFilter" aria-label="按会话状态筛选">
+          <option value="">全部</option>
+          <option value="ACTIVE">进行中</option>
+          <option value="ARCHIVED">已归档</option>
+        </select>
+      </label>
+
       <div v-if="chat.loadingConversations" class="panel-hint">正在加载会话…</div>
       <div v-else-if="chat.conversations.length === 0" class="panel-hint">
         还没有对话，直接输入旅行需求开始。
@@ -209,7 +263,10 @@ function modelLabel(message: ChatMessageResponse): string {
             :class="{ active: conversation.id === chat.activeConversationId }"
             @click="selectConversation(conversation.id)"
           >
-            <span class="conversation-title">{{ conversation.title }}</span>
+            <span class="conversation-title">
+              {{ conversation.title }}
+              <span v-if="conversation.tripId" class="trip-badge">规划</span>
+            </span>
             <span class="conversation-preview">
               {{ conversation.lastMessagePreview || '还没有消息' }}
             </span>
@@ -242,6 +299,8 @@ function modelLabel(message: ChatMessageResponse): string {
           <span class="badge">流式回复</span>
         </div>
       </header>
+
+      <PlanningProgress v-if="progressVisible" class="chat-progress" />
 
       <div
         ref="listRef"
@@ -314,6 +373,10 @@ function modelLabel(message: ChatMessageResponse): string {
         <span>{{ chat.error }}</span>
         <button type="button" @click="chat.dismissError">知道了</button>
       </div>
+      <div v-if="planning.error && !progressVisible" class="alert" role="alert">
+        <span>{{ planning.error }}</span>
+        <button type="button" @click="planning.dismissError">知道了</button>
+      </div>
       <div v-if="chat.notice" class="notice">
         <span>{{ chat.notice }}</span>
         <button type="button" @click="chat.dismissNotice">知道了</button>
@@ -329,6 +392,15 @@ function modelLabel(message: ChatMessageResponse): string {
           @keydown="onComposerKeydown"
         />
         <div class="composer-actions">
+          <button
+            type="button"
+            class="plan-toggle"
+            :class="{ active: planningMode }"
+            :disabled="composerDisabled"
+            @click="planningMode = !planningMode"
+          >
+            {{ planningMode ? '规划模式' : '对话模式' }}
+          </button>
           <span class="composer-hint">Enter 发送 · Shift + Enter 换行</span>
           <button
             v-if="chat.streaming"
@@ -348,6 +420,56 @@ function modelLabel(message: ChatMessageResponse): string {
 </template>
 
 <style scoped>
+.chat-progress {
+  margin: 12px 20px 0;
+}
+
+.panel-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 18px 10px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.panel-filter select {
+  flex: 1;
+  padding: 4px 8px;
+  border: 1px solid #dbe3ef;
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: 12px;
+  color: #0f172a;
+}
+
+.trip-badge {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(56, 189, 248, 0.16);
+  color: #0284c7;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.plan-toggle {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #cbd5e1;
+  background: #ffffff;
+  color: #475569;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.plan-toggle.active {
+  border-color: #38bdf8;
+  background: rgba(56, 189, 248, 0.12);
+  color: #0284c7;
+  font-weight: 600;
+}
+
 .chat-page {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);

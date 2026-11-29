@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
  * @param id 会话主键
  * @param title 标题
  * @param status 状态
+ * @param tripId 关联的规划请求，普通对话为 null
  * @param messageCount 消息条数
  * @param lastMessagePreview 最近消息摘要
  * @param lastMessageTime 最近消息时间
@@ -21,6 +22,7 @@ public record ConversationResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long id,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String status,
+        @Schema(description = "关联的规划请求，普通对话为 null") Long tripId,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int messageCount,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String lastMessagePreview,
         LocalDateTime lastMessageTime,
@@ -39,6 +41,7 @@ public record ConversationResponse(
                 summary.id(),
                 summary.title(),
                 summary.status().name(),
+                summary.tripId(),
                 summary.messageCount(),
                 preview(summary.lastMessagePreview(), previewMaxLength),
                 summary.lastMessageTime(),
@@ -50,17 +53,23 @@ public record ConversationResponse(
      * 从会话实体转换。
      *
      * @param conversation 会话
+     * @param tripId 关联的规划请求，普通对话为 null
      * @param messageCount 消息条数
      * @param lastMessage 最近一条消息原文
      * @param previewMaxLength 摘要最大长度
      * @return 响应
      */
     public static ConversationResponse from(
-            Conversation conversation, int messageCount, String lastMessage, int previewMaxLength) {
+            Conversation conversation,
+            Long tripId,
+            int messageCount,
+            String lastMessage,
+            int previewMaxLength) {
         return new ConversationResponse(
                 conversation.id(),
                 conversation.title(),
                 conversation.status().name(),
+                tripId,
                 messageCount,
                 preview(lastMessage, previewMaxLength),
                 conversation.lastMessageTime(),

@@ -14,6 +14,7 @@ import com.travelagent.travelplanner.chat.domain.ConversationStatus;
 import com.travelagent.travelplanner.chat.domain.MessageRole;
 import com.travelagent.travelplanner.chat.domain.MessageStatus;
 import com.travelagent.travelplanner.chat.domain.MessageType;
+import com.travelagent.travelplanner.chat.domain.TripRequestRepository;
 import com.travelagent.travelplanner.common.error.BusinessException;
 import com.travelagent.travelplanner.common.error.ErrorCode;
 import java.time.LocalDateTime;
@@ -28,6 +29,7 @@ public class ChatService {
 
     private final ConversationRepository conversationRepository;
     private final ChatMessageRepository messageRepository;
+    private final TripRequestRepository tripRequestRepository;
     private final ChatProperties properties;
     private final ApplicationEventPublisher eventPublisher;
 
@@ -36,16 +38,19 @@ public class ChatService {
      *
      * @param conversationRepository 会话仓储
      * @param messageRepository 消息仓储
+     * @param tripRequestRepository 规划请求仓储，用于把 tripId 带给前端
      * @param properties 对话配置
      * @param eventPublisher 事件发布器
      */
     public ChatService(
             ConversationRepository conversationRepository,
             ChatMessageRepository messageRepository,
+            TripRequestRepository tripRequestRepository,
             ChatProperties properties,
             ApplicationEventPublisher eventPublisher) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
+        this.tripRequestRepository = tripRequestRepository;
         this.properties = properties;
         this.eventPublisher = eventPublisher;
     }
@@ -75,14 +80,17 @@ public class ChatService {
      * 分页查询当前用户的会话。
      *
      * @param userId 当前用户
+     * @param status 状态过滤，为空表示全部未删除会话
      * @param page 页码，从 1 开始
      * @param size 每页条数
      * @return 会话分页
      */
-    public ConversationListResponse listConversations(long userId, int page, int size) {
-        long total = conversationRepository.countByUser(userId);
+    public ConversationListResponse listConversations(
+            long userId, ConversationStatus status, int page, int size) {
+        long total = conversationRepository.countByUser(userId, status);
         int offset = (page - 1) * size;
-        List<ConversationResponse> items = conversationRepository.findSummaries(userId, offset, size)
+        List<ConversationResponse> items = conversationRepository
+                .findSummaries(userId, status, offset, size)
                 .stream()
                 .map(summary -> ConversationResponse.from(summary, properties.previewMaxLength()))
                 .toList();
@@ -221,8 +229,10 @@ public class ChatService {
                 .findFirst()
                 .map(ChatMessage::content)
                 .orElse("");
+        Long tripId = tripRequestRepository.findIdByConversation(conversation.id()).orElse(null);
         return ConversationResponse.from(
                 conversation,
+                tripId,
                 (int) messageCount,
                 lastMessage,
                 properties.previewMaxLength());
