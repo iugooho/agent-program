@@ -19,6 +19,32 @@ npm run format    # Prettier（会自动改文件）
 
 Windows 下也可以直接双击 `scripts\dev.cmd`。
 
+## 行程规划页（/planner）
+
+对接 LangGraph 多 Agent 真实链路，页面本身没有任何假数据：
+
+1. 填需求 → `POST /api/v1/trips/{tripId}/generate`，拿回 `runId`；
+2. 用 `fetch` + `ReadableStream` 订阅 `GET .../runs/{runId}/events`（SSE），把事件映射成进度时间线；
+3. 缺参时事件类型是 `clarify`，页面弹追问表单，提交走 `POST .../resume`，从断点续跑；
+4. `run.end status=completed` 后再取 `GET .../runs/{runId}/itinerary` 渲染每日安排。
+
+为什么不用 `EventSource`：它不能带 `Authorization` 头、也看不到 401/403 状态码。SSE 解析与断线续传在
+`src/features/planner/events.ts`，页面状态机在 `views/PlannerView.vue`，接口封装在 `api.ts`。
+
+联调要按顺序起三个进程：
+
+```bash
+# 1) 智能体服务（8100）：多智能体引擎 + HTTP 外壳
+cd ../agent_core && ..\.venv\Scripts\python.exe -m uvicorn server:app --port 8100
+# 2) 后端（8080）
+mvn -f ../backend/pom.xml spring-boot:run
+# 3) 前端（5173）
+npm run dev
+```
+
+本地 profile 打开了 `app.security.permit-trips`，行程接口免登录，方便直接演示；生产必须关掉。
+页面要用 `http://localhost:5173` 打开——后端 CORS 只放行配置里的来源，用 `127.0.0.1` 打开会 403。
+
 ## 目录结构
 
 ```
@@ -38,6 +64,8 @@ Windows 下也可以直接双击 `scripts\dev.cmd`。
     ├── realtime/         # WebSocket(STOMP) 连接封装（选了 stomp 才有）
     ├── router/index.ts
     ├── views/            # 页面
+    ├── features/         # 按业务模块聚合（api / events / types / views / __tests__）
+    │   └── planner/      # 行程规划：生成、进度、追问、成稿
     └── __tests__/        # 单元测试
 ```
 

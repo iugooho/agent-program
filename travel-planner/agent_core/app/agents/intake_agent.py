@@ -1,0 +1,207 @@
+"""需求解析智能体：一句话 → 结构化需求。"""
+
+from __future__ import annotations
+
+import re
+from typing import Any
+
+from app.config import settings
+from app.llm import LLMError, chat_json
+from app.prompts import INTAKE_SYSTEM, intake_prompt
+from app.schemas import default_requirements, normalize_requirements
+from app.utils.location import current_city
+from app.utils.text import extract_json
+
+CN_NUM = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
+
+
+def _history_text(messages: list[Any], limit: int = 6) -> str:
+    lines: list[str] = []
+    for msg in messages[-limit:]:
+        role = "用户" if getattr(msg, "type", "") == "human" else "助手"
+        content = str(getattr(msg, "content", "") or "")
+        if content:
+            lines.append(f"{role}：{content[:300]}")
+    return "\n".join(lines)
+
+
+def _all_city_names() -> list[str]:
+    cities: list[str] = []
+    for item in settings.provinces.values():
+        if isinstance(item, dict):
+            cities.extend(item.get("cities") or [])
+    return list(dict.fromkeys(cities))
+
+
+def _heuristic_parse(query: str) -> dict[str, Any]:
+    """大模型不可用时的规则兜底。"""
+    data = default_requirements()
+    text = query.replace("，", ",")
+
+    days_match = re.search(r"(\d+)\s*天", text)
+    days = int(days_match.group(1)) if days_match else None
+    nights_match = re.search(r"(\d+)\s*晚", text)
+    people_match = re.search(r"(\d+)\s*(?:人|个人|位|成人)", text)
+    if not people_match:
+        people_match = re.search(r"([一二两三四五六七八九十])\s*个?人", text)
+    budget_match = re.search(r"预算[约为是]?\s*(\d+)", text)
+    per_person = re.search(r"人均[约为是]?\s*(\d+)", text)
+
+    if days:
+        data["days"] = days
+        data["nights"] = int(nights_match.group(1)) if nights_match else max(0, days - 1)
+    if people_match:
+        raw_people = people_match.group(1)
+        data["people"] = int(raw_people) if raw_people.isdigit() else CN_NUM.get(raw_people, 2)
+    if budget_match:
+        data["budget"] = float(budget_match.group(1))
+    elif per_person:
+        data["budget"] = float(per_person.group(1)) * int(data["people"])
+
+    origin = re.search(r"从(.{2,6}?)出发", text)
+    if origin:
+        data["origin"] = origin.group(1).replace("市", "").strip()
+
+    # 目的地：省级 → 拆城市；城市名直接命中
+    for province, meta in settings.provinces.items():
+        if province in text and isinstance(meta, dict):
+            cities = meta.get("cities") or []
+            pick = max(1, min(len(cities), (data["days"] + 1) // 2))
+            data["destinations"] = cities[:pick]
+            break
+    if not data["destinations"]:
+        hits = [c for c in _all_city_names() if c in text]
+        if hits:
+            data["destinations"] = list(dict.fromkeys(hits))
+
+    if any(w in text for w in ("休闲", "不累", "轻松", "慢慢", "躺平", "松弛")):
+        data["pace"] = "轻松"
+    if any(w in text for w in ("特种兵", "紧凑", "多打卡", "赶")):
+        data["pace"] = "紧凑"
+    for marker, style in (
+        ("亲子", "亲子"), ("带娃", "亲子"), ("孩子", "亲子"),
+        ("情侣", "情侣"), ("蜜月", "情侣"),
+        ("带父母", "家庭"), ("父母", "家庭"), ("全家", "家庭"),
+        ("徒步", "徒步"), ("爬山", "徒步"),
+        ("摄影", "摄影"), ("拍照", "摄影"),
+        ("美食", "美食"), ("吃", "美食"),
+    ):
+        if marker in text:
+            data["travel_type"] = style
+            break
+
+    if "不要购物" in text or "不购物" in text or "无购物" in text:
+        data["taboos"].append("不购物")
+    if "不吃辣" in text or "怕辣" in text:
+        data["dietary"].append("不吃辣")
+    if "素食" in text:
+        data["dietary"].append("素食")
+    if "清真" in text:
+        data["dietary"].append("清真")
+    if "不爬山" in text:
+        data["taboos"].append("不爬山")
+
+    hotel_pref = re.search(r"住(?:在)?(.{2,12}?)(?:附近|周边|的酒店|的民宿)", text)
+    if hotel_pref:
+        data["hotel_preference"] = hotel_pref.group(1).strip()
+    return data
+
+
+def _expand_province(req: dict[str, Any]) -> dict[str, Any]:
+    """模型若仍返回省级名称，则按经典城市拆分。"""
+    dests = list(req.get("destinations") or [])
+    if not dests:
+        return req
+    expanded: list[str] = []
+    for dest in dests:
+        meta = settings.provinces.get(dest)
+        if meta and isinstance(meta, dict):
+            cities = meta.get("cities") or []
+            pick = max(1, min(len(cities), (int(req.get("days", 3)) + 1) // 2))
+            expanded.extend(cities[:pick])
+        else:
+            expanded.append(dest)
+    req["destinations"] = list(dict.fromkeys(expanded))
+    return req
+
+
+def _people_stated(query: str) -> bool:
+    """问句里有没有把人数说清楚。人数决定预算口径，不能默认按 2 人算。"""
+    return bool(re.search(
+        r"(\d+|[一二两三四五六七八九十])\s*(?:个)?\s*(?:人|位|成人|大人)"
+        r"|独自|一个人|单人|就我|我俩|我们俩|咱俩|一家[三四五六]口",
+        query,
+    ))
+
+
+def _days_stated(query: str) -> bool:
+    """天数有没有说。不能看 req["days"]：规则兜底会把它填成默认 3，等于永远不缺。"""
+    return bool(re.search(
+        r"(\d+|[一二两三四五六七八九十]+)\s*(?:天|日|晚)"
+        r"|一周|两三天|三四天|几天",
+        query,
+    ))
+
+
+def _origin_stated(query: str) -> bool:
+    """出发地有没有说。没说就按默认城市算，但得先问一句，不然大交通费用会错。"""
+    return bool(re.search(r"从\s*[^\s，,。、]{2,8}?\s*出发|出发地|[^\s，,。、]{2,6}\s*出发", query))
+
+
+def _budget_stated(query: str) -> bool:
+    """预算有没有说。说"不限/无所谓"也算说清楚了，不再追问。"""
+    return bool(re.search(r"预算|人均|每人|不超过|以内|穷游|不限|无所谓|[0-9]+\s*(?:元|块|万|[wWkK])", query))
+
+
+def run(state: dict[str, Any]) -> dict[str, Any]:
+    query = str(state.get("query") or "").strip()
+    messages = state.get("messages") or []
+    trace: list[str] = []
+    raw: dict[str, Any] = {}
+
+    try:
+        raw = chat_json(
+            INTAKE_SYSTEM,
+            intake_prompt(query, _history_text(messages[:-1] if messages else [])),
+            temperature=0.1,
+            max_tokens=1200,
+        )
+        trace.append(f"[intake] LLM 解析成功：{raw.get('destinations')} / {raw.get('days')}天 / {raw.get('people')}人")
+    except (LLMError, ValueError) as exc:
+        raw = _heuristic_parse(query)
+        trace.append(f"[intake] LLM 解析失败，使用规则兜底：{exc}")
+
+    # 合并规则兜底里模型漏掉的硬信息
+    if not raw.get("destinations"):
+        raw["destinations"] = _heuristic_parse(query).get("destinations", [])
+    if not raw.get("days") or int(raw.get("days") or 0) <= 0:
+        raw["days"] = _heuristic_parse(query).get("days") or 3
+
+    req = normalize_requirements(raw, base=None if state.get("intent") == "plan" else state.get("requirements"))
+    req = _expand_province(req)
+
+    missing: list[str] = []
+    if not req["destinations"]:
+        missing.append("目的地")
+    # 只有"首次规划"才问缺的信息：多轮调整有底稿，再问一遍纯属打扰
+    first_round = str(state.get("intent") or "plan") in ("plan", "auto") and not state.get("draft")
+    if first_round and not _origin_stated(query):
+        # 没说从哪儿走：按出口 IP 定位的当前城市兜底，比写死一个城市更靠谱
+        req["origin"] = current_city()
+    if first_round:
+        if not _days_stated(query):
+            missing.append("天数")
+        if not _people_stated(query):
+            missing.append("人数")
+        if not _origin_stated(query):
+            missing.append("出发地")
+        if not _budget_stated(query):
+            missing.append("预算")
+    elif req["days"] <= 0:
+        missing.append("天数")
+
+    trace.append(
+        f"[intake] 需求：{req['origin']} → {'、'.join(req['destinations'])} "
+        f"{req['days']}天{req['nights']}晚 {req['people']}人 预算{req['budget'] or '未设'} 风格{req['travel_type']}/{req['pace']}"
+    )
+    return {"requirements": req, "missing_info": missing, "trace": trace}

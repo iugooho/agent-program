@@ -21,7 +21,9 @@ export default [
       // 换行位置归 Prettier 管（npm run format），这两条 vue 规则只决定换行，
       // 开着会和 Prettier 的输出互相打架、每次格式化后又冒出一堆 warning。
       'vue/max-attributes-per-line': 'off',
-      'vue/singleline-html-element-content-newline': 'off'
+      'vue/singleline-html-element-content-newline': 'off',
+      // 同上：Prettier 会把 <input> 写成 <input />，这条规则要求不能自闭合，两者只能留一个
+      'vue/html-self-closing': 'off'
     }
   },
   {

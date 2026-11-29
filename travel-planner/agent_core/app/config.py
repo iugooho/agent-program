@@ -1,0 +1,93 @@
+"""全局配置：路径、密钥、运行参数、风格预设与地理映射表。"""
+
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import Any
+
+from dotenv import load_dotenv
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+load_dotenv(BASE_DIR / ".env", override=False)
+
+
+def _load_json(path: Path, default: Any) -> Any:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return default
+
+
+@dataclass(frozen=True)
+class Settings:
+    # 大模型
+    deepseek_api_key: str = os.getenv("DEEPSEEK_API_KEY", "")
+    deepseek_base_url: str = os.getenv("DEEPSEEK_BASE_URL", "https://api.deepseek.com/v1")
+    deepseek_model: str = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
+    # 高德
+    amap_key: str = os.getenv("AMAP_API_KEY", "")
+    amap_js_key: str = os.getenv("AMAP_JS_KEY", "")
+    # 飞猪
+    feizhu_key: str = os.getenv("FEIZHU_API_KEY", "")
+    feizhu_base_url: str = os.getenv("FEIZHU_BASE_URL", "")
+    # 极速数据 火车票（阿里云市场，AppCode 鉴权）
+    jisu_train_appcode: str = os.getenv("JISU_TRAIN_APPCODE", "")
+    # 运行
+    default_origin: str = os.getenv("DEFAULT_ORIGIN", "成都")
+    max_revisions: int = int(os.getenv("MAX_REVISIONS", "2"))
+    request_timeout: float = float(os.getenv("REQUEST_TIMEOUT", "25"))
+
+    # 路径
+    base_dir: Path = BASE_DIR
+    output_dir: Path = field(default_factory=lambda: BASE_DIR / "outputs")
+    data_dir: Path = field(default_factory=lambda: BASE_DIR / "data")
+    cache_dir: Path = field(default_factory=lambda: BASE_DIR / ".cache")
+    db_path: Path = field(default_factory=lambda: BASE_DIR / "data" / "trip_planner.db")
+
+    # 行业数据（可被 data 目录覆盖）
+    styles: dict[str, Any] = field(default_factory=dict)
+    provinces: dict[str, Any] = field(default_factory=dict)
+    city_notes: dict[str, Any] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        self.output_dir.mkdir(parents=True, exist_ok=True)
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.cache_dir.mkdir(parents=True, exist_ok=True)
+        object.__setattr__(self, "styles", _load_json(self.data_dir / "styles.json", {}))
+        object.__setattr__(self, "provinces", _load_json(self.data_dir / "provinces.json", {}))
+        object.__setattr__(self, "city_notes", _load_json(self.data_dir / "city_notes.json", {}))
+
+    @property
+    def has_llm(self) -> bool:
+        return bool(self.deepseek_api_key and len(self.deepseek_api_key) >= 10)
+
+    @property
+    def has_amap(self) -> bool:
+        return bool(self.amap_key and len(self.amap_key) >= 10)
+
+    @property
+    def has_train_api(self) -> bool:
+        return bool(self.jisu_train_appcode and len(self.jisu_train_appcode) >= 10)
+
+
+settings = Settings()
+
+# 大交通/住宿等估算口径（集中管理，便于调参）
+ESTIMATE = {
+    "flight_speed_kmh": 720,
+    "flight_fixed_min": 210,          # 值机+安检+取行李+往返机场
+    "flight_price_base": 380,         # 基建燃油等固定部分（单程/人）
+    "flight_price_per_km": 0.62,
+    "rail_speed_kmh": 220,
+    "rail_fixed_min": 35,
+    "rail_price_per_km": 0.42,
+    "drive_speed_kmh": 75,
+    "city_drive_speed_kmh": 24,
+    "taxi_start_yuan": 10.0,
+    "taxi_per_km": 2.6,
+    "hotel_room_people": 2,
+    "meal_default": {"午餐": 55, "晚餐": 75, "早餐": 25},
+}
