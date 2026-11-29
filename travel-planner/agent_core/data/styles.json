@@ -1,0 +1,72 @@
+{
+  "_default": {
+    "hotel_band": [280, 650],
+    "hotel_words": "舒适型连锁或口碑民宿",
+    "pois_per_day": 4,
+    "meal_budget": [60, 110],
+    "tone": "轻松、可落地"
+  },
+  "自由行": {
+    "hotel_band": [280, 650],
+    "hotel_words": "交通便利的舒适型酒店/民宿",
+    "pois_per_day": 4,
+    "meal_budget": [60, 110],
+    "tone": "把经典与小众混搭，节奏自由"
+  },
+  "亲子": {
+    "hotel_band": [380, 800],
+    "hotel_words": "亲子房、含早餐、近公园/景区",
+    "pois_per_day": 3,
+    "meal_budget": [50, 100],
+    "tone": "少走路、多体验，午休留白，避开刺激项目"
+  },
+  "情侣": {
+    "hotel_band": [420, 1000],
+    "hotel_words": "景观房、设计感民宿、安静私密",
+    "pois_per_day": 3,
+    "meal_budget": [80, 160],
+    "tone": "重氛围与出片点，安排日落与夜景"
+  },
+  "家庭": {
+    "hotel_band": [350, 750],
+    "hotel_words": "家庭房、停车方便、含早餐",
+    "pois_per_day": 3,
+    "meal_budget": [55, 100],
+    "tone": "照顾老人小孩体力，减少长距离徒步"
+  },
+  "徒步": {
+    "hotel_band": [150, 400],
+    "hotel_words": "徒步驿站、客栈，位置优先",
+    "pois_per_day": 2,
+    "meal_budget": [40, 80],
+    "tone": "以线路与海拔适应为核心，注意天气窗口"
+  },
+  "摄影": {
+    "hotel_band": [300, 700],
+    "hotel_words": "日出日落机位附近、方便早出晚归",
+    "pois_per_day": 3,
+    "meal_budget": [50, 100],
+    "tone": "按光线排期：清晨与黄昏在机位，中午休整"
+  },
+  "美食": {
+    "hotel_band": [280, 650],
+    "hotel_words": "老城/美食街步行圈",
+    "pois_per_day": 3,
+    "meal_budget": [100, 200],
+    "tone": "一天 2-3 顿重点吃，景点围着餐厅排"
+  },
+  "高端": {
+    "hotel_band": [900, 2200],
+    "hotel_words": "五星/精品度假酒店、含早餐与接送",
+    "pois_per_day": 3,
+    "meal_budget": [200, 400],
+    "tone": "少转场、重服务与私享体验，可安排包车"
+  },
+  "平价": {
+    "hotel_band": [150, 350],
+    "hotel_words": "干净连锁/青旅，近公交地铁",
+    "pois_per_day": 4,
+    "meal_budget": [35, 70],
+    "tone": "多用公共交通与免费景点，控制单日花费"
+  }
+}

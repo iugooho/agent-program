@@ -43,6 +43,7 @@ onBeforeUnmount(() => {
   <header class="app-header">
     <strong>travel-planner</strong>
     <nav>
+      <RouterLink to="/planner"> 行程规划 </RouterLink>
       <RouterLink to="/"> 首页 </RouterLink>
       <RouterLink to="/chat"> 实时对话 </RouterLink>
       <RouterLink to="/trips"> 智能规划 </RouterLink>
@@ -79,6 +80,22 @@ onBeforeUnmount(() => {
   gap: 24px;
   padding: 16px 24px;
   border-bottom: 1px solid #e5e7eb;
+  background: #ffffff;
+}
+
+.app-header nav {
+  display: flex;
+  gap: 16px;
+  font-size: 14px;
+}
+
+.app-header nav a {
+  color: #4b5563;
+}
+
+.app-header nav a.router-link-active {
+  color: #1d4ed8;
+  font-weight: 600;
 }
 
 nav {

@@ -107,3 +107,32 @@ jobs:
 
       - name: mvn clean verify -Pquality
         run: mvn -B clean verify -Pquality
+
+  agent-service:
+    name: 智能体服务 · Pytest + 冒烟
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: travel-planner/agent_service
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 安装 Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: travel-planner/agent_service/pyproject.toml
+
+      - name: 安装依赖
+        # 不装 checkpoint-sqlite：CI 只跑 memory checkpoint，少一个编译依赖
+        run: pip install -e ".[dev]"
+
+      - name: Pytest
+        # 无 DEEPSEEK_API_KEY 时全线走规则降级，测试本来就是按降级路径写的
+        run: python -m pytest
+
+      - name: CLI 冒烟
+        # 这条需求字段齐（目的地/天数/人数都有），能一路跑到 writer 出稿；
+        # 缺字段的需求会停在 clarify 等人回答，不适合做冒烟
+        run: python -m agent_service.cli "从成都去西安玩4天，两个人，预算5000，想看兵马俑" --json > /dev/null

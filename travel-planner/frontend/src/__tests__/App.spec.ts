@@ -22,6 +22,7 @@ const router = createRouter({
   history: createMemoryHistory(),
   routes: [
     { path: '/', component: HomeView },
+    { path: '/planner', component: PlannerStub },
     { path: '/dashboard', component: DashboardStub },
     { path: '/demo', component: DemoStub },
     { path: '/trips', component: TripsStub },

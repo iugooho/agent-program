@@ -1,7 +1,8 @@
 # travel-planner
 
 旅游规划智能体系统的业务代码库：`backend/` 是 Java 后端（Spring Boot 3.5.16），
-`frontend/` 是 Vue 3 前端（Vite），两端通过 `/api` 接口契约联调。
+`frontend/` 是 Vue 3 前端（Vite），`agent_core/` 是 Python 多智能体引擎，
+两端通过 `/api` 接口契约联调，Java 与 Python 之间走 `/internal/*` 内部契约。
 
 本目录最初由 `scaffold-cli` 生成，自 2026-09-20 起转为**长期手写维护**：
 不再从模板重新生成，脚手架侧的改动也不会同步进来。业务代码直接写在这里，
@@ -10,6 +11,14 @@
 ## 快速开始
 
 ```powershell
+# 智能体服务：先建虚拟环境并装依赖（首次）
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r agent_core\requirements.txt
+
+# 智能体服务：启动（默认 8100）
+cd agent_core
+..\.venv\Scripts\python.exe -m uvicorn server:app --host 127.0.0.1 --port 8100
+
 # 后端：编译 + 单元测试
 mvn -f backend/pom.xml test
 

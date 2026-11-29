@@ -54,6 +54,8 @@ Windows 下也可以直接双击 `scripts\dev.cmd`。
     ├── realtime/         # WebSocket(STOMP) 连接封装（选了 stomp 才有）
     ├── router/index.ts
     ├── views/            # 页面
+    ├── features/         # 按业务模块聚合（api / events / types / views / __tests__）
+    │   └── planner/      # 行程规划：生成、进度、追问、成稿
     └── __tests__/        # 单元测试
 ```
 
