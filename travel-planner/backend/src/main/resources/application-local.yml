@@ -11,3 +11,9 @@ spring:
     console:
       enabled: true
       path: /h2-console
+
+app:
+  security:
+    # 仅本地联调：登录还没做，放开行程接口好让前端页面能跑通。
+    # 生产 profile 不设这一项（默认 false），上线前也别打开。
+    permit-trips: true

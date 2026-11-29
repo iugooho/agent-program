@@ -9,12 +9,16 @@ import HomeView from '@/views/HomeView.vue'
 // 这里放一个占位路由，避免单测里刷 "No match found for location" 警告。
 const DashboardStub = { name: 'DashboardStub', render: () => null }
 const DemoStub = { name: 'DemoStub', render: () => null }
+const PlannerStub = { name: 'PlannerStub', render: () => null }
+const AdminStub = { name: 'AdminStub', render: () => null }
 
 const router = createRouter({
   history: createMemoryHistory(),
   routes: [
     { path: '/', component: HomeView },
+    { path: '/planner', component: PlannerStub },
     { path: '/dashboard', component: DashboardStub },
+    { path: '/admin', component: AdminStub },
     { path: '/demo', component: DemoStub }
   ]
 })

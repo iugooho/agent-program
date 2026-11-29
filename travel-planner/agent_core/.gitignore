@@ -1,0 +1,21 @@
+# 密钥与本地环境
+.env
+.env.local
+
+# 运行产物
+.cache/
+outputs/
+data/*.db
+data/*.db-journal
+*.log
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# IDE
+.idea/
+.vscode/

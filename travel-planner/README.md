@@ -1,7 +1,8 @@
 # travel-planner
 
 旅游规划智能体系统的业务代码库：`backend/` 是 Java 后端（Spring Boot 3.5.16），
-`frontend/` 是 Vue 3 前端（Vite），两端通过 `/api` 接口契约联调。
+`frontend/` 是 Vue 3 前端（Vite），`agent_core/` 是 Python 多智能体引擎，
+两端通过 `/api` 接口契约联调，Java 与 Python 之间走 `/internal/*` 内部契约。
 
 本目录最初由 `scaffold-cli` 生成，自 2026-09-20 起转为**长期手写维护**：
 不再从模板重新生成，脚手架侧的改动也不会同步进来。业务代码直接写在这里，
@@ -10,6 +11,14 @@
 ## 快速开始
 
 ```powershell
+# 智能体服务：先建虚拟环境并装依赖（首次）
+python -m venv .venv
+.venv\Scripts\python.exe -m pip install -r agent_core\requirements.txt
+
+# 智能体服务：启动（默认 8100）
+cd agent_core
+..\.venv\Scripts\python.exe -m uvicorn server:app --host 127.0.0.1 --port 8100
+
 # 后端：编译 + 单元测试
 mvn -f backend/pom.xml test
 
@@ -22,11 +31,41 @@ npm install
 npm run dev
 ```
 
-Windows 下一键启动（后端在新窗口运行，前端在当前窗口）：
+Windows 下一键启动三个进程（智能体服务最小化窗口，后端在新窗口，前端在当前窗口）：
 
 ```powershell
 .\scripts\dev.ps1
 ```
+
+## 智能体服务（agent_core）
+
+`agent_core/` 是一个 LangGraph 多智能体系统：主管调度 → 需求解析 → 并行取数（景点/餐饮/住宿/交通/天气）
+→ 行程编排 → 质检复核（P0 问题回炉）→ 锦囊出稿。它既能当终端程序跑（`python main.py`），
+也通过 `server.py` 对外提供 HTTP 契约。
+
+| 文件 | 作用 |
+| --- | --- |
+| `agent_core/app/` | 图、节点、智能体、工具、提示词（引擎本体） |
+| `agent_core/server.py` | 对 Java 暴露 `/internal/runs`、`/itinerary`、`/markdown`、`/resume`、`/cancel`、`/events`（SSE） |
+| `agent_core/adapter.py` | 把引擎的草稿结构映射成前端要的 `days[].segments` 时间轴 |
+| `agent_core/rework.py` | 手动改稿后的确定性重排（按清单重建，重算时间/通行/费用） |
+
+约定几条，改的时候别踩：
+
+- 前端与 Java 只认 `server.py` 的契约，`adapter.py` 改字段就要同步 `frontend/src/features/planner/types.ts`。
+- 配置走 `agent_core/.env`（`DEEPSEEK_API_KEY`、`AMAP_API_KEY` 等），`.env` 不入库。
+- 高德结果有磁盘缓存（`agent_core/.cache`），重复调试不会重复扣额度。
+- 火车票走极速数据（阿里云市场，`JISU_TRAIN_APPCODE` 鉴权，`app/tools/train.py`）：
+  配了 AppCode 就用 12306 实时车次、余票与分席别票价，去程和返程各查一次；
+  没配、鉴权失败或额度用尽时静默回退到里程估算，不影响出稿。
+  接口按次计费，同一「城市|城市|日期」6 小时内走磁盘缓存；换日期调试才会再扣一次。
+- 自检：`agent_core\tests\test_smoke.py` 离线跑完，输出 `all smoke tests passed`；
+  端到端脚本在 `scripts/`：`e2e_rework.py`（改稿重排）、`check_fill_form.py`（缺信息追问的填空表）、
+  `check_travelers_ask.py`（缺人数追问）、`e2e_multi_city.py`（多城连线），都直接打 8100 的内部接口。
+- 缺信息时 `intake_agent` 判定 目的地/天数/人数/出发地/预算 五项，`server._questions()` 补成人话问句；
+  出发地和预算标记为可留空，续跑时按默认补齐，不会二次追问。
+  出发地的默认值由 `app/utils/location.py` 调高德 IP 定位（`/v3/ip`）判定当前城市，定位不到才退回 `.env` 的 `DEFAULT_ORIGIN`。
+  对外的 `run.end` 状态沿用旧契约的 `clarify`（内部状态是 `awaiting`），改成 `awaiting` 前端会当终态关流。
 
 ## 联调约定
 

@@ -9,9 +9,19 @@ const routes: RouteRecordRaw[] = [
     component: HomeView
   },
   {
+    path: '/planner',
+    name: 'planner',
+    component: () => import('@/features/planner/views/PlannerView.vue')
+  },
+  {
     path: '/dashboard',
     name: 'dashboard',
     component: () => import('@/views/DashboardView.vue')
+  },
+  {
+    path: '/admin',
+    name: 'admin',
+    component: () => import('@/views/AdminConfigView.vue')
   },
   {
     path: '/demo',

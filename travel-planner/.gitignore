@@ -7,6 +7,17 @@ frontend/node_modules/
 frontend/dist/
 frontend/coverage/
 
+# 智能体服务
+.venv/
+__pycache__/
+*.py[cod]
+agent_core/.env
+agent_core/.cache/
+agent_core/.run/
+agent_core/outputs/
+agent_core/data/*.db
+agent_core/data/*.db-journal
+
 # 通用
 .idea/
 *.iml
