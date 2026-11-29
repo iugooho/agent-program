@@ -62,6 +62,21 @@ public enum ErrorCode {
     /** 行程生成失败：模型或外部工具的结果无法组装成行程。 */
     ITINERARY_GENERATION_FAILED(2001, "行程生成失败", 422),
 
+    /** 行程版本已更新，乐观锁校验失败。 */
+    ITINERARY_VERSION_CONFLICT(2002, "行程版本已更新，请刷新后重试", 409),
+
+    /** 导出任务不存在。 */
+    EXPORT_TASK_NOT_FOUND(2003, "导出任务不存在", 404),
+
+    /** 导出文件不存在或已过期。 */
+    EXPORT_FILE_NOT_FOUND(2004, "导出文件不存在或已过期", 404),
+
+    /** 导出文件生成失败。 */
+    EXPORT_RENDER_FAILED(2005, "导出文件生成失败", 500),
+
+    /** 分享链接不存在或已失效。 */
+    SHARE_LINK_INVALID(2006, "分享链接不存在或已失效", 404),
+
     /** 角色编码已存在。 */
     ROLE_CODE_EXISTS(3000, "角色编码已存在", 409),
 
