@@ -60,12 +60,14 @@ class AgentTracePersistenceSmokeTest {
         List<AgentTraceRecord> traces = awaitTraces(runId);
 
         assertThat(traces).isNotEmpty();
+        // 节点名取自 agent_core/app/graph.py（intake/research/planner/critic/adjust/qa/finalize）
         assertThat(traces).extracting(AgentTraceRecord::getAgentName)
-                .contains("supervisor", "requirement", "route", "validate");
+                .contains("intake", "research", "planner", "critic");
         assertThat(traces).allSatisfy(trace -> {
             assertThat(trace.getTripId()).isEqualTo(tripId);
             assertThat(trace.getRound()).isPositive();
             assertThat(trace.getStatus()).isNotBlank();
+            assertThat(trace.getOutputText()).isNotBlank();
         });
 
         // 同一 (run, agent, round) 再写一次，唯一键应该把它挡回来

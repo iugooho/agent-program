@@ -1,0 +1,83 @@
+"""工具调用循环（ReAct 式）：让智能体自己决定什么时候查路径、查几次。
+
+背景：research / planner 走的是"Python 直接调函数"，可控但不会临场应变。
+问答场景常见"从 A 到 B 怎么走、要多久、打车还是地铁"，先让模型选工具、
+再拿真实数据作答，比单次生成更准。这一层只负责跑循环，不关心业务。
+
+设计约束：
+- 工具来自 app.tools.registry，执行统一走 execute_tool，工具内部已有缓存与异常兜底；
+- 最多 max_rounds 轮，超限就要求模型基于已有结果直接作答，绝不死循环；
+- 单轮内多个 tool_calls 并行执行；
+- 任何异常都退化为"不带工具的单次生成"，问答不会因为工具挂了而失联。
+"""
+
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+
+from app.llm import LLMError, _content_to_text, chat_text, get_llm
+from app.tools.registry import TOOLS, TOOL_MAP, execute_tool
+
+MAX_ROUNDS = 3
+
+
+def _brief(value: Any, limit: int = 160) -> str:
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
+def run_tool_loop(
+    system: str,
+    user: str,
+    tools: list[Any] | None = None,
+    temperature: float = 0.3,
+    max_tokens: int = 2000,
+    max_rounds: int = MAX_ROUNDS,
+) -> tuple[str, list[str]]:
+    """跑工具调用循环，返回（最终回答，执行轨迹）。失败时抛 LLMError，由调用方兜底。"""
+    available = tools or TOOLS
+    bindable = [t for t in available if t.name in TOOL_MAP]
+    trace: list[str] = []
+    if not bindable:
+        return chat_text(system, user, temperature=temperature, max_tokens=max_tokens), trace
+
+    llm = get_llm(temperature=temperature, max_tokens=max_tokens).bind_tools(bindable)
+    messages: list[Any] = [SystemMessage(content=system), HumanMessage(content=user)]
+
+    for round_no in range(max_rounds):
+        response: AIMessage = llm.invoke(messages)
+        calls = getattr(response, "tool_calls", None) or []
+        if not calls:
+            text = _content_to_text(response.content).strip()
+            if text:
+                return text, trace
+            raise LLMError("大模型返回空内容")
+
+        messages.append(response)
+        for call in calls:
+            name = str(call.get("name") or "")
+            args = call.get("args") or {}
+            result = execute_tool(name, args)
+            trace.append(
+                f"[tool] {name}({_brief(args, 90)}) → {_brief(result, 110)}"
+            )
+            messages.append(
+                ToolMessage(content=result, tool_call_id=str(call.get("id") or name))
+            )
+
+    # 轮次用尽：把已拿到的结果交给一次性生成，禁止再调工具
+    trace.append(f"[tool] 工具轮次达上限 {max_rounds}，改为直接作答")
+    summary = "\n".join(trace)
+    return (
+        chat_text(
+            system,
+            user + "\n\n【已通过工具取得的实时数据】\n" + summary + "\n\n请基于以上数据直接作答，不要再请求工具。",
+            temperature=temperature,
+            max_tokens=max_tokens,
+        ),
+        trace,
+    )

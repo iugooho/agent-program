@@ -10,6 +10,7 @@ from app.config import settings
 from app.llm import LLMError, chat_json
 from app.prompts import PLANNER_SYSTEM, planner_prompt
 from app.schemas import Itinerary, normalize_requirements, trip_dates
+from app.tools import local_route
 from app.tools.food import brand_of, choose_meals
 from app.tools.hotel import choose_hotel
 from app.tools.route import build_day_activities, day_intensity
@@ -263,6 +264,7 @@ def materialize(
     city_hotel: dict[str, dict[str, Any]] = {}
     days_out: list[dict[str, Any]] = []
     cost = {"tickets": 0.0, "meals": 0.0, "hotel": 0.0, "local_transport": 0.0}
+    route_notes: list[str] = []
 
     for idx, frame in enumerate(day_plan):
         day_no = int(frame["day"])
@@ -376,6 +378,15 @@ def materialize(
                 pois = nearest_neighbor_order(pois, start)
                 start = pois[-1].get("location") or start
             ordered_groups[period] = pois
+
+        # 市内交通：对 2~12 km 的段用高德路径 2.0 实测（按天限流，失败自动退回估算）
+        ordered_points: list[Any] = [hotel_point]
+        for period in ("上午", "下午", "晚上"):
+            ordered_points.extend(p.get("location") for p in ordered_groups[period])
+        try:
+            route_notes.extend(local_route.prime_local_legs(ordered_points, city_name, people))
+        except Exception:  # noqa: BLE001 - 实测失败不影响排程
+            pass
 
         activities, local_cost = build_day_activities(
             {
@@ -506,6 +517,7 @@ def materialize(
         "assumptions": _assumptions(req, research, over),
         "_assignment": assignment,
         "_day_plan": day_plan,
+        "_route_trace": route_notes,
     }
 
     # 供渲染使用的附加字段
@@ -520,6 +532,7 @@ def materialize(
         validated = Itinerary.model_validate(data).model_dump()
         validated["_assignment"] = data["_assignment"]
         validated["_day_plan"] = data["_day_plan"]
+        validated["_route_trace"] = data.get("_route_trace") or []
         validated["per_person"] = data["per_person"]
         validated["budget_fit"] = data["budget_fit"]
         validated["destination_names"] = data["destination_names"]
@@ -829,6 +842,7 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
     # 校验并补齐日程
     assignment["days"] = _normalize_days(assignment.get("days") or [], day_plan, research, req)
     draft = materialize(req, research, assignment, day_plan)
+    trace.extend(draft.pop("_route_trace", []) or [])
 
     trace.append(
         f"[planner] 生成 {len(draft.get('days', []))} 天行程，总费用 ¥{draft.get('total_cost', 0):.0f}"

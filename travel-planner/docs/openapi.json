@@ -18,6 +18,9 @@
     "name" : "人机验证",
     "description" : "自托管图形验证码与一次性验证票据"
   }, {
+    "name" : "智能体调试",
+    "description" : "轨迹查询与回放"
+  }, {
     "name" : "实时对话",
     "description" : "旅行规划多轮对话、消息历史与流式回复"
   }, {
@@ -2965,6 +2968,66 @@
             "description" : "SSE 事件流",
             "content" : {
               "text/event-stream" : { }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agent/trips/{tripId}/traces" : {
+      "get" : {
+        "tags" : [ "智能体调试" ],
+        "summary" : "按行程查智能体轨迹",
+        "description" : "返回该行程历次 run 的全部 Agent 执行记录",
+        "operationId" : "traces",
+        "parameters" : [ {
+          "name" : "tripId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListAgentTraceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/agent/replay/{traceId}" : {
+      "get" : {
+        "tags" : [ "智能体调试" ],
+        "summary" : "回放一条智能体轨迹",
+        "description" : "返回该条轨迹本身与其所在 run 的完整时间线",
+        "operationId" : "replay",
+        "parameters" : [ {
+          "name" : "traceId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64",
+            "exclusiveMinimum" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAgentReplayView"
+                }
+              }
             }
           }
         }
@@ -7529,6 +7592,103 @@
           }
         },
         "required" : [ "hasMore", "items" ]
+      },
+      "AgentTraceView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "tripId" : {
+            "type" : "string"
+          },
+          "runId" : {
+            "type" : "string"
+          },
+          "agentName" : {
+            "type" : "string"
+          },
+          "round" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "durationMs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "outputDigest" : {
+            "type" : "string"
+          },
+          "outputText" : {
+            "type" : "string"
+          },
+          "errorMsg" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseListAgentTraceView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AgentTraceView"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "AgentReplayView" : {
+        "type" : "object",
+        "properties" : {
+          "trace" : {
+            "$ref" : "#/components/schemas/AgentTraceView"
+          },
+          "timeline" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AgentTraceView"
+            }
+          },
+          "tripId" : {
+            "type" : "string"
+          },
+          "runId" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseAgentReplayView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AgentReplayView"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
       },
       "ApiResponseJsonNode" : {
         "type" : "object",

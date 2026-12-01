@@ -21,6 +21,13 @@ export interface AgentItineraryResponse {
   errorCode?: number
 }
 
+export interface AgentReplayView {
+  trace?: AgentTraceView
+  timeline?: AgentTraceView[]
+  tripId?: string
+  runId?: string
+}
+
 export interface AgentRunAcceptedResponse {
   runId: string
   tripId: string
@@ -33,6 +40,20 @@ export interface AgentRunStatusResponse {
   status: string
   errorCode: number
   message: string
+}
+
+export interface AgentTraceView {
+  id?: number
+  tripId?: string
+  runId?: string
+  agentName?: string
+  round?: number
+  status?: string
+  durationMs?: number
+  outputDigest?: string
+  outputText?: string
+  errorMsg?: string
+  createTime?: string
 }
 
 export interface Aggregate {
@@ -56,6 +77,12 @@ export interface ApiResponseAgentItineraryResponse {
   code: number
   message: string
   data: AgentItineraryResponse
+}
+
+export interface ApiResponseAgentReplayView {
+  code: number
+  message: string
+  data: AgentReplayView
 }
 
 export interface ApiResponseAgentRunAcceptedResponse {
@@ -158,6 +185,12 @@ export interface ApiResponseJsonNode {
   code: number
   message: string
   data: JsonNode
+}
+
+export interface ApiResponseListAgentTraceView {
+  code: number
+  message: string
+  data: AgentTraceView[]
 }
 
 export interface ApiResponseListItineraryVersionResponse {

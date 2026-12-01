@@ -58,13 +58,107 @@ def get_city_weather(city: str) -> str:
 
 
 @tool
-def plan_driving_route(origin_lnglat: str, destination_lnglat: str) -> str:
-    """按高德驾车路径计算两点距离、时长与过路费。坐标格式 'lng,lat'。"""
+def geocode_place(name: str, city: str = "") -> str:
+    """把地名/店名/景点名解析成经纬度，用于路径规划前定位。city 传城市名可提高准确率。"""
     try:
-        route = get_amap().driving(origin_lnglat, destination_lnglat)
+        geo = get_amap().geocode(name, city=city or None)
+    except AmapError as exc:
+        return _json({"error": str(exc)})
+    if not geo:
+        return _json({"error": f"未找到地点：{name}"})
+    return _json(
+        {
+            "name": name,
+            "lnglat": geo.get("raw_location"),
+            "address": geo.get("formatted_address"),
+            "city": geo.get("city"),
+            "adcode": geo.get("adcode"),
+        }
+    )
+
+
+@tool
+def plan_driving_route(
+    origin_lnglat: str,
+    destination_lnglat: str,
+    strategy: int = 32,
+    alternative_route: int = 0,
+) -> str:
+    """驾车路径规划：两点之间开车的距离、耗时、过路费、红绿灯数与分步指引。
+
+    坐标格式 'lng,lat'。strategy 32 为高德推荐（0 速度优先 / 1 费用优先 / 2 常规最快 /
+    33 躲避拥堵 / 35 不走高速 …）；alternative_route 填 1~3 可返回多方案。
+    """
+    try:
+        route = get_amap().driving_v5(
+            origin_lnglat, destination_lnglat, strategy=strategy, alternative_route=alternative_route
+        )
     except AmapError as exc:
         return _json({"error": str(exc)})
     return _json(route or {"error": "无可用路线"})
+
+
+@tool
+def plan_walking_route(origin_lnglat: str, destination_lnglat: str) -> str:
+    """步行路径规划：两点之间步行的距离、耗时与分步指引。坐标格式 'lng,lat'。"""
+    try:
+        route = get_amap().walking_v5(origin_lnglat, destination_lnglat)
+    except AmapError as exc:
+        return _json({"error": str(exc)})
+    return _json(route or {"error": "无可用步行路线"})
+
+
+@tool
+def plan_bicycling_route(origin_lnglat: str, destination_lnglat: str) -> str:
+    """骑行（自行车）路径规划：两点之间骑行的距离、耗时与分步指引。坐标格式 'lng,lat'。"""
+    try:
+        route = get_amap().bicycling_v5(origin_lnglat, destination_lnglat)
+    except AmapError as exc:
+        return _json({"error": str(exc)})
+    return _json(route or {"error": "无可用骑行路线"})
+
+
+@tool
+def plan_electrobike_route(origin_lnglat: str, destination_lnglat: str) -> str:
+    """电动车路径规划：两点之间骑电动车的距离、耗时与分步指引。坐标格式 'lng,lat'。"""
+    try:
+        route = get_amap().electrobike_v5(origin_lnglat, destination_lnglat)
+    except AmapError as exc:
+        return _json({"error": str(exc)})
+    return _json(route or {"error": "无可用电动车路线"})
+
+
+@tool
+def plan_transit_route(
+    origin_lnglat: str,
+    destination_lnglat: str,
+    city: str,
+    destination_city: str = "",
+    strategy: int = 0,
+) -> str:
+    """公交/地铁路径规划：两点之间的乘车方案（线路名、上下车站、票价、步行接驳与总耗时）。
+
+    city / destination_city 传中文城市名（同城只填 city）；strategy 0 推荐、1 最经济、
+    2 最少换乘、3 最少步行。坐标格式 'lng,lat'。
+    """
+    try:
+        amap = get_amap()
+        city_code = amap.citycode(city)
+        if not city_code:
+            return _json({"error": f"未解析到城市编码：{city}"})
+        dest_code = city_code
+        if destination_city and destination_city != city:
+            dest_code = amap.citycode(destination_city) or city_code
+        route = amap.transit_v5(
+            origin_lnglat,
+            destination_lnglat,
+            city_code,
+            city2=dest_code,
+            strategy=strategy,
+        )
+    except AmapError as exc:
+        return _json({"error": str(exc)})
+    return _json(route or {"error": "无可用公交方案"})
 
 
 @tool
@@ -114,7 +208,12 @@ TOOLS = [
     search_attractions,
     search_hotels,
     get_city_weather,
+    geocode_place,
     plan_driving_route,
+    plan_walking_route,
+    plan_bicycling_route,
+    plan_electrobike_route,
+    plan_transit_route,
     estimate_long_transport,
     search_train_tickets,
     collect_city_info,

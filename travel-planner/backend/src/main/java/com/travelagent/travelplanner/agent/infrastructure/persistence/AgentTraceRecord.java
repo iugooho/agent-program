@@ -9,7 +9,8 @@ import com.baomidou.mybatisplus.annotation.TableName;
 /**
  * {@code agent_traces} 的一行：一个 Agent 在某一轮的一次执行记录。
  *
- * <p>表结构见 {@code db/migration/V2__agent_module.sql}。唯一键是
+ * <p>表结构见 {@code db/migration/V17__agent_module.sql}，正文列由
+ * {@code V21__agent_trace_output_text.sql} 补上。唯一键是
  * {@code (run_id, agent_name, round)}，所以同一 Agent 同一轮重复到达的事件不会写两行——
  * 幂等靠数据库约束，不靠 Java 内存去重。</p>
  */
@@ -40,6 +41,9 @@ public class AgentTraceRecord {
 
     /** 输出摘要，用于比对两次运行是否产出了同样的东西。 */
     private String outputDigest;
+
+    /** 输出正文摘要，调试台回放时看这一次到底产出了什么，最多 1000 字符。 */
+    private String outputText;
 
     /** 错误或降级原因，最多 512 字符。 */
     private String errorMsg;
@@ -111,10 +115,17 @@ public class AgentTraceRecord {
         this.outputDigest = outputDigest;
     }
 
+    public String getOutputText() {
+        return outputText;
+    }
+
+    public void setOutputText(String outputText) {
+        this.outputText = outputText;
+    }
+
     public String getErrorMsg() {
         return errorMsg;
     }
-
     public void setErrorMsg(String errorMsg) {
         this.errorMsg = errorMsg;
     }

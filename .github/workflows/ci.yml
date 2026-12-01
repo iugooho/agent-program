@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # main 是主干，hbtest / merge/integration 是团队集成分支：推送即跑，避免"合并了才发现红"
+    branches: [main, hbtest, 'merge/integration']
   pull_request:
 
 permissions:
@@ -108,12 +109,12 @@ jobs:
       - name: mvn clean verify -Pquality
         run: mvn -B clean verify -Pquality
 
-  agent-service:
-    name: 智能体服务 · Pytest + 冒烟
+  agent-core:
+    name: 智能体服务 · Pytest + 探活
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: travel-planner/agent_service
+        working-directory: travel-planner/agent_core
     steps:
       - uses: actions/checkout@v4
 
@@ -122,17 +123,42 @@ jobs:
         with:
           python-version: '3.12'
           cache: pip
-          cache-dependency-path: travel-planner/agent_service/pyproject.toml
+          cache-dependency-path: travel-planner/agent_core/requirements-dev.txt
 
       - name: 安装依赖
-        # 不装 checkpoint-sqlite：CI 只跑 memory checkpoint，少一个编译依赖
-        run: pip install -e ".[dev]"
+        # 运行时依赖在 requirements.txt，pytest 等开发依赖在 requirements-dev.txt
+        run: pip install -r requirements-dev.txt
 
       - name: Pytest
-        # 无 DEEPSEEK_API_KEY 时全线走规则降级，测试本来就是按降级路径写的
-        run: python -m pytest
+        # 全部用例都是离线用例（monkeypatch 回放固定报文），不需要 DEEPSEEK_API_KEY / AMAP_API_KEY
+        run: python -m pytest -q
 
-      - name: CLI 冒烟
-        # 这条需求字段齐（目的地/天数/人数都有），能一路跑到 writer 出稿；
-        # 缺字段的需求会停在 clarify 等人回答，不适合做冒烟
-        run: python -m agent_service.cli "从成都去西安玩4天，两个人，预算5000，想看兵马俑" --json > /dev/null
+      - name: 导入与工具注册表探针
+        # 防止"能导入但工具没注册"的静默退化：TOOLS 数量低于预期直接失败
+        run: |
+          python - <<'PY'
+          import server  # noqa: F401  HTTP 外壳可导入
+          from app.engine import create_engine  # noqa: F401
+          from app.tools.registry import TOOLS
+          names = sorted({tool.name for tool in TOOLS})
+          print(f"tools={len(names)}: {', '.join(names)}")
+          assert len(names) >= 12, f"工具数量异常：{len(names)}"
+          PY
+
+      - name: 服务探活
+        # 用占位密钥启动（不发起任何外部请求），只验证 /healthz 能起来
+        env:
+          DEEPSEEK_API_KEY: ci-placeholder-key-not-used
+          AMAP_API_KEY: ci-placeholder-key-not-used
+        run: |
+          python -m uvicorn server:app --host 127.0.0.1 --port 8100 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8100/healthz; then
+              echo
+              echo "healthz OK"
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::/healthz 30 秒内未就绪"
+          exit 1

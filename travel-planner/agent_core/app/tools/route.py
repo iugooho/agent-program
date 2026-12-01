@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.tools import local_route
 from app.utils.geo import haversine_km, parse_location
 
 PERIOD_START = {
@@ -43,10 +44,16 @@ def default_duration(poi: dict[str, Any]) -> int:
 
 
 def local_leg(prev: tuple[float, float] | None, poi: dict[str, Any], people: int, travel_type: str) -> dict[str, Any]:
-    """生成两点之间的市内交通说明与耗时。"""
+    """生成两点之间的市内交通说明与耗时。
+
+    优先用 `local_route` 里预取的实测段（高德路径 2.0），没有命中再退回几何估算。
+    """
     point = poi.get("location")
     if not prev or not point:
         return {"km": 0.0, "minutes": 0, "cost": 0.0, "text": "按导航前往"}
+    measured = local_route.lookup(prev, point)
+    if measured:
+        return dict(measured)
     km = haversine_km(prev, point)
     if travel_type == "自驾":
         minutes = int(km / 30 * 60) + 8
@@ -99,6 +106,7 @@ def schedule_period(
                 "address": poi.get("address", ""),
                 "duration_min": duration,
                 "transport": leg["text"] if index > 0 or period != "上午" else f"从酒店出发，{leg['text']}",
+                "transport_cost": round(float(leg.get("cost") or 0), 0),
                 "cost": round(float(poi.get("ticket") or 0) * people, 0),
                 "tips": _poi_tip(poi),
                 "indoor": bool(poi.get("indoor")) if poi.get("indoor") is not None else None,
@@ -154,7 +162,11 @@ def build_day_activities(
 
     transport_cost = 0.0
     for act in ordered:
-        # 交通费按段估算，这里只统计打车段
+        # 交通费优先用分段成本字段（实测段带真实票价），老数据再回退到文本解析
+        direct = act.get("transport_cost")
+        if direct is not None:
+            transport_cost += float(direct or 0)
+            continue
         text = act.get("transport", "")
         if "约 ¥" in text:
             try:

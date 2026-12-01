@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
+import time
 from datetime import datetime
 from functools import lru_cache
 from pathlib import Path
@@ -149,10 +151,16 @@ class TripPlannerEngine:
     # ------------------------------------------------------------------ 执行
     def _run(self, payload: dict[str, Any]) -> dict[str, Any]:
         nodes: list[str] = []
+        rounds: dict[str, int] = {}
+        # stream_mode="updates" 每吐一个 chunk 就代表一个节点跑完了，
+        # 所以"这个节点的耗时"= 本 chunk 到达 - 上一个 chunk 到达（首个节点从上一次开始算）
+        last_arrived = time.perf_counter()
         try:
             for chunk in self.graph.stream(payload, self._config(), stream_mode="updates"):
+                arrived = time.perf_counter()
                 for node, update in chunk.items():
                     nodes.append(node)
+                    rounds[node] = rounds.get(node, 0) + 1
                     if self.on_event:
                         self.on_event("step.start", node)
                     if isinstance(update, dict):
@@ -161,6 +169,14 @@ class TripPlannerEngine:
                                 self.console.print(Text(str(line), style="dim"))
                     if self.on_event:
                         self.on_event("step.end", node)
+                        # 轨迹表认的是 agent.result：它带 status/ms/digest/reason，
+                        # step.end 只有节点名，落不了库
+                        self.on_event(
+                            "agent.result",
+                            node,
+                            self._result_of(update, rounds[node], arrived - last_arrived),
+                        )
+                last_arrived = arrived
         except Exception as exc:  # noqa: BLE001
             if self.echo:
                 self.console.print(Text(f"[engine] 执行出错：{exc}", style="bold red"))
@@ -174,6 +190,28 @@ class TripPlannerEngine:
         except Exception:
             pass
         return state
+
+    def _result_of(self, update: Any, round_no: int, seconds: float) -> dict[str, Any]:
+        """把一个节点的产出压成轨迹字段：状态、耗时、输出指纹和可读摘要。"""
+        data = update if isinstance(update, dict) else {}
+        status = "ok"
+        reason = ""
+        if data.get("error"):
+            status, reason = "error", str(data.get("error"))
+        elif data.get("degraded"):
+            status, reason = "degraded", str(data.get("degraded_reason") or data.get("reason") or "")
+        try:
+            raw = json.dumps(data, ensure_ascii=False, sort_keys=True, default=str)
+        except (TypeError, ValueError):
+            raw = str(data)
+        return {
+            "round": round_no,
+            "status": status,
+            "reason": reason[:512],
+            "ms": max(0, int(seconds * 1000)),
+            "digest": hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16],
+            "output": raw[:480],
+        }
 
     def _persist(self, state: dict[str, Any]) -> dict[str, Any]:
         markdown = state.get("final_markdown") or ""

@@ -243,6 +243,203 @@ class AmapClient:
             )
         return out
 
+    # ------------------------------------------------------------------
+    # 路径规划 2.0（v5）：驾车 / 步行 / 骑行 / 电动车 / 公交
+    # 与上面的 v3 老接口并存：v3 只给"两点距离"做里程估算，
+    # v5 带 cost（耗时、过路费、打车费）、多方案与分步指引，供智能体回答"怎么走"。
+    # ------------------------------------------------------------------
+    V5_ROUTE = {
+        "driving": "/v5/direction/driving",
+        "walking": "/v5/direction/walking",
+        "bicycling": "/v5/direction/bicycling",
+        "electrobike": "/v5/direction/electrobike",
+    }
+
+    def citycode(self, city_name: str) -> str | None:
+        """城市名 -> 高德 citycode（公交路径规划必填，如成都 028）。"""
+        data = self._get(
+            "/v3/config/district",
+            {"keywords": city_name, "subdistrict": 0, "extensions": "base"},
+            "geo",
+            TTL["geo"],
+        )
+        districts = data.get("districts") or []
+        if not districts:
+            return None
+        code = str(districts[0].get("citycode") or "").strip()
+        return code or None
+
+    def _route_v5(
+        self,
+        mode: str,
+        origin: str,
+        destination: str,
+        extra: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        params: dict[str, Any] = {
+            "origin": origin,
+            "destination": destination,
+            "show_fields": "cost",
+        }
+        params.update(extra or {})
+        return self._get(self.V5_ROUTE[mode], params, "route", TTL["route"])
+
+    @staticmethod
+    def _path_summary(path: dict[str, Any]) -> dict[str, Any]:
+        """把 v5 的一条方案压成智能体能直接读的摘要。"""
+        cost = path.get("cost") or {}
+        distance = _num(path.get("distance")) or 0.0
+        duration = _num(cost.get("duration")) or _num(path.get("duration")) or 0.0
+        steps = []
+        for step in (path.get("steps") or [])[:8]:
+            step_cost = step.get("cost") or {}
+            steps.append(
+                {
+                    "instruction": step.get("instruction"),
+                    "road": step.get("road_name") or step.get("road") or "",
+                    "distance_m": _num(step.get("step_distance")),
+                    "duration_s": _num(step_cost.get("duration")),
+                    "action": (step.get("navi") or {}).get("action") or "",
+                }
+            )
+        return {
+            "distance_km": round(distance / 1000, 1),
+            "duration_min": int(round(duration / 60)),
+            "tolls": _num(cost.get("tolls")),
+            "traffic_lights": _num(cost.get("traffic_lights")),
+            "steps": steps,
+        }
+
+    def _two_point_route(
+        self,
+        mode: str,
+        origin: str,
+        destination: str,
+        extra: dict[str, Any] | None = None,
+    ) -> dict[str, Any] | None:
+        data = self._route_v5(mode, origin, destination, extra)
+        route = data.get("route") or {}
+        paths = route.get("paths") or []
+        if not paths:
+            return None
+        return {
+            "mode": mode,
+            "origin": route.get("origin"),
+            "destination": route.get("destination"),
+            "taxi_cost": _num(route.get("taxi_cost")),
+            "path_count": len(paths),
+            "best": self._path_summary(paths[0]),
+            "paths": [self._path_summary(p) for p in paths[:3]],
+        }
+
+    def driving_v5(
+        self,
+        origin: str,
+        destination: str,
+        strategy: int = 32,
+        alternative_route: int = 0,
+    ) -> dict[str, Any] | None:
+        """驾车路径 2.0。strategy 32 为高德推荐，alternative_route 1~3 返回多方案。"""
+        extra: dict[str, Any] = {"strategy": int(strategy)}
+        if alternative_route:
+            extra["alternative_route"] = int(alternative_route)
+        result = self._two_point_route("driving", origin, destination, extra)
+        if result:
+            result["mode"] = "驾车"
+        return result
+
+    def walking_v5(self, origin: str, destination: str) -> dict[str, Any] | None:
+        """步行路径 2.0。"""
+        result = self._two_point_route("walking", origin, destination)
+        if result:
+            result["mode"] = "步行"
+        return result
+
+    def bicycling_v5(self, origin: str, destination: str) -> dict[str, Any] | None:
+        """骑行（自行车）路径 2.0。"""
+        result = self._two_point_route("bicycling", origin, destination)
+        if result:
+            result["mode"] = "骑行"
+        return result
+
+    def electrobike_v5(self, origin: str, destination: str) -> dict[str, Any] | None:
+        """电动车路径 2.0。"""
+        result = self._two_point_route("electrobike", origin, destination)
+        if result:
+            result["mode"] = "电动车"
+        return result
+
+    def transit_v5(
+        self,
+        origin: str,
+        destination: str,
+        city1: str,
+        city2: str | None = None,
+        strategy: int = 0,
+    ) -> dict[str, Any] | None:
+        """公交路径 2.0（含地铁、步行接驳）。city1/city2 为 citycode。"""
+        data = self._get(
+            "/v5/direction/transit/integrated",
+            {
+                "origin": origin,
+                "destination": destination,
+                "city1": city1,
+                "city2": city2 or city1,
+                "strategy": int(strategy),
+                "show_fields": "cost",
+            },
+            "route",
+            TTL["route"],
+        )
+        route = data.get("route") or {}
+        transits = route.get("transits") or []
+        options = []
+        for transit in transits[:3]:
+            cost = transit.get("cost") or {}
+            legs = []
+            for segment in transit.get("segments") or []:
+                walking = segment.get("walking") or {}
+                lines = (segment.get("bus") or {}).get("buslines") or []
+                if lines:
+                    line = lines[0]
+                    legs.append(
+                        {
+                            "type": "bus",
+                            "line": line.get("name"),
+                            "departure_stop": (line.get("departure_stop") or {}).get("name"),
+                            "arrival_stop": (line.get("arrival_stop") or {}).get("name"),
+                            "stops": _num(line.get("via_num")),
+                        }
+                    )
+                elif walking:
+                    walk_cost = walking.get("cost") or {}
+                    legs.append(
+                        {
+                            "type": "walk",
+                            "distance_m": _num(walking.get("distance")),
+                            "duration_min": int(round((_num(walk_cost.get("duration")) or 0) / 60)),
+                        }
+                    )
+            options.append(
+                {
+                    "distance_km": round((_num(transit.get("distance")) or 0) / 1000, 1),
+                    "duration_min": int(round((_num(cost.get("duration")) or 0) / 60)),
+                    "walking_m": _num(transit.get("walking_distance")),
+                    "fare_yuan": _num(cost.get("transit_fee")),
+                    "legs": legs,
+                }
+            )
+        if not options:
+            return None
+        return {
+            "mode": "公交/地铁",
+            "city1": city1,
+            "city2": city2 or city1,
+            "option_count": len(options),
+            "best": options[0],
+            "options": options,
+        }
+
 
 # ----------------------------------------------------------------------
 def normalize_poi(raw: dict[str, Any], city: str = "") -> dict[str, Any] | None:

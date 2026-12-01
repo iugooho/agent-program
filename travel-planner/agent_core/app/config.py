@@ -39,6 +39,13 @@ class Settings:
     default_origin: str = os.getenv("DEFAULT_ORIGIN", "成都")
     max_revisions: int = int(os.getenv("MAX_REVISIONS", "2"))
     request_timeout: float = float(os.getenv("REQUEST_TIMEOUT", "25"))
+    # 市内交通是否用高德路径 2.0 实测覆盖估算（关掉则全部走纯几何估算）
+    precise_route_enabled: bool = os.getenv("PRECISE_LOCAL_ROUTE", "1").strip().lower() not in (
+        "0",
+        "false",
+        "off",
+        "no",
+    )
 
     # 路径
     base_dir: Path = BASE_DIR

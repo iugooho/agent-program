@@ -97,6 +97,18 @@ flowchart TD
 
 状态由 LangGraph `TripState` 传递，`InMemorySaver` + `thread_id` 支持多轮；`/new` 会切换新线程。
 
+工具集与工具调用循环：
+
+- 共 12 个工具（`app/tools/registry.py`）：景点/酒店检索、天气、地名解析、驾车/步行/骑行/电动车/公交五类路径规划 2.0、大交通估算、实时车次、城市一键采集。
+- 问答节点（QA）对"怎么走 / 多远 / 打车还是地铁"这类问题会走 `app/agents/tool_loop.py` 的工具循环：模型先挑工具取真实距离与耗时，再组织答案；拿不到数据就退回普通生成，回答不会中断。
+- 排程节点（Planner）对市内 2~12 km 的段用 `app/tools/local_route.py` 实测一次（每天最多 2 段、整份行程最多 4 段），命中后时间轴与交通费用一起用真实值，失败自动回退几何估算。
+
+事件与轨迹（`events.py` + `app/engine.py`）：
+
+- 每个节点跑完会发 `agent.result`，载荷带 `agent / round / status / ms / digest / reason / output`；它是 Java 侧 `agent_traces` 表的**唯一数据源**，调试台靠它显示每个 Agent 的耗时、状态与降级原因。
+- `step.start` / `step.end` 只服务前端进度动画，不带结果信息，落不了库——排查"轨迹表为空"时先看这两类事件的差别。
+- 耗时按相邻 chunk 间隔计算（`stream_mode="updates"` 每吐一个 chunk 即代表一个节点完成），`output` 截断 480 字后入库，全文只留在响应里。
+
 并发与失败处理：
 
 - LLM 调用 3 次重试 + 退避；JSON 解析失败会做修复重试。
@@ -175,6 +187,7 @@ TripPlanner Agent/
 | `DEFAULT_ORIGIN` | 默认出发城市，默认成都 |
 | `MAX_REVISIONS` | 质检-修订最大轮数，默认 2 |
 | `REQUEST_TIMEOUT` | 单次外部请求超时（秒） |
+| `PRECISE_LOCAL_ROUTE` | 市内交通是否用高德路径 2.0 实测覆盖估算，默认 `1`；设为 `0` 则全部走几何估算 |
 
 > 不要把 `.env` 提交到公开仓库；`.gitignore` 已忽略。
 

@@ -189,8 +189,9 @@ def _work(run: Run, text: str, intent: str) -> None:
     run.sink.emit("run.start", {"thread_id": run.thread_id, "intent": intent, "query": text})
     try:
         with lock:
-            def on_step(kind: str, agent: str) -> None:
-                run.sink.emit(kind, {"agent": agent})
+            def on_step(kind: str, agent: str, extra: dict[str, Any] | None = None) -> None:
+                # agent.result 会带 status/ms/digest/reason/output，前端与 Java 轨迹表都按顶层取
+                run.sink.emit(kind, {"agent": agent, **(extra or {})})
 
             engine.on_event = on_step
             state = engine.chat(text, intent=intent)

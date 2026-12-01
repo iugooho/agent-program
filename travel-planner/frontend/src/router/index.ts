@@ -71,6 +71,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, permission: 'admin.rbac.manage' }
   },
   {
+    path: '/admin/agent-trace',
+    name: 'admin-agent-trace',
+    component: () => import('@/views/AgentTraceView.vue'),
+    meta: { requiresAuth: true, permission: 'admin.console.access' }
+  },
+  {
     path: '/403',
     name: 'forbidden',
     component: () => import('@/views/ForbiddenView.vue')

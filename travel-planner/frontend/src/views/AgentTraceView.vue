@@ -1,0 +1,376 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue'
+
+import { fetchTraceReplay, fetchTripTraces } from '@/api/agent'
+import type { AgentReplayView, AgentTraceView } from '@/api/schema'
+
+/** 行程 ID：轨迹表里是 VARCHAR，页面按字符串传。 */
+const tripId = ref('')
+const traces = ref<AgentTraceView[]>([])
+const replay = ref<AgentReplayView | null>(null)
+const selectedId = ref<number | null>(null)
+const loading = ref(false)
+const replayLoading = ref(false)
+const error = ref('')
+
+const totals = computed(() => {
+  const totalMs = traces.value.reduce((sum, item) => sum + (item.durationMs ?? 0), 0)
+  const abnormal = traces.value.filter((item) => (item.status ?? 'ok') !== 'ok').length
+  return { count: traces.value.length, totalMs, abnormal }
+})
+
+const replayTimeline = computed(() => replay.value?.timeline ?? [])
+
+/**
+ * 按行程查轨迹。
+ */
+async function search(): Promise<void> {
+  if (!tripId.value) {
+    return
+  }
+  loading.value = true
+  error.value = ''
+  replay.value = null
+  selectedId.value = null
+  try {
+    traces.value = await fetchTripTraces(tripId.value)
+  } catch (cause) {
+    traces.value = []
+    error.value = cause instanceof Error ? cause.message : '查询轨迹失败'
+  } finally {
+    loading.value = false
+  }
+}
+
+/**
+ * 回放一条轨迹：该条 + 同 run 时间线。
+ *
+ * @param trace 被点击的轨迹
+ */
+async function openReplay(trace: AgentTraceView): Promise<void> {
+  if (trace.id === undefined) {
+    return
+  }
+  selectedId.value = trace.id
+  replayLoading.value = true
+  error.value = ''
+  try {
+    replay.value = await fetchTraceReplay(trace.id)
+  } catch (cause) {
+    replay.value = null
+    error.value = cause instanceof Error ? cause.message : '回放轨迹失败'
+  } finally {
+    replayLoading.value = false
+  }
+}
+
+/**
+ * 时间戳转本地可读文本。
+ *
+ * @param value 后端时间串
+ */
+function formatTime(value?: string): string {
+  if (!value) {
+    return '—'
+  }
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleString()
+}
+
+/**
+ * 状态样式：降级与失败要一眼区分。
+ *
+ * @param status 轨迹状态
+ */
+function statusClass(status?: string): string {
+  if (status === 'ok') {
+    return 'badge ok'
+  }
+  return status === 'degraded' ? 'badge warn' : 'badge bad'
+}
+</script>
+
+<template>
+  <section class="trace-page">
+    <header class="hero">
+      <p class="eyebrow">AGENT TRACE</p>
+      <h1>智能体调试台</h1>
+      <p class="intro">
+        按行程查看每个 Agent 的耗时、状态与降级原因；点开一条即可回放它所在 run 的完整时间线。
+      </p>
+      <form class="query" @submit.prevent="search">
+        <input v-model.trim="tripId" placeholder="输入行程 ID（tripId）" aria-label="行程 ID" />
+        <button type="submit" :disabled="loading || !tripId">
+          {{ loading ? '查询中…' : '查询轨迹' }}
+        </button>
+      </form>
+      <p v-if="error" class="error" role="alert">{{ error }}</p>
+    </header>
+
+    <section v-if="traces.length > 0" class="summary">
+      <span>{{ totals.count }} 条轨迹</span>
+      <span>累计 {{ totals.totalMs }} ms</span>
+      <span :class="{ abnormal: totals.abnormal > 0 }">异常 {{ totals.abnormal }} 条</span>
+    </section>
+
+    <div v-if="loading" class="hint">正在读取轨迹…</div>
+    <div v-else-if="!traces.length && !error" class="hint">
+      还没有查询结果：输入行程 ID 后点“查询轨迹”。
+    </div>
+
+    <div v-if="traces.length" class="layout">
+      <ol class="timeline">
+        <li v-for="trace in traces" :key="trace.id">
+          <button
+            type="button"
+            class="trace-card"
+            :class="{ selected: trace.id === selectedId }"
+            @click="openReplay(trace)"
+          >
+            <span class="row">
+              <strong>{{ trace.agentName ?? '未知 Agent' }}</strong>
+              <span :class="statusClass(trace.status)">{{ trace.status ?? 'ok' }}</span>
+            </span>
+            <span class="meta">
+              第 {{ trace.round ?? 1 }} 轮 · {{ trace.durationMs ?? 0 }} ms ·
+              {{ formatTime(trace.createTime) }}
+            </span>
+            <span v-if="trace.errorMsg" class="reason">{{ trace.errorMsg }}</span>
+          </button>
+        </li>
+      </ol>
+
+      <aside class="replay">
+        <div v-if="replayLoading" class="hint">正在回放…</div>
+        <template v-else-if="replay">
+          <header class="replay-head">
+            <p class="eyebrow">REPLAY</p>
+            <h2>{{ replay.trace?.agentName ?? '轨迹' }} · run {{ replay.runId ?? '—' }}</h2>
+            <p class="meta">
+              指纹 {{ replay.trace?.outputDigest || '—' }} · 耗时
+              {{ replay.trace?.durationMs ?? 0 }} ms
+            </p>
+          </header>
+          <p v-if="replay.trace?.errorMsg" class="reason">{{ replay.trace?.errorMsg }}</p>
+          <h3>这一步的输出</h3>
+          <pre class="output">{{ replay.trace?.outputText || '（没有记录到输出正文）' }}</pre>
+          <h3>同一次运行的时间线</h3>
+          <ol class="mini">
+            <li v-for="item in replayTimeline" :key="item.id">
+              <span :class="statusClass(item.status)">{{ item.status ?? 'ok' }}</span>
+              <span class="name">{{ item.agentName ?? '未知 Agent' }}</span>
+              <span class="meta">{{ item.durationMs ?? 0 }} ms</span>
+            </li>
+          </ol>
+        </template>
+        <div v-else class="hint">点击左侧任意一条轨迹查看回放。</div>
+      </aside>
+    </div>
+  </section>
+</template>
+
+<style scoped>
+.trace-page {
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 32px 20px 64px;
+}
+
+.hero h1 {
+  margin: 6px 0 8px;
+  font-size: 24px;
+}
+
+.eyebrow {
+  margin: 0;
+  font-size: 12px;
+  letter-spacing: 0.18em;
+  color: #6b7280;
+}
+
+.intro {
+  margin: 0 0 16px;
+  color: #4b5563;
+  line-height: 1.6;
+}
+
+.query {
+  display: flex;
+  gap: 8px;
+  max-width: 520px;
+}
+
+.query input {
+  flex: 1;
+  padding: 10px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  font-size: 14px;
+}
+
+.query button {
+  padding: 10px 18px;
+  border: none;
+  border-radius: 8px;
+  background: #1f6feb;
+  color: #fff;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.query button:disabled {
+  background: #9ca3af;
+  cursor: not-allowed;
+}
+
+.error {
+  margin-top: 10px;
+  color: #b91c1c;
+}
+
+.summary {
+  display: flex;
+  gap: 18px;
+  margin: 18px 0 8px;
+  font-size: 13px;
+  color: #374151;
+}
+
+.summary .abnormal {
+  color: #b45309;
+  font-weight: 600;
+}
+
+.hint {
+  margin-top: 14px;
+  color: #6b7280;
+  font-size: 14px;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+  gap: 20px;
+  margin-top: 14px;
+}
+
+.timeline,
+.mini {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.timeline li + li {
+  margin-top: 10px;
+}
+
+.trace-card {
+  display: block;
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.trace-card.selected {
+  border-color: #1f6feb;
+  box-shadow: 0 0 0 2px rgb(31 111 235 / 12%);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.meta {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.reason {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: #b45309;
+}
+
+.badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12px;
+}
+
+.badge.ok {
+  background: #ecfdf5;
+  color: #047857;
+}
+
+.badge.warn {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.badge.bad {
+  background: #fef2f2;
+  color: #b91c1c;
+}
+
+.replay {
+  padding: 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fafafa;
+}
+
+.replay-head h2 {
+  margin: 4px 0 0;
+  font-size: 16px;
+}
+
+.replay h3 {
+  margin: 16px 0 8px;
+  font-size: 13px;
+  color: #374151;
+}
+
+.output {
+  max-height: 260px;
+  margin: 0;
+  padding: 12px;
+  overflow: auto;
+  border-radius: 8px;
+  background: #111827;
+  color: #e5e7eb;
+  font-size: 12px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-all;
+}
+
+.mini li {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 0;
+  font-size: 13px;
+  border-bottom: 1px dashed #e5e7eb;
+}
+
+.mini .name {
+  flex: 1;
+}
+
+@media (max-width: 860px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+}
+</style>

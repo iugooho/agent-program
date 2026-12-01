@@ -1,0 +1,5 @@
+# 开发与 CI 专用依赖（运行时不装这些）
+# 用法：pip install -r requirements-dev.txt
+-r requirements.txt
+
+pytest>=8.0.0

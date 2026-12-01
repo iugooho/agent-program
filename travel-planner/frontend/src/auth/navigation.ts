@@ -44,6 +44,12 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     requiresAuth: true
   },
   { label: '权限分配', to: '/admin/rbac', permission: 'admin.rbac.manage', requiresAuth: true },
+  {
+    label: '智能体调试',
+    to: '/admin/agent-trace',
+    permission: 'admin.console.access',
+    requiresAuth: true
+  },
   { label: 'Demo', to: '/demo', requiresAuth: true }
 ]
 

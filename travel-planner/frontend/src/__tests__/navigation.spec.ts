@@ -9,7 +9,8 @@ function guardOf(permissions: string[], authenticated = true): NavigationGuard {
     authenticated,
     can: (code) => codes.has(code),
     canAccessModule: (moduleKey) =>
-      codes.has(`catalog.${moduleKey}`) || [...codes].some((code) => code.startsWith(`${moduleKey}.`))
+      codes.has(`catalog.${moduleKey}`) ||
+      [...codes].some((code) => code.startsWith(`${moduleKey}.`))
   }
 }
 
@@ -61,7 +62,9 @@ describe('导航按权限隐藏', () => {
   })
 
   it('没有行程模块授权时行程入口整块隐藏', () => {
-    const codes = USER_PERMISSIONS.filter((code) => !code.startsWith('trip') && code !== 'catalog.trip')
+    const codes = USER_PERMISSIONS.filter(
+      (code) => !code.startsWith('trip') && code !== 'catalog.trip'
+    )
     const labels = visibleNavigation(NAVIGATION_ITEMS, guardOf(codes)).map((item) => item.label)
     expect(labels).not.toContain('行程规划')
     expect(labels).not.toContain('智能规划')
@@ -81,6 +84,7 @@ describe('导航按权限隐藏', () => {
       '运营配置',
       '权限验证',
       '权限分配',
+      '智能体调试',
       'Demo'
     ])
   })

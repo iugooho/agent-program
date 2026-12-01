@@ -40,6 +40,9 @@ public class AgentTraceService {
     /** agent_name 列宽。 */
     private static final int MAX_AGENT_LEN = 64;
 
+    /** output_text 列宽。 */
+    private static final int MAX_OUTPUT_LEN = 1000;
+
     private final AgentTraceMapper agentTraceMapper;
 
     /**
@@ -78,6 +81,8 @@ public class AgentTraceService {
         record.setStatus(cut(statusOf(event), 16));
         record.setDurationMs(Math.max(0, intOf(event.get("ms"), 0)));
         record.setOutputDigest(cut(text(event.get("digest")), MAX_DIGEST_LEN));
+        // 正文只留摘要：调试台看得懂"这一步产出了什么"就够，整份 draft 进库会把表撑爆
+        record.setOutputText(cut(text(event.get("output")), MAX_OUTPUT_LEN));
         // degraded 也算"没干净完成"，把原因留下，否则排查时只看到 status 看不出为什么
         record.setErrorMsg(cut(text(event.get("reason")), MAX_ERROR_LEN));
 
@@ -114,6 +119,48 @@ public class AgentTraceService {
     }
 
     /**
+     * 查一个行程的全部轨迹，按写入顺序返回。
+     *
+     * <p>调试台按"行程"看，而不是按 run：同一次规划的续跑会换 runId，
+     * 但用户关心的是"这趟行程被智能体折腾了几轮"。表上有 {@code idx_trace_trip} 支撑。</p>
+     *
+     * @param tripId 行程标识
+     * @return 轨迹视图列表；行程没有轨迹时为空列表
+     */
+    public List<AgentTraceView> listByTrip(String tripId) {
+        if (tripId == null || tripId.isBlank()) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "tripId 不能为空");
+        }
+        return agentTraceMapper.selectList(new QueryWrapper<AgentTraceRecord>()
+                        .eq("trip_id", tripId)
+                        .orderByAsc("create_time")
+                        .orderByAsc("id"))
+                .stream()
+                .map(this::toView)
+                .toList();
+    }
+
+    /**
+     * 回放一条轨迹：给出这一条本身，外加它所在 run 的完整时间线。
+     *
+     * <p>"回放"不是重跑模型（重跑会再花一次 token，且输入早已变化），而是把当时
+     * 每个 Agent 的耗时、状态、降级原因和输出摘要按原顺序摆出来，让人复盘"哪一步慢、哪一步降级"。</p>
+     *
+     * @param traceId 轨迹主键
+     * @return 回放视图（目标轨迹 + 同 run 时间线）
+     */
+    public AgentReplayView replay(long traceId) {
+        AgentTraceRecord target = agentTraceMapper.selectById(traceId);
+        if (target == null) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "轨迹不存在");
+        }
+        List<AgentTraceView> timeline = target.getRunId() == null
+                ? List.of(toView(target))
+                : listByRun(target.getRunId());
+        return new AgentReplayView(toView(target), timeline, text(target.getTripId()), text(target.getRunId()));
+    }
+
+    /**
      * 实体转视图，把 null 归一成空串。
      *
      * @param record 实体
@@ -121,11 +168,15 @@ public class AgentTraceService {
      */
     private AgentTraceView toView(AgentTraceRecord record) {
         return new AgentTraceView(
+                record.getId(),
+                record.getTripId() == null ? "" : record.getTripId(),
+                record.getRunId() == null ? "" : record.getRunId(),
                 record.getAgentName(),
                 record.getRound() == null ? 0 : record.getRound(),
                 record.getStatus() == null ? "" : record.getStatus(),
                 record.getDurationMs() == null ? 0 : record.getDurationMs(),
                 record.getOutputDigest() == null ? "" : record.getOutputDigest(),
+                record.getOutputText() == null ? "" : record.getOutputText(),
                 record.getErrorMsg() == null ? "" : record.getErrorMsg(),
                 record.getCreateTime());
     }
@@ -184,23 +235,48 @@ public class AgentTraceService {
     }
 
     /**
-     * 轨迹视图：调试台只需要这七个字段，别把整行实体扔出去。
+     * 轨迹视图：调试台需要的字段，别把整行实体扔出去。
      *
+     * <p>{@code id} 是回放接口的入参（traceId），{@code outputText} 是那一步的输出摘要正文。</p>
+     *
+     * @param id 轨迹主键（traceId）
+     * @param tripId 行程标识
+     * @param runId run 标识
      * @param agentName Agent 名
      * @param round 轮次
      * @param status 状态
      * @param durationMs 耗时毫秒
-     * @param outputDigest 输出摘要
+     * @param outputDigest 输出指纹
+     * @param outputText 输出摘要正文
      * @param errorMsg 错误或降级原因
      * @param createTime 写入时间
      */
     public record AgentTraceView(
+            @JsonProperty("id") Long id,
+            @JsonProperty("tripId") String tripId,
+            @JsonProperty("runId") String runId,
             @JsonProperty("agentName") String agentName,
             @JsonProperty("round") int round,
             @JsonProperty("status") String status,
             @JsonProperty("durationMs") int durationMs,
             @JsonProperty("outputDigest") String outputDigest,
+            @JsonProperty("outputText") String outputText,
             @JsonProperty("errorMsg") String errorMsg,
             @JsonProperty("createTime") LocalDateTime createTime) {
+    }
+
+    /**
+     * 回放视图：一条目标轨迹 + 它所在 run 的完整时间线。
+     *
+     * @param trace 目标轨迹
+     * @param timeline 同 run 的全部轨迹，按写入顺序
+     * @param tripId 行程标识
+     * @param runId run 标识
+     */
+    public record AgentReplayView(
+            @JsonProperty("trace") AgentTraceView trace,
+            @JsonProperty("timeline") List<AgentTraceView> timeline,
+            @JsonProperty("tripId") String tripId,
+            @JsonProperty("runId") String runId) {
     }
 }

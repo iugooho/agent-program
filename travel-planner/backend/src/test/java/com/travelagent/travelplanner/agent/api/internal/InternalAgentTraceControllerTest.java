@@ -19,7 +19,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
-
+
 import com.travelagent.travelplanner.support.WebMvcSecurityTestSupport;
 /**
  * 轨迹回放接口：按 run 返回一串按写入顺序排列的记录。
@@ -38,14 +38,18 @@ class InternalAgentTraceControllerTest extends WebMvcSecurityTestSupport {
     @DisplayName("返回轨迹列表与关键字段")
     void returnsTraceList() throws Exception {
         when(agentTraceService.listByRun(eq("run-1"))).thenReturn(List.of(
-                new AgentTraceView("requirement", 1, "ok", 12, "abc123", "", LocalDateTime.now()),
-                new AgentTraceView("risk", 2, "degraded", 30, "def456", "天气源超时", LocalDateTime.now())));
+                new AgentTraceView(1L, "trip-1", "run-1", "intake", 1, "ok", 12,
+                        "abc123", "{\"intent\":\"plan\"}", "", LocalDateTime.now()),
+                new AgentTraceView(2L, "trip-1", "run-1", "critic", 2, "degraded", 30,
+                        "def456", "{\"score\":58}", "天气源超时", LocalDateTime.now())));
 
         mockMvc.perform(get("/internal/v1/agent/runs/run-1/traces"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.length()").value(2))
-                .andExpect(jsonPath("$.data[0].agentName").value("requirement"))
+                .andExpect(jsonPath("$.data[0].id").value(1))
+                .andExpect(jsonPath("$.data[0].agentName").value("intake"))
+                .andExpect(jsonPath("$.data[0].outputText").value("{\"intent\":\"plan\"}"))
                 .andExpect(jsonPath("$.data[1].status").value("degraded"))
                 .andExpect(jsonPath("$.data[1].errorMsg").value("天气源超时"));
     }
