@@ -1,11 +1,14 @@
+# 本地一键起环境：clone 下来直接 docker compose up -d 就能跑，不强制先建 .env。
+# 下面的口令和密钥都给了仅用于本地演示的默认值，生产部署请用 .env 覆盖（见 .env.example），
+# 别把默认口令带上线。
 services:
   mysql:
     image: mysql:8.0
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Set MYSQL_ROOT_PASSWORD in .env}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-travelplanner-root}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-travel}
       MYSQL_USER: ${MYSQL_USER:-travel}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-travelplanner}
       TZ: Asia/Shanghai
     command:
       - --character-set-server=utf8mb4
@@ -24,13 +27,13 @@ services:
   redis:
     image: redis:7-alpine
     environment:
-      REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-travelplanner-redis}
     command:
       - redis-server
       - --appendonly
       - "yes"
       - --requirepass
-      - ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      - ${REDIS_PASSWORD:-travelplanner-redis}
     ports:
       - "${REDIS_PORT:-6381}:6379"
     volumes:
@@ -49,20 +52,22 @@ services:
       SPRING_PROFILES_ACTIVE: prod
       DB_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE:-travel}?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true
       DB_USERNAME: ${MYSQL_USER:-travel}
-      DB_PASSWORD: ${MYSQL_PASSWORD:?Set MYSQL_PASSWORD in .env}
-      APP_JWT_SECRET: ${APP_JWT_SECRET:?Set APP_JWT_SECRET in .env}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-travelplanner}
+      APP_JWT_SECRET: ${APP_JWT_SECRET:-local-dev-jwt-secret-please-change-in-prod-0123456789}
       APP_AUTH_REDIS_ENABLED: "true"
       APP_REDIS_HOST: redis
       APP_REDIS_PORT: "6379"
-      APP_REDIS_PASSWORD: ${REDIS_PASSWORD:?Set REDIS_PASSWORD in .env}
+      APP_REDIS_PASSWORD: ${REDIS_PASSWORD:-travelplanner-redis}
       APP_EMAIL_MODE: local
       APP_PROFILE_AVATAR_DIR: /app/uploads/avatars
       APP_BOOTSTRAP_ADMIN_ENABLED: "true"
       APP_BOOTSTRAP_ADMIN_USERNAME: ${APP_BOOTSTRAP_ADMIN_USERNAME:-admin}
-      APP_BOOTSTRAP_ADMIN_PASSWORD: ${APP_BOOTSTRAP_ADMIN_PASSWORD:?Set APP_BOOTSTRAP_ADMIN_PASSWORD in .env}
+      APP_BOOTSTRAP_ADMIN_PASSWORD: ${APP_BOOTSTRAP_ADMIN_PASSWORD:-Admin123456}
       APP_BOOTSTRAP_ADMIN_EMAIL: ${APP_BOOTSTRAP_ADMIN_EMAIL:-admin@example.com}
       APP_BOOTSTRAP_ADMIN_NICKNAME: ${APP_BOOTSTRAP_ADMIN_NICKNAME:-Docker 管理员}
       APP_CORS_ALLOWED_ORIGINS: http://localhost:${FRONTEND_PORT:-5174}
+      # STOMP 握手来源，默认 *；握手已校验 JWT，放开来源是为了让局域网 IP 访问也能收到实时帧
+      APP_WS_ALLOWED_ORIGINS: ${APP_WS_ALLOWED_ORIGINS:-*}
     ports:
       - "${BACKEND_PORT:-8080}:8080"
     volumes:

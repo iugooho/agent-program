@@ -176,8 +176,12 @@ app:
       queue: ${APP_STATS_MQ_QUEUE:stats.events.queue}
       routing-key: ${APP_STATS_MQ_ROUTING_KEY:stats.event}
   ws:
-    # WebSocket 握手是否校验 JWT；联调第三方客户端时可以先关掉
+    # 握手是否校验 JWT；联调第三方客户端时可以先关掉
     auth-enabled: ${APP_WS_AUTH_ENABLED:true}
+    # 握手放行的来源。默认 *：身份已由上面的 JWT 校验把关，放开来源是为了让
+    # 局域网 IP 或反向代理地址打开大屏时，实时帧和在线人数也能正常推。
+    # 接到正式域名后可收紧成具体地址，多个用英文逗号分隔。
+    allowed-origins: ${APP_WS_ALLOWED_ORIGINS:*}
   security:
     idempotency:
       enabled: ${APP_IDEMPOTENCY_ENABLED:true}

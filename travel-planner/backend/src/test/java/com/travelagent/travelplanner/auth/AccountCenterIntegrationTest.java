@@ -78,6 +78,14 @@ class AccountCenterIntegrationTest {
     @Test
     @DisplayName("可以列出并撤销其他登录会话，同时写入安全日志")
     void listsAndRevokesSessions() throws Exception {
+        // 同一个 JVM 里别的用例也登过 demo，而测试库是 DB_CLOSE_DELAY=-1 的共享 H2，
+        // 直接数会话会数到别人留下的记录（期望 2 实得 5）。先清空该用户的会话与安全事件，
+        // 让这条用例从确定状态开始；本方法在事务里，跑完自动回滚，不影响其他用例。
+        jdbcTemplate.update(
+                "DELETE FROM auth_session WHERE user_id IN (SELECT id FROM users WHERE username = 'demo')");
+        jdbcTemplate.update(
+                "DELETE FROM auth_security_event WHERE user_id IN (SELECT id FROM users WHERE username = 'demo')");
+
         String currentBearer = bearerByLogin("demo", "Demo123456");
         String revokedBearer = bearerByLogin("demo", "Demo123456");
 

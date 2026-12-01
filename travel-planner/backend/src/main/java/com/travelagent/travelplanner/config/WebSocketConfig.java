@@ -1,5 +1,7 @@
 package com.travelagent.travelplanner.config;
 
+import java.util.Arrays;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
@@ -14,7 +16,9 @@ import jakarta.annotation.PreDestroy;
  *
  * <p>握手阶段用 {@link StompHandshakeAuthInterceptor} 校验 JWT（token 放查询参数），
  * 匿名连接建立不起来；订阅阶段再用 {@link StompSubscriptionAuthInterceptor} 限制后台统计主题只有管理员能看。
- * 来源限定在本地的 localhost / 127.0.0.1，上线换成正式域名。</p>
+ * 来源白名单由 {@code app.ws.allowed-origins} 配置，默认 {@code *}：
+ * 因为身份已经由 JWT 把关，放开来源只是让人用局域网 IP 或反向代理地址也能连上大屏；
+ * 接到正式域名后可以收紧成具体地址。</p>
  */
 @Configuration
 @EnableWebSocketMessageBroker
@@ -24,6 +28,9 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private final StompSubscriptionAuthInterceptor subscriptionAuthInterceptor;
     private final StompSubscriptionCounter subscriptionCounter;
 
+    /** 允许握手的来源，来自 app.ws.allowed-origins，逗号分隔。 */
+    private final String[] allowedOriginPatterns;
+
     /** 心跳专用调度器：和 @Scheduled 的业务调度器分开，谁也别堵谁。 */
     private final ThreadPoolTaskScheduler heartbeatScheduler = createHeartbeatScheduler();
 
@@ -32,13 +39,20 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
      *
      * @param handshakeAuthInterceptor 握手鉴权拦截器
      * @param subscriptionAuthInterceptor 订阅授权拦截器
+     * @param subscriptionCounter 订阅计数器
+     * @param allowedOrigins 允许的来源，逗号分隔，默认 *
      */
     public WebSocketConfig(StompHandshakeAuthInterceptor handshakeAuthInterceptor,
                            StompSubscriptionAuthInterceptor subscriptionAuthInterceptor,
-                           StompSubscriptionCounter subscriptionCounter) {
+                           StompSubscriptionCounter subscriptionCounter,
+                           @Value("${app.ws.allowed-origins:*}") String allowedOrigins) {
         this.handshakeAuthInterceptor = handshakeAuthInterceptor;
         this.subscriptionAuthInterceptor = subscriptionAuthInterceptor;
         this.subscriptionCounter = subscriptionCounter;
+        this.allowedOriginPatterns = Arrays.stream(allowedOrigins.split(","))
+                .map(String::trim)
+                .filter(origin -> !origin.isEmpty())
+                .toArray(String[]::new);
     }
 
     @Override
@@ -73,9 +87,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     @Override
     public void registerStompEndpoints(StompEndpointRegistry registry) {
-        // 本地开发端口可能被 vite 换号，这里放开 localhost / 127.0.0.1 的所有端口
+        // 来源按配置放行：默认 *，这样本机、局域网 IP、反向代理后面都能连上大屏。
+        // 身份由握手阶段的 JWT 拦截器把关，来源白名单不是这里的唯一防线。
         registry.addEndpoint("/ws")
                 .addInterceptors(handshakeAuthInterceptor)
-                .setAllowedOriginPatterns("http://localhost:*", "http://127.0.0.1:*");
+                .setAllowedOriginPatterns(allowedOriginPatterns);
     }
 }
