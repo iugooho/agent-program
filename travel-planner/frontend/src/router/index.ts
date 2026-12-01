@@ -4,6 +4,12 @@ import { getAccessToken } from '@/auth/tokenStorage'
 import { useAuthStore } from '@/stores/auth'
 import HomeView from '@/views/HomeView.vue'
 
+/**
+ * 路由与权限的对应关系。
+ *
+ * meta.module 是模块闸门（catalog.xxx），meta.permission 是方法闸门，
+ * 两个都要满足才放行；菜单按同一套配置隐藏，所以正常情况下用户看不到进不去的入口。
+ */
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
@@ -13,12 +19,8 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/planner',
     name: 'planner',
-    component: () => import('@/features/planner/views/PlannerView.vue')
-  },
-  {
-    path: '/planner',
-    name: 'planner',
-    component: () => import('@/features/planner/views/PlannerView.vue')
+    component: () => import('@/features/planner/views/PlannerView.vue'),
+    meta: { requiresAuth: true, module: 'trip' }
   },
   {
     path: '/dashboard',
@@ -29,12 +31,8 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/admin',
     name: 'admin',
-    component: () => import('@/views/AdminConfigView.vue')
-  },
-  {
-    path: '/admin',
-    name: 'admin',
-    component: () => import('@/views/AdminConfigView.vue')
+    component: () => import('@/views/AdminConfigView.vue'),
+    meta: { requiresAuth: true, permission: 'admin.console.access' }
   },
   {
     path: '/demo',
@@ -46,19 +44,19 @@ const routes: RouteRecordRaw[] = [
     path: '/chat/:conversationId?',
     name: 'chat',
     component: () => import('@/views/ChatView.vue'),
-    meta: { requiresAuth: true }
+    meta: { requiresAuth: true, module: 'chat' }
   },
   {
     path: '/trips',
     name: 'trips',
     component: () => import('@/views/TripPlannerView.vue'),
-    meta: { requiresAuth: true }
+    meta: { requiresAuth: true, module: 'trip', permission: 'trip.read' }
   },
   {
     path: '/profile',
     name: 'profile',
     component: () => import('@/views/ProfileView.vue'),
-    meta: { requiresAuth: true, permission: 'user.profile.read' }
+    meta: { requiresAuth: true, module: 'user', permission: 'user.profile.read' }
   },
   {
     path: '/admin/access',
@@ -105,12 +103,18 @@ router.beforeEach(async (to) => {
   if (to.meta.requiresAuth && !getAccessToken()) {
     return { name: 'login', query: { redirect: to.fullPath } }
   }
+  const requiredModule = typeof to.meta.module === 'string' ? to.meta.module : undefined
+  if (requiredModule && !auth.canAccessModule(requiredModule)) {
+    return { name: 'forbidden' }
+  }
   const requiredPermission = typeof to.meta.permission === 'string' ? to.meta.permission : undefined
   if (requiredPermission && !auth.can(requiredPermission)) {
     return { name: 'forbidden' }
   }
   if ((to.name === 'login' || to.name === 'register') && getAccessToken()) {
-    return { name: 'trips' }
+    // 登录后落到用户真能进的首页面：只有行程权限才去智能规划，否则回首页，
+    // 避免一登录就被自己的权限守卫弹到 403。
+    return auth.can('trip.read') ? { name: 'trips' } : { name: 'home' }
   }
   return true
 })

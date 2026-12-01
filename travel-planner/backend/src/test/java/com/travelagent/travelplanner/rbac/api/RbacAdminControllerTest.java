@@ -472,6 +472,78 @@ class RbacAdminControllerTest {
     }
 
     @Test
+    @DisplayName("删除部门后可以用同一编码重建")
+    void recreateDeletedDepartmentWithSameCode() throws Exception {
+        Overview overview = overview();
+        long parentId = overview.departmentId("HEADQUARTERS");
+        String departmentCode = "REUSE_"
+                + UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase();
+
+        MvcResult first = mockMvc.perform(post("/api/v1/admin/rbac/departments")
+                        .header(HttpHeaders.AUTHORIZATION, adminBearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "parentId", parentId,
+                                "code", departmentCode,
+                                "name", "待删部门",
+                                "sortOrder", 200))))
+                .andExpect(status().isOk())
+                .andReturn();
+        long departmentId = objectMapper.readTree(first.getResponse().getContentAsString())
+                .path("data")
+                .path("id")
+                .asLong();
+
+        mockMvc.perform(delete("/api/v1/admin/rbac/departments/{departmentId}", departmentId)
+                        .header(HttpHeaders.AUTHORIZATION, adminBearer()))
+                .andExpect(status().isOk());
+
+        // 软删除的部门仍占着唯一编码，重建必须能成功而不是抛 500。
+        mockMvc.perform(post("/api/v1/admin/rbac/departments")
+                        .header(HttpHeaders.AUTHORIZATION, adminBearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "parentId", parentId,
+                                "code", departmentCode,
+                                "name", "重建部门",
+                                "sortOrder", 210))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.code").value(departmentCode))
+                .andExpect(jsonPath("$.data.name").value("重建部门"))
+                .andExpect(jsonPath("$.data.status").value("ACTIVE"));
+    }
+
+    @Test
+    @DisplayName("重复的部门编码返回可读的业务错误")
+    void duplicateDepartmentCodeReturnsReadableError() throws Exception {
+        Overview overview = overview();
+        long parentId = overview.departmentId("HEADQUARTERS");
+        String departmentCode = "DUP_"
+                + UUID.randomUUID().toString().replace("-", "").substring(0, 6).toUpperCase();
+
+        mockMvc.perform(post("/api/v1/admin/rbac/departments")
+                        .header(HttpHeaders.AUTHORIZATION, adminBearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "parentId", parentId,
+                                "code", departmentCode,
+                                "name", "重复编码部门",
+                                "sortOrder", 220))))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(post("/api/v1/admin/rbac/departments")
+                        .header(HttpHeaders.AUTHORIZATION, adminBearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "parentId", parentId,
+                                "code", departmentCode,
+                                "name", "第二个同名部门",
+                                "sortOrder", 221))))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.message").value("部门编码已存在"));
+    }
+
+    @Test
     @DisplayName("角色可设置自定义数据范围")
     void roleDataScopeCanBeUpdated() throws Exception {
         Overview overview = overview();
@@ -506,6 +578,49 @@ class RbacAdminControllerTest {
         assertEquals(departmentId, role.path("dataScopeDepartmentIds").get(0).asLong());
     }
 
+    @Test
+    @DisplayName("勾选模块内方法时自动带上模块授权")
+    void assigningModuleMethodAlsoGrantsModule() throws Exception {
+        Overview overview = overview();
+        long tripReadId = overview.permissionId("trip.read");
+        long catalogTripId = overview.permissionId("catalog.trip");
+
+        MvcResult result = mockMvc.perform(post("/api/v1/admin/rbac/roles")
+                        .header(HttpHeaders.AUTHORIZATION, adminBearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "code", "GATE_" + UUID.randomUUID().toString().substring(0, 8).toUpperCase(),
+                                "name", "模块闸门测试",
+                                "permissionIds", List.of(tripReadId)))))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        List<Long> permissionIds = new ArrayList<>();
+        objectMapper.readTree(result.getResponse().getContentAsString())
+                .path("data")
+                .path("permissionIds")
+                .forEach(id -> permissionIds.add(id.asLong()));
+        assertTrue(permissionIds.contains(tripReadId), "应保留勾选的方法权限");
+        assertTrue(permissionIds.contains(catalogTripId), "勾选方法时应自动带上所属模块");
+    }
+
+    @Test
+    @DisplayName("当前用户权限包含模块目录码")
+    void currentUserPermissionsContainModuleCodes() throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/v1/users/me")
+                        .header(HttpHeaders.AUTHORIZATION, loginBearer("demo", "Demo123456")))
+                .andExpect(status().isOk())
+                .andReturn();
+        List<String> permissions = new ArrayList<>();
+        objectMapper.readTree(result.getResponse().getContentAsString())
+                .path("data")
+                .path("permissions")
+                .forEach(code -> permissions.add(code.asText()));
+        assertTrue(permissions.contains("catalog.trip"), "普通用户应拿到行程模块目录码");
+        assertTrue(permissions.contains("catalog.chat"), "普通用户应拿到对话模块目录码");
+        assertFalse(permissions.contains("catalog.rbac"), "普通用户不应拿到权限管理模块");
+    }
+
     private List<String> roleCodes(String bearer) throws Exception {
         MvcResult result = mockMvc.perform(get("/api/v1/users/me")
                         .header(HttpHeaders.AUTHORIZATION, bearer))
@@ -525,8 +640,14 @@ class RbacAdminControllerTest {
         return new Overview(objectMapper.readTree(result.getResponse().getContentAsString()).path("data"));
     }
 
+    /** 整个测试类共用一次管理员登录，避免用例一多就撞登录限流。 */
+    private static String cachedAdminBearer;
+
     private String adminBearer() throws Exception {
-        return loginBearer("admin", "Admin123456");
+        if (cachedAdminBearer == null) {
+            cachedAdminBearer = loginBearer("admin", "Admin123456");
+        }
+        return cachedAdminBearer;
     }
 
     private String loginBearer(String username, String password) throws Exception {

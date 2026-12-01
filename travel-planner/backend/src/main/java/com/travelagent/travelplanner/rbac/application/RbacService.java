@@ -35,6 +35,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
@@ -121,16 +122,44 @@ public class RbacService {
         RbacSnapshot snapshot = repository.loadSnapshot();
         Long parentId = validateDepartmentParent(snapshot, request.parentId(), null);
         String code = request.code().strip().toUpperCase(Locale.ROOT);
-        if (snapshot.departments().stream().anyMatch(item -> item.code().equals(code))) {
-            throw new BusinessException(ErrorCode.PARAM_INVALID, "部门编码已存在");
-        }
+        String name = request.name().strip();
         int sortOrder = request.sortOrder() == null ? 0 : request.sortOrder();
-        RbacDepartment department = repository.createDepartment(
-                parentId,
-                code,
-                request.name().strip(),
-                request.leaderUserId(),
-                sortOrder);
+        // 部门是软删除，唯一索引连已删除的编码一起占着。这里按编码连删除态一起查：
+        // 有效记录直接判重，已删除记录则复活它，避免"先通过校验、再撞库报 500"。
+        Optional<RbacDepartment> existing = repository.findDepartmentByCode(code);
+        if (existing.isPresent() && !"DELETED".equals(existing.get().status())) {
+            throw new BusinessException(ErrorCode.DEPARTMENT_CODE_EXISTS);
+        }
+        RbacDepartment department;
+        if (existing.isPresent()) {
+            RbacDepartment deleted = existing.get();
+            repository.updateDepartment(
+                    deleted.id(),
+                    parentId,
+                    name,
+                    request.leaderUserId(),
+                    "ACTIVE",
+                    sortOrder);
+            department = new RbacDepartment(
+                    deleted.id(),
+                    parentId,
+                    code,
+                    name,
+                    request.leaderUserId(),
+                    "ACTIVE",
+                    sortOrder);
+        } else {
+            try {
+                department = repository.createDepartment(
+                        parentId,
+                        code,
+                        name,
+                        request.leaderUserId(),
+                        sortOrder);
+            } catch (DuplicateKeyException exception) {
+                throw new BusinessException(ErrorCode.DEPARTMENT_CODE_EXISTS);
+            }
+        }
         audit(
                 operator,
                 TARGET_DEPARTMENT,
@@ -872,9 +901,9 @@ public class RbacService {
     }
 
     private void validatePermissionIds(RbacSnapshot snapshot, Set<Long> permissionIds) {
+        // 模块目录也是可授权的对象：它决定入口显不显示，所以不能像方法那样被排除。
         Set<Long> availablePermissionIds = snapshot.permissions().stream()
                 .filter(permission -> "ACTIVE".equals(permission.status()))
-                .filter(permission -> !"CATALOG".equals(permission.type()))
                 .map(RbacPermission::id)
                 .collect(Collectors.toSet());
         if (!availablePermissionIds.containsAll(permissionIds)) {
@@ -909,6 +938,26 @@ public class RbacService {
                     if (expanded.add(requiredId)) {
                         changed = true;
                     }
+                }
+            }
+        }
+        // 禅道的模块节点是方法的上位闸门：勾了模块下任一方法，模块本身也要跟着亮起来，
+        // 否则前端会因为「没有模块权限」把整个入口隐藏，出现给了权限却点不到的怪现象。
+        Map<Long, RbacPermission> permissionById = snapshot.permissions().stream()
+                .collect(Collectors.toMap(RbacPermission::id, permission -> permission));
+        boolean moduleAdded = true;
+        while (moduleAdded) {
+            moduleAdded = false;
+            for (Long permissionId : List.copyOf(expanded)) {
+                RbacPermission permission = permissionById.get(permissionId);
+                if (permission == null || permission.parentId() == null) {
+                    continue;
+                }
+                RbacPermission parent = permissionById.get(permission.parentId());
+                if (parent != null
+                        && "CATALOG".equals(parent.type())
+                        && expanded.add(parent.id())) {
+                    moduleAdded = true;
                 }
             }
         }

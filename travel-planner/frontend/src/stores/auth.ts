@@ -109,6 +109,20 @@ export const useAuthStore = defineStore('auth', () => {
     return permissions.value.includes(permissionCode)
   }
 
+  /**
+   * 模块是否对当前用户可见。
+   *
+   * 禅道把模块当成入口闸门：模块节点（catalog.xxx）没勾，整块菜单就不出现。
+   * 这里以模块目录权限为准，兼容没有目录节点的自定义模块——只要名下还有任一
+   * 方法权限，就认为模块可见，避免配了权限却点不到入口。
+   */
+  function canAccessModule(moduleKey: string): boolean {
+    if (can(`catalog.${moduleKey}`)) {
+      return true
+    }
+    return permissions.value.some((code) => code.startsWith(`${moduleKey}.`))
+  }
+
   function hasRole(roleCode: string): boolean {
     return roles.value.includes(roleCode)
   }
@@ -127,6 +141,7 @@ export const useAuthStore = defineStore('auth', () => {
     logout,
     clearSession,
     can,
+    canAccessModule,
     hasRole
   }
 })

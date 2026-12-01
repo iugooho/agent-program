@@ -1,11 +1,21 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 
+import { NAVIGATION_ITEMS, visibleNavigation } from '@/auth/navigation'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const router = useRouter()
+
+/** 菜单项由权限驱动：没有模块授权就没有入口，和禅道的模块维护一个语义。 */
+const navigation = computed(() =>
+  visibleNavigation(NAVIGATION_ITEMS, {
+    authenticated: auth.authenticated,
+    can: auth.can,
+    canAccessModule: auth.canAccessModule
+  })
+)
 
 async function handleLogout(): Promise<void> {
   await auth.logout()
@@ -43,18 +53,9 @@ onBeforeUnmount(() => {
   <header class="app-header">
     <strong>travel-planner</strong>
     <nav>
-      <RouterLink to="/planner"> 行程规划 </RouterLink>
-      <RouterLink to="/"> 首页 </RouterLink>
-      <RouterLink to="/chat"> 实时对话 </RouterLink>
-      <RouterLink to="/trips"> 智能规划 </RouterLink>
-      <RouterLink v-if="auth.authenticated && auth.can('user.profile.read')" to="/profile">
-        个人中心
+      <RouterLink v-for="item in navigation" :key="item.to" :to="item.to">
+        {{ item.label }}
       </RouterLink>
-      <RouterLink to="/dashboard"> 数据大屏 </RouterLink>
-      <RouterLink to="/admin"> 运营配置 </RouterLink>
-      <RouterLink v-if="auth.can('admin.console.access')" to="/admin/access"> 权限验证 </RouterLink>
-      <RouterLink v-if="auth.can('admin.rbac.manage')" to="/admin/rbac"> 权限分配 </RouterLink>
-      <RouterLink to="/demo"> Demo </RouterLink>
     </nav>
     <div class="account">
       <span v-if="auth.user" class="user-summary">

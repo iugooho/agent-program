@@ -33,8 +33,18 @@ public class MyBatisRbacRepository implements RbacRepository {
 
     @Override
     public EffectiveAuthorization findEffectiveAuthorization(long userId) {
+        List<String> roleCodes = mapper.findRoleCodesByUser(userId);
+        // 超级管理员在禅道里是免检身份：新建的权限点不需要再手工勾给它，
+        // 否则会出现"新加的功能页超管自己看不见"的怪事。
+        if (roleCodes.contains("SUPER_ADMIN")) {
+            List<String> allCodes = mapper.findPermissions().stream()
+                    .filter(row -> "ACTIVE".equals(row.status()))
+                    .map(row -> row.code())
+                    .toList();
+            return new EffectiveAuthorization(roleCodes, allCodes);
+        }
         return new EffectiveAuthorization(
-                mapper.findRoleCodesByUser(userId),
+                roleCodes,
                 mapper.findPermissionCodesByUser(userId));
     }
 
@@ -148,6 +158,13 @@ public class MyBatisRbacRepository implements RbacRepository {
     @Override
     public Optional<RbacDepartment> findDepartmentById(long departmentId) {
         return Optional.ofNullable(mapper.findDepartmentById(departmentId))
+                .map(this::toDomain);
+    }
+
+    @Override
+    public Optional<RbacDepartment> findDepartmentByCode(String code) {
+        // 不过滤删除态：编码唯一索引连已删除的部门一起占着，命中时要能读出来判断是复活还是冲突。
+        return Optional.ofNullable(mapper.findDepartmentByCode(code))
                 .map(this::toDomain);
     }
 

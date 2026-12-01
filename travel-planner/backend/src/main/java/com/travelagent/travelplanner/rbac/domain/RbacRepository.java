@@ -54,6 +54,14 @@ public interface RbacRepository {
     Optional<RbacDepartment> findDepartmentById(long departmentId);
 
     /**
+     * 按编码查询部门，包含已删除记录。
+     *
+     * @param code 部门编码
+     * @return 部门
+     */
+    Optional<RbacDepartment> findDepartmentByCode(String code);
+
+    /**
      * 创建部门。
      *
      * @param parentId 父部门主键

@@ -375,7 +375,6 @@ public interface RbacMapper {
             WHERE ur.user_id = #{userId}
               AND r.status = 'ACTIVE'
               AND p.status = 'ACTIVE'
-              AND p.type <> 'CATALOG'
             ORDER BY p.sort_order, p.id
             """)
     List<String> findPermissionCodesByUser(@Param("userId") long userId);
