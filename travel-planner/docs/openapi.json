@@ -60,6 +60,9 @@
     "name" : "用户画像",
     "description" : "行为埋点采集、实时兴趣特征与画像"
   }, {
+    "name" : "行程导出",
+    "description" : "把行程导出为 Markdown 或可打印的 HTML 文件"
+  }, {
     "name" : "认证",
     "description" : "账号注册、密码和邮箱验证码登录、令牌刷新与退出"
   }, {
@@ -1147,6 +1150,46 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseTripPlanResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/export" : {
+      "post" : {
+        "tags" : [ "行程导出" ],
+        "summary" : "导出行程",
+        "description" : "返回 Markdown 或 HTML 文件，HTML 自带 A4 打印样式",
+        "operationId" : "export",
+        "parameters" : [ {
+          "name" : "format",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "markdown"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TripPlanResponse"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
                 }
               }
             }
@@ -2462,7 +2505,7 @@
       "get" : {
         "tags" : [ "用户" ],
         "summary" : "导出当前用户数据",
-        "operationId" : "export",
+        "operationId" : "export_1",
         "responses" : {
           "200" : {
             "description" : "OK",
