@@ -1,0 +1,307 @@
+package com.travelagent.travelplanner.admin.infrastructure.persistence;
+
+import com.travelagent.travelplanner.admin.domain.AdminModels.AdminUser;
+import com.travelagent.travelplanner.admin.domain.AdminModels.AuditLog;
+import com.travelagent.travelplanner.admin.domain.AdminModels.ReviewRecord;
+import java.time.LocalDateTime;
+import java.util.List;
+import org.apache.ibatis.annotations.Insert;
+import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Options;
+import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
+
+/** 企业后台的用户、操作日志与审核记录查询。 */
+@Mapper
+public interface AdminMapper {
+
+    /**
+     * 分页查询后台用户。
+     *
+     * @param keyword 账号 / 邮箱 / 昵称关键字，可为空
+     * @param status 状态过滤，可为空
+     * @param limit 每页条数
+     * @param offset 偏移量
+     * @return 用户行
+     */
+    @Select("""
+            <script>
+            SELECT id, username, nickname, email, role, status,
+                   create_time AS createTime, last_login_time AS lastLoginTime
+            FROM users
+            WHERE status &lt;&gt; 'DELETED'
+            <if test="keyword != null and keyword != ''">
+                AND (username LIKE CONCAT('%', #{keyword}, '%')
+                     OR email LIKE CONCAT('%', #{keyword}, '%')
+                     OR nickname LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+            ORDER BY id DESC
+            LIMIT #{limit} OFFSET #{offset}
+            </script>
+            """)
+    List<AdminUser> findUsers(
+            @Param("keyword") String keyword,
+            @Param("status") String status,
+            @Param("limit") int limit,
+            @Param("offset") int offset);
+
+    /**
+     * 统计后台用户总数。
+     *
+     * @param keyword 关键字，可为空
+     * @param status 状态过滤，可为空
+     * @return 总条数
+     */
+    @Select("""
+            <script>
+            SELECT COUNT(*)
+            FROM users
+            WHERE status &lt;&gt; 'DELETED'
+            <if test="keyword != null and keyword != ''">
+                AND (username LIKE CONCAT('%', #{keyword}, '%')
+                     OR email LIKE CONCAT('%', #{keyword}, '%')
+                     OR nickname LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+            </script>
+            """)
+    long countUsers(@Param("keyword") String keyword, @Param("status") String status);
+
+    /**
+     * 按主键查询用户。
+     *
+     * @param userId 用户主键
+     * @return 用户行，不存在时为 null
+     */
+    @Select("""
+            SELECT id, username, nickname, email, role, status,
+                   create_time AS createTime, last_login_time AS lastLoginTime
+            FROM users
+            WHERE id = #{userId}
+            """)
+    AdminUser findUserById(@Param("userId") long userId);
+
+    /**
+     * 更新账号状态。
+     *
+     * @param userId 用户主键
+     * @param status 目标状态
+     * @return 受影响行数
+     */
+    @Update("""
+            UPDATE users
+            SET status = #{status}, update_time = CURRENT_TIMESTAMP(6)
+            WHERE id = #{userId} AND status &lt;&gt; 'DELETED'
+            """)
+    int updateUserStatus(@Param("userId") long userId, @Param("status") String status);
+
+    /**
+     * 写入一条管理员操作日志。
+     *
+     * @param log 日志内容
+     * @return 受影响行数
+     */
+    @Insert("""
+            INSERT INTO admin_audit_log (actor_id, actor_name, actor_role, action, target_type, target_id,
+                                         detail, http_method, path, status_code, client_ip)
+            VALUES (#{log.actorId}, #{log.actorName}, #{log.actorRole}, #{log.action}, #{log.targetType},
+                    #{log.targetId}, #{log.detail}, #{log.httpMethod}, #{log.path},
+                    #{log.statusCode}, #{log.clientIp})
+            """)
+    @Options(useGeneratedKeys = true, keyProperty = "log.id", keyColumn = "id")
+    int insertAuditLog(@Param("log") AuditLog log);
+
+    /**
+     * 分页查询操作日志。
+     *
+     * @param actor 操作人账号模糊匹配，可为空
+     * @param action 动作模糊匹配，可为空
+     * @param from 起始时间，可为空
+     * @param to 结束时间，可为空
+     * @param limit 每页条数
+     * @param offset 偏移量
+     * @return 日志行
+     */
+    @Select("""
+            <script>
+            SELECT id, actor_id AS actorId, actor_name AS actorName, actor_role AS actorRole,
+                   action, target_type AS targetType, target_id AS targetId, detail,
+                   http_method AS httpMethod, path, status_code AS statusCode, client_ip AS clientIp,
+                   create_time AS createTime
+            FROM admin_audit_log
+            WHERE 1 = 1
+            <if test="actor != null and actor != ''">
+                AND actor_name LIKE CONCAT('%', #{actor}, '%')
+            </if>
+            <if test="action != null and action != ''">
+                AND action LIKE CONCAT('%', #{action}, '%')
+            </if>
+            <if test="from != null">
+                AND create_time &gt;= #{from}
+            </if>
+            <if test="to != null">
+                AND create_time &lt;= #{to}
+            </if>
+            ORDER BY id DESC
+            LIMIT #{limit} OFFSET #{offset}
+            </script>
+            """)
+    List<AuditLog> findAuditLogs(
+            @Param("actor") String actor,
+            @Param("action") String action,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to,
+            @Param("limit") int limit,
+            @Param("offset") int offset);
+
+    /**
+     * 统计操作日志条数。
+     *
+     * @param actor 操作人账号模糊匹配，可为空
+     * @param action 动作模糊匹配，可为空
+     * @param from 起始时间，可为空
+     * @param to 结束时间，可为空
+     * @return 总条数
+     */
+    @Select("""
+            <script>
+            SELECT COUNT(*)
+            FROM admin_audit_log
+            WHERE 1 = 1
+            <if test="actor != null and actor != ''">
+                AND actor_name LIKE CONCAT('%', #{actor}, '%')
+            </if>
+            <if test="action != null and action != ''">
+                AND action LIKE CONCAT('%', #{action}, '%')
+            </if>
+            <if test="from != null">
+                AND create_time &gt;= #{from}
+            </if>
+            <if test="to != null">
+                AND create_time &lt;= #{to}
+            </if>
+            </script>
+            """)
+    long countAuditLogs(
+            @Param("actor") String actor,
+            @Param("action") String action,
+            @Param("from") LocalDateTime from,
+            @Param("to") LocalDateTime to);
+
+    /**
+     * 分页查询审核记录。
+     *
+     * @param status 状态过滤，可为空
+     * @param targetType 对象类型过滤，可为空
+     * @param limit 每页条数
+     * @param offset 偏移量
+     * @return 审核记录
+     */
+    @Select("""
+            <script>
+            SELECT id, target_type AS targetType, target_id AS targetId, title, summary, status,
+                   submitter_id AS submitterId, submitter_name AS submitterName,
+                   reviewer_id AS reviewerId, reviewer_name AS reviewerName,
+                   review_comment AS reviewComment, submit_time AS submitTime,
+                   review_time AS reviewTime
+            FROM admin_review_record
+            WHERE 1 = 1
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+            <if test="targetType != null and targetType != ''">
+                AND target_type = #{targetType}
+            </if>
+            ORDER BY id DESC
+            LIMIT #{limit} OFFSET #{offset}
+            </script>
+            """)
+    List<ReviewRecord> findReviews(
+            @Param("status") String status,
+            @Param("targetType") String targetType,
+            @Param("limit") int limit,
+            @Param("offset") int offset);
+
+    /**
+     * 统计审核记录条数。
+     *
+     * @param status 状态过滤，可为空
+     * @param targetType 对象类型过滤，可为空
+     * @return 总条数
+     */
+    @Select("""
+            <script>
+            SELECT COUNT(*)
+            FROM admin_review_record
+            WHERE 1 = 1
+            <if test="status != null and status != ''">
+                AND status = #{status}
+            </if>
+            <if test="targetType != null and targetType != ''">
+                AND target_type = #{targetType}
+            </if>
+            </script>
+            """)
+    long countReviews(@Param("status") String status, @Param("targetType") String targetType);
+
+    /**
+     * 按主键查询审核记录。
+     *
+     * @param reviewId 主键
+     * @return 审核记录，不存在时为 null
+     */
+    @Select("""
+            SELECT id, target_type AS targetType, target_id AS targetId, title, summary, status,
+                   submitter_id AS submitterId, submitter_name AS submitterName,
+                   reviewer_id AS reviewerId, reviewer_name AS reviewerName,
+                   review_comment AS reviewComment, submit_time AS submitTime,
+                   review_time AS reviewTime
+            FROM admin_review_record
+            WHERE id = #{reviewId}
+            """)
+    ReviewRecord findReviewById(@Param("reviewId") long reviewId);
+
+    /**
+     * 新增一条待审记录。
+     *
+     * @param record 记录内容
+     * @return 受影响行数
+     */
+    @Insert("""
+            INSERT INTO admin_review_record (target_type, target_id, title, summary, status,
+                                            submitter_id, submitter_name)
+            VALUES (#{record.targetType}, #{record.targetId}, #{record.title}, #{record.summary},
+                    'PENDING', #{record.submitterId}, #{record.submitterName})
+            """)
+    @Options(useGeneratedKeys = true, keyProperty = "record.id", keyColumn = "id")
+    int insertReview(@Param("record") ReviewRecord record);
+
+    /**
+     * 审核：只有待审状态的记录可以被处理，避免并发下重复决策。
+     *
+     * @param reviewId 记录主键
+     * @param status 目标状态
+     * @param reviewerId 审核人主键
+     * @param reviewerName 审核人账号
+     * @param comment 审核意见
+     * @return 受影响行数，0 表示已被他人处理或不存在
+     */
+    @Update("""
+            UPDATE admin_review_record
+            SET status = #{status}, reviewer_id = #{reviewerId}, reviewer_name = #{reviewerName},
+                review_comment = #{comment}, review_time = CURRENT_TIMESTAMP(6)
+            WHERE id = #{reviewId} AND status = 'PENDING'
+            """)
+    int decideReview(
+            @Param("reviewId") long reviewId,
+            @Param("status") String status,
+            @Param("reviewerId") long reviewerId,
+            @Param("reviewerName") String reviewerName,
+            @Param("comment") String comment);
+}
