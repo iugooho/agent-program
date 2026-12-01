@@ -1,4 +1,4 @@
-# 一键启动：智能体服务（8100）+ 后端（8080）+ 前端（5173）
+# 一键启动：智能体服务 + 后端（8080）+ 前端（5173）
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 $envFile = Join-Path $root ".env.local"
@@ -27,15 +27,18 @@ if (-not (Test-Path -LiteralPath $py)) {
     Write-Host "==> 未找到 .venv，跳过智能体服务；后端将以规则降级模式启动" -ForegroundColor Yellow
 }
 else {
-    $busy = Get-NetTCPConnection -LocalPort 8100 -State Listen -ErrorAction SilentlyContinue
+    $agentBaseUrl = if ($env:APP_AGENT_BASE_URL) { $env:APP_AGENT_BASE_URL } else { "http://127.0.0.1:8100" }
+    $agentUri = [Uri]$agentBaseUrl
+    $agentPort = $agentUri.Port
+    $busy = Get-NetTCPConnection -LocalPort $agentPort -State Listen -ErrorAction SilentlyContinue
     if ($busy) {
-        Write-Host "==> 8100 已被占用，跳过智能体服务" -ForegroundColor DarkGray
+        Write-Host "==> $agentPort 已被占用，跳过智能体服务" -ForegroundColor DarkGray
     } else {
-        Start-Process -FilePath $py -ArgumentList "-m", "uvicorn", "server:app", "--host", "127.0.0.1", "--port", "8100" `
+        Start-Process -FilePath $py -ArgumentList "-m", "uvicorn", "server:app", "--host", "127.0.0.1", "--port", "$agentPort" `
             -WorkingDirectory (Join-Path $root "agent_core") -WindowStyle Hidden `
             -RedirectStandardOutput (Join-Path $root "agent-dev.out.log") `
             -RedirectStandardError (Join-Path $root "agent-dev.err.log")
-        Write-Host "==> 智能体服务启动在 http://127.0.0.1:8100" -ForegroundColor Cyan
+        Write-Host "==> 智能体服务启动在 $agentBaseUrl" -ForegroundColor Cyan
     }
 }
 
