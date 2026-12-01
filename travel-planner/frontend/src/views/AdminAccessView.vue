@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { RouterLink } from 'vue-router'
 
 import { AdminAccessError, checkAdminAccess } from '@/api/admin'
 import type { AdminAccessResponse } from '@/api/schema'
@@ -95,7 +96,12 @@ onMounted(() => {
       </div>
     </div>
 
-    <button type="button" :disabled="status === 'CHECKING'" @click="verify">重新验证</button>
+    <div class="actions">
+      <button type="button" :disabled="status === 'CHECKING'" @click="verify">重新验证</button>
+      <RouterLink v-if="status === 'ALLOWED'" class="to-console" to="/admin/console">
+        进入企业后台
+      </RouterLink>
+    </div>
   </section>
 </template>
 
@@ -214,6 +220,25 @@ h1 {
 .result-json {
   font-family: Consolas, monospace;
   font-size: 13px;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.to-console {
+  padding: 10px 18px;
+  border: 1px solid #1d4ed8;
+  background: #ffffff;
+  color: #1d4ed8;
+  text-decoration: none;
+}
+
+.to-console:hover {
+  background: #eff6ff;
 }
 
 button {

@@ -13,6 +13,99 @@ export interface AdminAccessResponse {
   message: string
 }
 
+export interface AdminAuditLogResponse {
+  id: number
+  actorId: number
+  actorName: string
+  actorRole: string
+  action: string
+  targetType: string
+  targetId: string
+  detail: string
+  httpMethod: string
+  path: string
+  statusCode: number
+  clientIp: string
+  createTime: string
+}
+
+export interface AdminPageResponseAdminAuditLogResponse {
+  items: AdminAuditLogResponse[]
+  total: number
+  page: number
+  size: number
+}
+
+export interface AdminPageResponseAdminReviewResponse {
+  items: AdminReviewResponse[]
+  total: number
+  page: number
+  size: number
+}
+
+export interface AdminPageResponseAdminTripResponse {
+  items: AdminTripResponse[]
+  total: number
+  page: number
+  size: number
+}
+
+export interface AdminPageResponseAdminUserResponse {
+  items: AdminUserResponse[]
+  total: number
+  page: number
+  size: number
+}
+
+export interface AdminReviewResponse {
+  id: number
+  targetType: string
+  targetId: string
+  title: string
+  summary: string
+  status: string
+  submitterId: number
+  submitterName: string
+  reviewerId: number
+  reviewerName: string
+  reviewComment: string
+  submitTime: string
+  reviewTime: string
+}
+
+export interface AdminTripDetailResponse {
+  id: number
+  ownerId: number
+  ownerName: string
+  mode: string
+  departmentId?: number
+  requestPayload: string
+  itineraryPayload: string
+  createTime: string
+  updateTime: string
+}
+
+export interface AdminTripResponse {
+  id: number
+  ownerId: number
+  ownerName: string
+  mode: string
+  payloadSize: number
+  createTime: string
+  updateTime: string
+}
+
+export interface AdminUserResponse {
+  id: number
+  username: string
+  nickname: string
+  email: string
+  role: string
+  status: string
+  createTime: string
+  lastLoginTime: string
+}
+
 export interface AgentItineraryResponse {
   runId?: string
   status?: string
@@ -72,6 +165,48 @@ export interface ApiResponseAdminAccessResponse {
   code: number
   message: string
   data: AdminAccessResponse
+}
+
+export interface ApiResponseAdminPageResponseAdminAuditLogResponse {
+  code: number
+  message: string
+  data: AdminPageResponseAdminAuditLogResponse
+}
+
+export interface ApiResponseAdminPageResponseAdminReviewResponse {
+  code: number
+  message: string
+  data: AdminPageResponseAdminReviewResponse
+}
+
+export interface ApiResponseAdminPageResponseAdminTripResponse {
+  code: number
+  message: string
+  data: AdminPageResponseAdminTripResponse
+}
+
+export interface ApiResponseAdminPageResponseAdminUserResponse {
+  code: number
+  message: string
+  data: AdminPageResponseAdminUserResponse
+}
+
+export interface ApiResponseAdminReviewResponse {
+  code: number
+  message: string
+  data: AdminReviewResponse
+}
+
+export interface ApiResponseAdminTripDetailResponse {
+  code: number
+  message: string
+  data: AdminTripDetailResponse
+}
+
+export interface ApiResponseAdminUserResponse {
+  code: number
+  message: string
+  data: AdminUserResponse
 }
 
 export interface ApiResponseAgentItineraryResponse {
@@ -242,6 +377,12 @@ export interface ApiResponseListRbacAuditLogResponse {
   data: RbacAuditLogResponse[]
 }
 
+export interface ApiResponseListScheduledJobResponse {
+  code: number
+  message: string
+  data: ScheduledJobResponse[]
+}
+
 export interface ApiResponseListSecurityEventResponse {
   code: number
   message: string
@@ -270,6 +411,12 @@ export interface ApiResponseListUserSessionResponse {
   code: number
   message: string
   data: UserSessionResponse[]
+}
+
+export interface ApiResponseManualRunResponse {
+  code: number
+  message: string
+  data: ManualRunResponse
 }
 
 export interface ApiResponseNotificationPreferencesResponse {
@@ -348,6 +495,12 @@ export interface ApiResponseSavedTravelPlanResponse {
   code: number
   message: string
   data: SavedTravelPlanResponse
+}
+
+export interface ApiResponseSegmentOverview {
+  code: number
+  message: string
+  data: SegmentOverview
 }
 
 export interface ApiResponseShareResponse {
@@ -866,6 +1019,13 @@ export interface LoginRequest {
   captchaAnswer?: string
 }
 
+export interface ManualRunResponse {
+  key?: string
+  success?: boolean
+  tookMillis?: number
+  message?: string
+}
+
 export interface MatrixEntry {
   originKey?: string
   destinationKey?: string
@@ -1218,6 +1378,18 @@ export interface ResumeAgentRunRequest {
   answers: Answer[]
 }
 
+export interface ReviewDecisionRequest {
+  decision: string
+  comment: string
+}
+
+export interface ReviewSubmitRequest {
+  targetType: string
+  targetId: string
+  title: string
+  summary: string
+}
+
 export interface ReworkItineraryRequest {
   days: (Record<string, unknown>)[]
   hotel?: Record<string, unknown>
@@ -1278,6 +1450,16 @@ export interface SavedTravelPlanResponse {
   createTime: string
 }
 
+export interface ScheduledJobResponse {
+  key?: string
+  target?: string
+  trigger?: string
+  lastStatus?: string
+  lastFireTime?: string
+  lastError?: string
+  nextFireTime?: string
+}
+
 export interface SecurityEventResponse {
   id: number
   eventType: string
@@ -1285,6 +1467,21 @@ export interface SecurityEventResponse {
   clientIp?: string
   userAgent?: string
   createTime: string
+}
+
+export interface SegmentItem {
+  segment?: string
+  label?: string
+  userCount?: number
+  eventCount?: number
+  avgEventCount?: number
+  share?: number
+}
+
+export interface SegmentOverview {
+  totalUsers?: number
+  windowDays?: number
+  segments?: SegmentItem[]
 }
 
 export interface SendMessageRequest {
@@ -1538,6 +1735,10 @@ export interface TripSourceResponse {
   tripId?: number
   items?: EvidenceItemResponse[]
   total?: number
+}
+
+export interface UpdateUserStatusRequest {
+  status: string
 }
 
 export interface UserDataExportResponse {

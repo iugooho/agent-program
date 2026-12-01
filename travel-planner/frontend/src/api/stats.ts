@@ -109,6 +109,40 @@ export async function triggerStatsAggregate(date?: string): Promise<StatsAggrega
   }
 }
 
+/** 单个画像分组。 */
+export interface UserSegment {
+  segment: string
+  label: string
+  userCount: number
+  eventCount: number
+  avgEventCount: number
+  share: number
+}
+
+/** 画像分组总览。 */
+export interface UserSegmentOverview {
+  totalUsers: number
+  windowDays: number
+  segments: UserSegment[]
+}
+
+/** 读取用户画像分组（按最近活跃程度分档）。 */
+export async function fetchUserSegments(): Promise<UserSegmentOverview> {
+  try {
+    const response = await http.get<{
+      code: number
+      message?: string
+      data?: UserSegmentOverview
+    }>('/v1/admin/stats/segments')
+    if (response.data.code !== 0) {
+      throw new StatsApiError(response.status, response.data.message ?? '画像分组加载失败')
+    }
+    return requireData<UserSegmentOverview>(response.data.data, response.status, '画像分组加载失败')
+  } catch (error: unknown) {
+    throw readableError(error, '画像分组加载失败')
+  }
+}
+
 function requireData<TOut>(data: unknown, status: number, fallback: string): TOut {
   if (!data) {
     throw new StatsApiError(status, fallback)

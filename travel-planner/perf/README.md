@@ -27,6 +27,23 @@
 
 跑的是 `desktop` 预设、每个 URL 3 次取中位数，避免一次抖动就把 PR 判死。审计页面是 `/`、`/login`、`/demo`——后台大屏需要管理员 token，普通 CI 抓不到，放在 `budget.json` 里留一档预算，联调时手动跑（见下）。
 
+### 产物地图瘦身（构建期，不改源码）
+
+大屏要拉 `/geo/china.json`（569 KB）和 `/geo/city-point.json`（630 KB），合计 1.2 MB，占首屏 63%。页面里这两个路径是写死的，为了不动 `DashboardView.vue`（组内约定：改现有文件要先打招呼），瘦身放在**构建产物**上做：
+
+```bash
+npm --prefix frontend run build      # 产物落到 frontend/dist
+node perf/geo-postbuild.mjs          # 原地替换 dist/geo/*.json，文件名与路径不变
+node perf/geo-postbuild.mjs --check  # 只报告体积，不写文件
+```
+
+- 手段：坐标保留 4 位小数（约 11 m）+ Douglas-Peucker 抽稀（默认容差 0.01°）；城市索引只留大屏真正读取的 `lng/lat/province`，去掉与键重复的 `full`
+- 实测：1199 KB → 796 KB（-34%），行政区环数 339 条全部闭合、最小 4 点，城市 671 / 区县 5577 / 省会 31 条一条不少
+- 只碰 `dist`，`frontend/public/geo` 原文件不变；重新 build 一次即还原，不影响任何提交内容
+- `frontend/public/geo/{china.json,city-point.json}` 已随本分支入库（569 KB / 630 KB，原始精度），clean 检出后直接 build 就有地图，不再需要本地自备；来源与坐标系说明见 `frontend/public/geo/README.md`
+- `frontend/package.json` 的 build 已接 `scripts/geo-slim.mjs`（Docker build context 只有 frontend/，所以镜像内那份必须放在 frontend 里），`npm run build` 出来的产物就是瘦过的；`perf/geo-postbuild.mjs` 保留给本地核对，`--check` 只报告体积不写文件
+- 部署侧（A）如果绕过 npm build 直接拷 dist，记得补跑一次 `node scripts/geo-slim.mjs`（在 frontend 目录下）
+
 ### 本地怎么跑
 
 ```bash
