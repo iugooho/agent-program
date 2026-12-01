@@ -113,7 +113,75 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  # ---- 流计算链路（预留，默认不启动）----
+  # 下面三个服务挂在 stream profile 上，日常 `docker compose up -d` 不会拉起，
+  # 需要联调实时特征 / 流计算时执行：docker compose --profile stream up -d
+  # 现状说明：埋点目前仍由 backend 直投 RabbitMQ（APP_STATS_MQ_ENABLED），
+  # 这条链路是给后续「Kafka -> Flink -> 画像特征」预留的骨架，消费端作业由 D 侧接。
+
+  kafka:
+    image: apache/kafka:3.7.1
+    profiles: ["stream"]
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      TZ: Asia/Shanghai
+    ports:
+      - "${KAFKA_PORT:-9095}:9092"
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions.sh --bootstrap-server 127.0.0.1:9092 >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+    restart: unless-stopped
+
+  flink-jobmanager:
+    image: flink:1.19-scala_2.12-java17
+    profiles: ["stream"]
+    command: jobmanager
+    environment:
+      TZ: Asia/Shanghai
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        jobmanager.memory.process.size: 1024m
+        state.backend: hashmap
+        execution.checkpointing.interval: 60s
+    ports:
+      - "${FLINK_UI_PORT:-8082}:8081"
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: unless-stopped
+
+  flink-taskmanager:
+    image: flink:1.19-scala_2.12-java17
+    profiles: ["stream"]
+    command: taskmanager
+    environment:
+      TZ: Asia/Shanghai
+      FLINK_PROPERTIES: |
+        jobmanager.rpc.address: flink-jobmanager
+        taskmanager.numberOfTaskSlots: 2
+        taskmanager.memory.process.size: 2048m
+    depends_on:
+      - flink-jobmanager
+    restart: unless-stopped
+
 volumes:
   mysql-data:
   redis-data:
   rabbitmq-data:
+  kafka-data:
