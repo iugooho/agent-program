@@ -54,6 +54,7 @@ class AgentTraceServiceTest {
         assertThat(record.getTripId()).isEqualTo("trip-1");
         assertThat(record.getRunId()).isEqualTo("run-1");
         assertThat(record.getAgentName()).isEqualTo("critic");
+        assertThat(record.getKind()).isEqualTo("agent");
         assertThat(record.getRound()).isEqualTo(2);
         assertThat(record.getStatus()).isEqualTo("degraded");
         assertThat(record.getDurationMs()).isEqualTo(88);
@@ -98,6 +99,54 @@ class AgentTraceServiceTest {
         verify(agentTraceMapper).insert(captor.capture());
         assertThat(captor.getValue().getErrorMsg()).hasSize(512);
         assertThat(captor.getValue().getOutputText()).hasSize(1000);
+    }
+
+    @Test
+    @DisplayName("工具轨迹单独落一行：kind=tool，入参与结果拼成正文")
+    void mapsToolResultFields() {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("type", "tool.result");
+        payload.put("agent", "get_city_weather");
+        payload.put("round", 2);
+        payload.put("status", "ok");
+        payload.put("ms", 37);
+        payload.put("digest", "c0ffee1234567890");
+        payload.put("args", "{\"city\":\"成都\"}");
+        payload.put("output", "{\"temp\":18}");
+        payload.put("reason", "");
+
+        agentTraceService.recordToolResult("trip-1", "run-1", payload);
+
+        ArgumentCaptor<AgentTraceRecord> captor = ArgumentCaptor.forClass(AgentTraceRecord.class);
+        verify(agentTraceMapper).insert(captor.capture());
+        AgentTraceRecord record = captor.getValue();
+        assertThat(record.getKind()).isEqualTo("tool");
+        assertThat(record.getAgentName()).isEqualTo("get_city_weather");
+        assertThat(record.getRound()).isEqualTo(2);
+        assertThat(record.getDurationMs()).isEqualTo(37);
+        assertThat(record.getOutputText()).isEqualTo("{\"city\":\"成都\"} → {\"temp\":18}");
+    }
+
+    @Test
+    @DisplayName("工具轨迹缺 runId 直接跳过，不写脏行")
+    void skipsToolEventWithoutRun() {
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("agent", "geocode_place");
+
+        assertThat(agentTraceService.recordToolResult("trip-1", " ", payload)).isFalse();
+        verify(agentTraceMapper, never()).insert(any(AgentTraceRecord.class));
+    }
+
+    @Test
+    @DisplayName("视图带 kind，调试台据此区分节点与工具")
+    void viewExposesKind() {
+        AgentTraceRecord toolRecord = record(3L, "trip-9", "run-a", "get_city_weather", 1, "ok", "{}");
+        toolRecord.setKind("tool");
+        when(agentTraceMapper.selectList(any(QueryWrapper.class))).thenReturn(List.of(toolRecord));
+
+        List<AgentTraceView> views = agentTraceService.listByTrip("trip-9");
+
+        assertThat(views.get(0).kind()).isEqualTo("tool");
     }
 
     @Test

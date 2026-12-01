@@ -46,6 +46,7 @@ export interface AgentTraceView {
   id?: number
   tripId?: string
   runId?: string
+  kind?: string
   agentName?: string
   round?: number
   status?: string

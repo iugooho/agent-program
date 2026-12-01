@@ -39,9 +39,9 @@ class AgentTraceControllerTest extends WebMvcSecurityTestSupport {
     @DisplayName("按行程返回轨迹列表")
     void returnsTracesOfTrip() throws Exception {
         when(agentTraceService.listByTrip(eq("trip-1"))).thenReturn(List.of(
-                new AgentTraceView(1L, "trip-1", "run-1", "intake", 1, "ok", 12,
+                new AgentTraceView(1L, "trip-1", "run-1", "agent", "intake", 1, "ok", 12,
                         "abc123", "{\"intent\":\"plan\"}", "", LocalDateTime.now()),
-                new AgentTraceView(2L, "trip-1", "run-1", "critic", 1, "degraded", 30,
+                new AgentTraceView(2L, "trip-1", "run-1", "agent", "critic", 1, "degraded", 30,
                         "def456", "{\"score\":58}", "质检超时", LocalDateTime.now())));
 
         mockMvc.perform(get("/api/v1/agent/trips/trip-1/traces"))
@@ -67,9 +67,9 @@ class AgentTraceControllerTest extends WebMvcSecurityTestSupport {
     @Test
     @DisplayName("回放返回目标轨迹与同 run 时间线")
     void replayReturnsTimeline() throws Exception {
-        AgentTraceView target = new AgentTraceView(7L, "trip-1", "run-1", "planner", 1, "ok", 40,
+        AgentTraceView target = new AgentTraceView(7L, "trip-1", "run-1", "agent", "planner", 1, "ok", 40,
                 "aaa111", "{\"draft\":true}", "", LocalDateTime.now());
-        AgentTraceView sibling = new AgentTraceView(6L, "trip-1", "run-1", "intake", 1, "ok", 12,
+        AgentTraceView sibling = new AgentTraceView(6L, "trip-1", "run-1", "agent", "intake", 1, "ok", 12,
                 "bbb222", "{}", "", LocalDateTime.now());
         when(agentTraceService.replay(eq(7L)))
                 .thenReturn(new AgentReplayView(target, List.of(sibling, target), "trip-1", "run-1"));

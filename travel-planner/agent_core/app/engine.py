@@ -176,6 +176,14 @@ class TripPlannerEngine:
                             node,
                             self._result_of(update, rounds[node], arrived - last_arrived),
                         )
+                        # 节点自己跑过工具循环时，把每次调用的载荷补发成 tool.result：
+                        # 工具跑在 LangGraph 的执行上下文里，自己发事件会丢，统一在这里发
+                        if isinstance(update, dict):
+                            for call in update.get("tool_calls") or []:
+                                if not isinstance(call, dict):
+                                    continue
+                                extra = {k: v for k, v in call.items() if k != "name"}
+                                self.on_event("tool.result", str(call.get("name") or "tool"), extra)
                 last_arrived = arrived
         except Exception as exc:  # noqa: BLE001
             if self.echo:

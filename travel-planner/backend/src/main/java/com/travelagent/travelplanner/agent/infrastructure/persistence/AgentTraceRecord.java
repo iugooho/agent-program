@@ -27,7 +27,10 @@ public class AgentTraceRecord {
     /** 行程标识。 */
     private String tripId;
 
-    /** Agent 名，例如 {@code requirement} / {@code risk}。 */
+    /** 轨迹类型：{@code agent}（图节点）或 {@code tool}（一次工具调用）。 */
+    private String kind;
+
+    /** Agent 名，例如 {@code requirement} / {@code risk}；工具轨迹里存工具名。 */
     private String agentName;
 
     /** 轮次，从 1 开始。 */
@@ -73,6 +76,14 @@ public class AgentTraceRecord {
 
     public void setTripId(String tripId) {
         this.tripId = tripId;
+    }
+
+    public String getKind() {
+        return kind;
+    }
+
+    public void setKind(String kind) {
+        this.kind = kind;
     }
 
     public String getAgentName() {

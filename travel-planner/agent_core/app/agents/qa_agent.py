@@ -101,7 +101,7 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
     spots = _spots(draft)
     if _wants_route(question) and len(spots) >= 2:
         try:
-            answer, tool_trace = run_tool_loop(
+            answer, tool_trace, tool_calls = run_tool_loop(
                 QA_TOOLS_SYSTEM,
                 qa_tools_prompt(question, {**context, "spots": spots}),
                 tools=ROUTE_TOOLS,
@@ -111,7 +111,8 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
             )
             trace.extend(tool_trace)
             trace.append("[qa] 已结合高德路径工具作答")
-            return {"answer": answer, "trace": trace}
+            # tool_calls 交给 engine：由它在节点结束后统一发 tool.result，落进轨迹表
+            return {"answer": answer, "trace": trace, "tool_calls": tool_calls}
         except LLMError as exc:
             trace.append(f"[qa] 路径工具链路不可用，退回普通问答：{exc}")
 

@@ -14,10 +14,12 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
+from app import trace_channel
 from app.llm import LLMError, _content_to_text, chat_text, get_llm
 from app.tools.registry import TOOLS, TOOL_MAP, execute_tool
 
@@ -37,16 +39,23 @@ def run_tool_loop(
     temperature: float = 0.3,
     max_tokens: int = 2000,
     max_rounds: int = MAX_ROUNDS,
-) -> tuple[str, list[str]]:
-    """跑工具调用循环，返回（最终回答，执行轨迹）。失败时抛 LLMError，由调用方兜底。"""
+) -> tuple[str, list[str], list[dict[str, Any]]]:
+    """跑工具调用循环，返回（最终回答，执行轨迹，工具调用载荷）。
+
+    第三项给上游节点带回去：engine 拿到节点 update 后统一发 tool.result 事件，
+    这样工具轨迹和 agent 轨迹走同一条已验证的事件通道。
+    """
     available = tools or TOOLS
     bindable = [t for t in available if t.name in TOOL_MAP]
     trace: list[str] = []
+    calls_trace: list[dict[str, Any]] = []
     if not bindable:
-        return chat_text(system, user, temperature=temperature, max_tokens=max_tokens), trace
+        return chat_text(system, user, temperature=temperature, max_tokens=max_tokens), trace, calls_trace
 
     llm = get_llm(temperature=temperature, max_tokens=max_tokens).bind_tools(bindable)
     messages: list[Any] = [SystemMessage(content=system), HumanMessage(content=user)]
+    # 按工具名计轮次：调试台要能区分"同一个工具第几次调用"，否则时间线里全是 round=1
+    tool_rounds: dict[str, int] = {}
 
     for round_no in range(max_rounds):
         response: AIMessage = llm.invoke(messages)
@@ -54,16 +63,23 @@ def run_tool_loop(
         if not calls:
             text = _content_to_text(response.content).strip()
             if text:
-                return text, trace
+                return text, trace, calls_trace
             raise LLMError("大模型返回空内容")
 
         messages.append(response)
         for call in calls:
             name = str(call.get("name") or "")
             args = call.get("args") or {}
+            tool_rounds[name] = tool_rounds.get(name, 0) + 1
+            started = time.perf_counter()
             result = execute_tool(name, args)
+            cost = time.perf_counter() - started
             trace.append(
                 f"[tool] {name}({_brief(args, 90)}) → {_brief(result, 110)}"
+            )
+            # 工具级轨迹：Agent 级只说明"这一步做完了"，慢在哪、查了什么全在工具这一层
+            calls_trace.append(
+                trace_channel.tool_payload(name, args, result, tool_rounds[name], cost)
             )
             messages.append(
                 ToolMessage(content=result, tool_call_id=str(call.get("id") or name))
@@ -80,4 +96,5 @@ def run_tool_loop(
             max_tokens=max_tokens,
         ),
         trace,
+        calls_trace,
     )

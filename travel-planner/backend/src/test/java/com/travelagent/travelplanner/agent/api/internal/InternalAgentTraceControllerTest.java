@@ -38,9 +38,9 @@ class InternalAgentTraceControllerTest extends WebMvcSecurityTestSupport {
     @DisplayName("返回轨迹列表与关键字段")
     void returnsTraceList() throws Exception {
         when(agentTraceService.listByRun(eq("run-1"))).thenReturn(List.of(
-                new AgentTraceView(1L, "trip-1", "run-1", "intake", 1, "ok", 12,
+                new AgentTraceView(1L, "trip-1", "run-1", "agent", "intake", 1, "ok", 12,
                         "abc123", "{\"intent\":\"plan\"}", "", LocalDateTime.now()),
-                new AgentTraceView(2L, "trip-1", "run-1", "critic", 2, "degraded", 30,
+                new AgentTraceView(2L, "trip-1", "run-1", "agent", "critic", 2, "degraded", 30,
                         "def456", "{\"score\":58}", "天气源超时", LocalDateTime.now())));
 
         mockMvc.perform(get("/internal/v1/agent/runs/run-1/traces"))

@@ -69,7 +69,7 @@ def test_tool_loop_executes_tool_then_answers(monkeypatch):
         lambda name, args: seen.append((name, args)) or json.dumps({"best": {"duration_min": 41}}),
     )
 
-    answer, trace = tool_loop_module.run_tool_loop("sys", "从宽窄巷子怎么去春熙路")
+    answer, trace, _calls = tool_loop_module.run_tool_loop("sys", "从宽窄巷子怎么去春熙路")
     assert "步行" in answer
     assert seen and seen[0][0] == "plan_walking_route"
     assert any(line.startswith("[tool] plan_walking_route") for line in trace)
@@ -77,7 +77,7 @@ def test_tool_loop_executes_tool_then_answers(monkeypatch):
 
 def test_tool_loop_returns_direct_answer_without_tools(monkeypatch):
     _patch_llm(monkeypatch, [AIMessage(content="直接回答，不需要工具。")])
-    answer, trace = tool_loop_module.run_tool_loop("sys", "成都有什么好吃的")
+    answer, trace, _calls = tool_loop_module.run_tool_loop("sys", "成都有什么好吃的")
     assert answer == "直接回答，不需要工具。"
     assert trace == []
 
@@ -93,7 +93,7 @@ def test_tool_loop_stops_at_round_limit(monkeypatch):
         tool_loop_module, "chat_text", lambda system, user, **_: "已按已有数据作答。"
     )
 
-    answer, trace = tool_loop_module.run_tool_loop("sys", "怎么走", max_rounds=2)
+    answer, trace, _calls = tool_loop_module.run_tool_loop("sys", "怎么走", max_rounds=2)
     assert answer == "已按已有数据作答。"
     assert any("达上限" in line for line in trace)
 

@@ -214,6 +214,9 @@ public class AgentRunEventService {
         }
         if ("agent.result".equals(type) && !tripId.isBlank()) {
             traceService.recordAgentResult(tripId, runId, event);
+        } else if ("tool.result".equals(type) && !tripId.isBlank()) {
+            // 工具调用单独记一行：排查"这一步为什么慢/为什么答得不对"时先看它调了什么
+            traceService.recordToolResult(tripId, runId, event);
         }
         captureReply(runId, type, event);
         if ("run.end".equals(type)) {

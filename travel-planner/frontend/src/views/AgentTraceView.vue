@@ -16,10 +16,22 @@ const error = ref('')
 const totals = computed(() => {
   const totalMs = traces.value.reduce((sum, item) => sum + (item.durationMs ?? 0), 0)
   const abnormal = traces.value.filter((item) => (item.status ?? 'ok') !== 'ok').length
-  return { count: traces.value.length, totalMs, abnormal }
+  // 工具调用单独计数：Agent 级只说明"这一步做完了"，慢在哪要看工具这一层
+  const tools = traces.value.filter((item) => item.kind === 'tool')
+  const toolMs = tools.reduce((sum, item) => sum + (item.durationMs ?? 0), 0)
+  return { count: traces.value.length, totalMs, abnormal, tools: tools.length, toolMs }
 })
 
 const replayTimeline = computed(() => replay.value?.timeline ?? [])
+
+/**
+ * 轨迹类型标签：节点与工具在时间线上要能一眼分开。
+ *
+ * @param kind 轨迹类型
+ */
+function kindLabel(kind?: string): string {
+  return kind === 'tool' ? 'TOOL' : 'AGENT'
+}
 
 /**
  * 按行程查轨迹。
@@ -110,6 +122,7 @@ function statusClass(status?: string): string {
     <section v-if="traces.length > 0" class="summary">
       <span>{{ totals.count }} 条轨迹</span>
       <span>累计 {{ totals.totalMs }} ms</span>
+      <span>工具调用 {{ totals.tools }} 次（{{ totals.toolMs }} ms）</span>
       <span :class="{ abnormal: totals.abnormal > 0 }">异常 {{ totals.abnormal }} 条</span>
     </section>
 
@@ -128,11 +141,15 @@ function statusClass(status?: string): string {
             @click="openReplay(trace)"
           >
             <span class="row">
+              <span class="kind" :class="trace.kind === 'tool' ? 'tool' : 'agent'">
+                {{ kindLabel(trace.kind) }}
+              </span>
               <strong>{{ trace.agentName ?? '未知 Agent' }}</strong>
               <span :class="statusClass(trace.status)">{{ trace.status ?? 'ok' }}</span>
             </span>
             <span class="meta">
-              第 {{ trace.round ?? 1 }} 轮 · {{ trace.durationMs ?? 0 }} ms ·
+              {{ kindLabel(trace.kind === 'tool' ? 'tool' : 'agent') }} · 第
+              {{ trace.round ?? 1 }} 轮 · {{ trace.durationMs ?? 0 }} ms ·
               {{ formatTime(trace.createTime) }}
             </span>
             <span v-if="trace.errorMsg" class="reason">{{ trace.errorMsg }}</span>
@@ -145,18 +162,24 @@ function statusClass(status?: string): string {
         <template v-else-if="replay">
           <header class="replay-head">
             <p class="eyebrow">REPLAY</p>
-            <h2>{{ replay.trace?.agentName ?? '轨迹' }} · run {{ replay.runId ?? '—' }}</h2>
+            <h2>
+              {{ kindLabel(replay.trace?.kind) }} · {{ replay.trace?.agentName ?? '轨迹' }} · run
+              {{ replay.runId ?? '—' }}
+            </h2>
             <p class="meta">
               指纹 {{ replay.trace?.outputDigest || '—' }} · 耗时
               {{ replay.trace?.durationMs ?? 0 }} ms
             </p>
           </header>
           <p v-if="replay.trace?.errorMsg" class="reason">{{ replay.trace?.errorMsg }}</p>
-          <h3>这一步的输出</h3>
+          <h3>{{ replay.trace?.kind === 'tool' ? '入参 → 结果' : '这一步的输出' }}</h3>
           <pre class="output">{{ replay.trace?.outputText || '（没有记录到输出正文）' }}</pre>
           <h3>同一次运行的时间线</h3>
           <ol class="mini">
             <li v-for="item in replayTimeline" :key="item.id">
+              <span class="kind" :class="item.kind === 'tool' ? 'tool' : 'agent'">
+                {{ kindLabel(item.kind) }}
+              </span>
               <span :class="statusClass(item.status)">{{ item.status ?? 'ok' }}</span>
               <span class="name">{{ item.agentName ?? '未知 Agent' }}</span>
               <span class="meta">{{ item.durationMs ?? 0 }} ms</span>
@@ -306,6 +329,24 @@ function statusClass(status?: string): string {
   padding: 2px 8px;
   border-radius: 999px;
   font-size: 12px;
+}
+
+.kind {
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+
+.kind.agent {
+  background: #eef2ff;
+  color: #3730a3;
+}
+
+.kind.tool {
+  background: #ecfeff;
+  color: #0e7490;
 }
 
 .badge.ok {

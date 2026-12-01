@@ -7880,6 +7880,9 @@
           "runId" : {
             "type" : "string"
           },
+          "kind" : {
+            "type" : "string"
+          },
           "agentName" : {
             "type" : "string"
           },

@@ -43,6 +43,12 @@ public class AgentTraceService {
     /** output_text 列宽。 */
     private static final int MAX_OUTPUT_LEN = 1000;
 
+    /** 轨迹类型：图节点。 */
+    private static final String KIND_AGENT = "agent";
+
+    /** 轨迹类型：一次工具调用。 */
+    private static final String KIND_TOOL = "tool";
+
     private final AgentTraceMapper agentTraceMapper;
 
     /**
@@ -76,6 +82,7 @@ public class AgentTraceService {
         AgentTraceRecord record = new AgentTraceRecord();
         record.setRunId(runId);
         record.setTripId(tripId);
+        record.setKind(KIND_AGENT);
         record.setAgentName(cut(agent, MAX_AGENT_LEN));
         record.setRound(Math.max(1, intOf(event.get("round"), 1)));
         record.setStatus(cut(statusOf(event), 16));
@@ -91,6 +98,54 @@ public class AgentTraceService {
             return true;
         } catch (DuplicateKeyException duplicate) {
             log.debug("轨迹已存在，按唯一键幂等忽略 run={} agent={} round={}",
+                    runId, record.getAgentName(), record.getRound());
+            return false;
+        }
+    }
+
+    /**
+     * 记录一次工具调用。
+     *
+     * <p>Agent 级轨迹只能说"这一步做完了"，看不出慢在哪、拿什么去查的。
+     * 工具轨迹把工具名、入参摘要、耗时、结果摘要单独记一行，调试台按时间线穿插展示。</p>
+     *
+     * @param tripId 行程标识
+     * @param runId run 标识
+     * @param event 事件载荷（{@code tool.result}）
+     * @return true 表示新写入；false 表示重复事件或字段不全，已忽略
+     */
+    public boolean recordToolResult(String tripId, String runId, Map<String, Object> event) {
+        if (runId == null || runId.isBlank() || tripId == null || tripId.isBlank()) {
+            log.warn("工具轨迹缺少 tripId/runId，跳过");
+            return false;
+        }
+        String tool = text(event.get("agent"));
+        if (tool.isBlank()) {
+            log.warn("工具轨迹事件没有 agent 字段，跳过 run={}", runId);
+            return false;
+        }
+
+        AgentTraceRecord record = new AgentTraceRecord();
+        record.setRunId(runId);
+        record.setTripId(tripId);
+        record.setKind(KIND_TOOL);
+        record.setAgentName(cut(tool, MAX_AGENT_LEN));
+        record.setRound(Math.max(1, intOf(event.get("round"), 1)));
+        record.setStatus(cut(statusOf(event), 16));
+        record.setDurationMs(Math.max(0, intOf(event.get("ms"), 0)));
+        record.setOutputDigest(cut(text(event.get("digest")), MAX_DIGEST_LEN));
+        // 入参和结果拼一行：只留结果的话，看不出"它其实是拿错参数查出来的"
+        String args = text(event.get("args"));
+        String output = text(event.get("output"));
+        String body = args.isBlank() ? output : args + " → " + output;
+        record.setOutputText(cut(body, MAX_OUTPUT_LEN));
+        record.setErrorMsg(cut(text(event.get("reason")), MAX_ERROR_LEN));
+
+        try {
+            agentTraceMapper.insert(record);
+            return true;
+        } catch (DuplicateKeyException duplicate) {
+            log.debug("工具轨迹已存在，按唯一键幂等忽略 run={} tool={} round={}",
                     runId, record.getAgentName(), record.getRound());
             return false;
         }
@@ -171,6 +226,7 @@ public class AgentTraceService {
                 record.getId(),
                 record.getTripId() == null ? "" : record.getTripId(),
                 record.getRunId() == null ? "" : record.getRunId(),
+                record.getKind() == null ? KIND_AGENT : record.getKind(),
                 record.getAgentName(),
                 record.getRound() == null ? 0 : record.getRound(),
                 record.getStatus() == null ? "" : record.getStatus(),
@@ -242,7 +298,8 @@ public class AgentTraceService {
      * @param id 轨迹主键（traceId）
      * @param tripId 行程标识
      * @param runId run 标识
-     * @param agentName Agent 名
+     * @param kind 轨迹类型（agent / tool）
+     * @param agentName Agent 名或工具名
      * @param round 轮次
      * @param status 状态
      * @param durationMs 耗时毫秒
@@ -255,6 +312,7 @@ public class AgentTraceService {
             @JsonProperty("id") Long id,
             @JsonProperty("tripId") String tripId,
             @JsonProperty("runId") String runId,
+            @JsonProperty("kind") String kind,
             @JsonProperty("agentName") String agentName,
             @JsonProperty("round") int round,
             @JsonProperty("status") String status,
