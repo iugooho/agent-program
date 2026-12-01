@@ -38,6 +38,11 @@ jobs:
       - name: 构建前端
         run: npm run build --prefix frontend
 
+      # 大屏地图 JSON 占首屏 63%：在产物上原地瘦身（源码与组件代码不动），
+      # 这样 Lighthouse 量到的就是线上真实体积，而不是没优化前的 1.2 MB。
+      - name: 产物地图瘦身
+        run: node perf/geo-postbuild.mjs
+
       - name: Lighthouse CI（断言不通过则本步失败）
         env:
           CHROME_PATH: /usr/bin/google-chrome

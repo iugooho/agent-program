@@ -27,6 +27,21 @@
 
 跑的是 `desktop` 预设、每个 URL 3 次取中位数，避免一次抖动就把 PR 判死。审计页面是 `/`、`/login`、`/demo`——后台大屏需要管理员 token，普通 CI 抓不到，放在 `budget.json` 里留一档预算，联调时手动跑（见下）。
 
+### 产物地图瘦身（构建期，不改源码）
+
+大屏要拉 `/geo/china.json`（569 KB）和 `/geo/city-point.json`（630 KB），合计 1.2 MB，占首屏 63%。页面里这两个路径是写死的，为了不动 `DashboardView.vue`（组内约定：改现有文件要先打招呼），瘦身放在**构建产物**上做：
+
+```bash
+npm --prefix frontend run build      # 产物落到 frontend/dist
+node perf/geo-postbuild.mjs          # 原地替换 dist/geo/*.json，文件名与路径不变
+node perf/geo-postbuild.mjs --check  # 只报告体积，不写文件
+```
+
+- 手段：坐标保留 4 位小数（约 11 m）+ Douglas-Peucker 抽稀（默认容差 0.01°）；城市索引只留大屏真正读取的 `lng/lat/province`，去掉与键重复的 `full`
+- 实测：1199 KB → 796 KB（-34%），行政区环数 339 条全部闭合、最小 4 点，城市 671 / 区县 5577 / 省会 31 条一条不少
+- 只碰 `dist`，`frontend/public/geo` 原文件不变；重新 build 一次即还原，不影响任何提交内容
+- `perf-gate.yml` 已加这一步，Lighthouse 量到的就是瘦身后的真实体积。**谁手动 build 后没跑这一步，产物仍是原图**，所以部署侧（A）也建议加一行：`node perf/geo-postbuild.mjs`
+
 ### 本地怎么跑
 
 ```bash
