@@ -31,6 +31,13 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     requiresAuth: true
   },
   {
+    label: '我的画像',
+    to: '/portrait',
+    module: 'user',
+    permission: 'user.profile.read',
+    requiresAuth: true
+  },
+  {
     label: '数据大屏',
     to: '/dashboard',
     permission: 'admin.console.access',

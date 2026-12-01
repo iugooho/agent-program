@@ -126,6 +126,18 @@ app:
       core-size: ${APP_CHAT_EXECUTOR_CORE:4}
       max-size: ${APP_CHAT_EXECUTOR_MAX:16}
       queue-capacity: ${APP_CHAT_EXECUTOR_QUEUE:200}
+  portrait:
+    # 埋点采集与实时画像（与上面的头像存储 app.profile.avatar-dir 区分开）。
+    batch-limit: ${APP_PORTRAIT_BATCH_LIMIT:20}
+    max-events-per-day: ${APP_PORTRAIT_MAX_EVENTS_PER_DAY:500}
+    dwell-score-per-minute: ${APP_PORTRAIT_DWELL_SCORE_PER_MINUTE:1.0}
+    dwell-max-minutes: ${APP_PORTRAIT_DWELL_MAX_MINUTES:10}
+    # 兴趣得分半衰期：14 天前的行为权重减半。
+    half-life-days: ${APP_PORTRAIT_HALF_LIFE_DAYS:14}
+    top-tags: ${APP_PORTRAIT_TOP_TAGS:5}
+    feature-limit: ${APP_PORTRAIT_FEATURE_LIMIT:50}
+    recent-event-limit: ${APP_PORTRAIT_RECENT_EVENT_LIMIT:20}
+    cache-ttl: ${APP_PORTRAIT_CACHE_TTL:10s}
   travel:
     amap:
       base-url: ${AMAP_BASE_URL:https://restapi.amap.com}

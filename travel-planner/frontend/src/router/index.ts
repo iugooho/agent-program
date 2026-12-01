@@ -59,6 +59,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, module: 'user', permission: 'user.profile.read' }
   },
   {
+    path: '/portrait',
+    name: 'portrait',
+    component: () => import('@/views/PortraitView.vue'),
+    meta: { requiresAuth: true, module: 'user', permission: 'user.profile.read' }
+  },
+  {
     path: '/admin/access',
     name: 'admin-access',
     component: () => import('@/views/AdminAccessView.vue'),

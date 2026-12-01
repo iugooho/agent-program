@@ -148,6 +148,32 @@ class DatabaseMigrationTest {
                 assertEquals(3, row.getInt(1), "trip_requests 应保存会话、请求原文与解析时间");
             }
 
+            try (ResultSet row = statement.executeQuery("""
+                    SELECT COUNT(*)
+                    FROM information_schema.tables
+                    WHERE LOWER(table_schema) = 'public'
+                      AND LOWER(table_name) IN (
+                          'user_events', 'user_interest_features', 'user_profiles'
+                      )
+                    """)) {
+                assertTrue(row.next());
+                assertEquals(3, row.getInt(1), "V21 应创建埋点流水、实时特征与画像快照三张表");
+            }
+
+            try (ResultSet row = statement.executeQuery("""
+                    SELECT COUNT(*)
+                    FROM information_schema.columns
+                    WHERE LOWER(table_schema) = 'public'
+                      AND LOWER(table_name) = 'user_interest_features'
+                      AND LOWER(column_name) IN (
+                          'click_count', 'like_count', 'favorite_count', 'share_count',
+                          'dwell_ms', 'score'
+                      )
+                    """)) {
+                assertTrue(row.next());
+                assertEquals(6, row.getInt(1), "实时特征应保存五类行为计数与兴趣得分");
+            }
+
             try (ResultSet row = statement.executeQuery(
                     "SELECT id, status, create_time, update_time FROM users WHERE username = 'tester'")) {
                 assertTrue(row.next(), "应该能查到刚插入的用户");
