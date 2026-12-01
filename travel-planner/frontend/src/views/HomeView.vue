@@ -11,6 +11,12 @@ const canConsole = computed(() => auth.can('admin.console.access'))
 
 const adminEntries = [
   {
+    to: '/dashboard',
+    tag: 'SYS',
+    title: '运营大屏',
+    desc: '在线人数、活跃 UV、会话转化与热门目的地，两秒刷新一次。'
+  },
+  {
     to: '/admin/console',
     tag: 'ADM',
     title: '企业后台',
