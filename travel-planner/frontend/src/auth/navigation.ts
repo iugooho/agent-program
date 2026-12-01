@@ -22,7 +22,6 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
   { label: '行程规划', to: '/planner', module: 'trip', requiresAuth: true },
   { label: '首页', to: '/' },
   { label: '实时对话', to: '/chat', module: 'chat', requiresAuth: true },
-  { label: '智能规划', to: '/trips', module: 'trip', permission: 'trip.read', requiresAuth: true },
   {
     label: '个人中心',
     to: '/profile',
@@ -50,8 +49,7 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     permission: 'admin.console.access',
     requiresAuth: true
   },
-  { label: '权限分配', to: '/admin/rbac', permission: 'admin.rbac.manage', requiresAuth: true },
-  { label: 'Demo', to: '/demo', requiresAuth: true }
+  { label: '权限分配', to: '/admin/rbac', permission: 'admin.rbac.manage', requiresAuth: true }
 ]
 
 /** 判定一份授权下某个导航项是否可见。 */

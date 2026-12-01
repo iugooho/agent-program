@@ -2934,24 +2934,6 @@
         }
       }
     },
-    "/api/v1/demo/hello" : {
-      "get" : {
-        "tags" : [ "demo-controller" ],
-        "operationId" : "hello",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseString"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/conversations/{conversationId}" : {
       "get" : {
         "tags" : [ "实时对话" ],
@@ -7747,22 +7729,6 @@
         },
         "required" : [ "code", "data", "message" ]
       },
-      "ApiResponseString" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "message" : {
-            "type" : "string"
-          },
-          "data" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "code", "data", "message" ]
-      },
       "ApiResponseConversationListResponse" : {
         "type" : "object",
         "properties" : {
@@ -8320,6 +8286,9 @@
             "type" : "string"
           },
           "clientIp" : {
+            "type" : "string"
+          },
+          "requestId" : {
             "type" : "string"
           },
           "createTime" : {

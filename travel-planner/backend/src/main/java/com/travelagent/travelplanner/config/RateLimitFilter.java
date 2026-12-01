@@ -6,6 +6,7 @@ import com.travelagent.travelplanner.auth.application.RateLimitService;
 import com.travelagent.travelplanner.auth.config.AuthProperties;
 import com.travelagent.travelplanner.auth.infrastructure.security.RequestIdentity;
 import com.travelagent.travelplanner.common.error.ErrorCode;
+import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -27,14 +28,17 @@ public class RateLimitFilter extends OncePerRequestFilter {
     private final ObjectProvider<RateLimitService> rateLimitServiceProvider;
     private final AuthProperties.RateLimit properties;
     private final ObjectMapper objectMapper;
+    private final ObjectProvider<MeterRegistry> meterRegistry;
 
     public RateLimitFilter(
             ObjectProvider<RateLimitService> rateLimitServiceProvider,
             AuthProperties authProperties,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            ObjectProvider<MeterRegistry> meterRegistry) {
         this.rateLimitServiceProvider = rateLimitServiceProvider;
         this.properties = authProperties.rateLimit();
         this.objectMapper = objectMapper;
+        this.meterRegistry = meterRegistry;
     }
 
     @Override
@@ -68,6 +72,10 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 RequestIdentity.hash(ip),
                 limit,
                 Duration.ofMinutes(1))) {
+            String limitBucket = bucket;
+            meterRegistry.ifAvailable(registry -> registry
+                    .counter("travel.http.rate_limited", "bucket", limitBucket)
+                    .increment());
             writeRateLimited(response);
             return;
         }

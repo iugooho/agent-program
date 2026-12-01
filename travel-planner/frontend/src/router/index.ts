@@ -35,12 +35,6 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, permission: 'admin.console.access' }
   },
   {
-    path: '/demo',
-    name: 'demo',
-    component: () => import('@/features/demo/views/DemoView.vue'),
-    meta: { requiresAuth: true }
-  },
-  {
     path: '/chat/:conversationId?',
     name: 'chat',
     component: () => import('@/views/ChatView.vue'),
@@ -118,7 +112,7 @@ router.beforeEach(async (to) => {
     return { name: 'forbidden' }
   }
   if ((to.name === 'login' || to.name === 'register') && getAccessToken()) {
-    // 登录后落到用户真能进的首页面：只有行程权限才去智能规划，否则回首页，
+    // 登录后落到用户真能进的首页面：只有行程权限才去行程规划，否则回首页，
     // 避免一登录就被自己的权限守卫弹到 403。
     return auth.can('trip.read') ? { name: 'trips' } : { name: 'home' }
   }

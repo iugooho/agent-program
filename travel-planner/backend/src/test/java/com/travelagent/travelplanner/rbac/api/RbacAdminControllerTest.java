@@ -13,6 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travelagent.travelplanner.common.error.ErrorCode;
+import com.travelagent.travelplanner.config.RequestIdFilter;
 import java.util.List;
 import java.util.Map;
 import java.util.ArrayList;
@@ -196,6 +197,7 @@ class RbacAdminControllerTest {
 
         mockMvc.perform(put("/api/v1/admin/rbac/users/{userId}/roles", demoUserId)
                         .header(HttpHeaders.AUTHORIZATION, adminBearer())
+                        .header(RequestIdFilter.HEADER_NAME, "audit-request-001")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "roleIds", List.of(userRoleId, adminRoleId)))))
@@ -206,7 +208,8 @@ class RbacAdminControllerTest {
                         .header(HttpHeaders.AUTHORIZATION, adminBearer()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[0].action").value("USER_ROLES_UPDATE"))
-                .andExpect(jsonPath("$.data[0].operatorName").value("admin"));
+                .andExpect(jsonPath("$.data[0].operatorName").value("admin"))
+                .andExpect(jsonPath("$.data[?(@.requestId == 'audit-request-001')]").isNotEmpty());
     }
 
     @Test

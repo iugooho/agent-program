@@ -7,13 +7,21 @@ INSERT INTO sys_permission (
     ('catalog.chat', '智能对话', '智能对话', '实时对话与消息管理权限目录', 7, TRUE, 'CATALOG', 'ACTIVE'),
     ('catalog.tool', '旅行工具', '旅行工具', '旅行查询与数据溯源权限目录', 8, TRUE, 'CATALOG', 'ACTIVE');
 
+-- MySQL 不允许在 UPDATE 子查询中直接读取目标表，先固定模块目录 ID。
+CREATE TABLE tmp_module_gate_permissions AS
+SELECT id, code
+FROM sys_permission
+WHERE code IN ('catalog.chat', 'catalog.tool');
+
 UPDATE sys_permission
-SET parent_id = (SELECT id FROM sys_permission WHERE code = 'catalog.chat')
+SET parent_id = (SELECT id FROM tmp_module_gate_permissions WHERE code = 'catalog.chat')
 WHERE code IN ('chat.use', 'chat.delete');
 
 UPDATE sys_permission
-SET parent_id = (SELECT id FROM sys_permission WHERE code = 'catalog.tool')
+SET parent_id = (SELECT id FROM tmp_module_gate_permissions WHERE code = 'catalog.tool')
 WHERE code LIKE 'tool.%';
+
+DROP TABLE tmp_module_gate_permissions;
 
 -- 模块即入口：内置角色按职责补齐目录授权。
 -- 超级管理员与管理员拿全部目录；普通用户拿前台四个模块。

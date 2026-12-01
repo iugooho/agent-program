@@ -2,6 +2,10 @@ package com.travelagent.travelplanner.support;
 
 import com.travelagent.travelplanner.auth.application.TokenService;
 import com.travelagent.travelplanner.auth.domain.SessionRevocationStore;
+import com.travelagent.travelplanner.common.protection.ReplayProtectionService;
+import com.travelagent.travelplanner.common.protection.RequestProtectionStore;
+import com.travelagent.travelplanner.config.HandlerAnnotationResolver;
+import com.travelagent.travelplanner.config.RequestProtectionProperties;
 import com.travelagent.travelplanner.rbac.application.RbacAuthorizationCache;
 import com.travelagent.travelplanner.rbac.domain.RbacRepository;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -20,4 +24,16 @@ public abstract class WebMvcSecurityTestSupport {
 
     @MockitoBean
     protected RbacAuthorizationCache rbacAuthorizationCache;
+
+    @MockitoBean
+    protected HandlerAnnotationResolver handlerAnnotationResolver;
+
+    @MockitoBean
+    protected RequestProtectionStore requestProtectionStore;
+
+    @MockitoBean
+    protected RequestProtectionProperties requestProtectionProperties;
+
+    @MockitoBean
+    protected ReplayProtectionService replayProtectionService;
 }

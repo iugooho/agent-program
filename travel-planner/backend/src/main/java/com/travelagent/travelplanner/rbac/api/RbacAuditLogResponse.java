@@ -15,6 +15,7 @@ import java.time.LocalDateTime;
  * @param beforeValue 变更前内容
  * @param afterValue 变更后内容
  * @param clientIp 客户端 IP
+ * @param requestId 请求 ID
  * @param createTime 操作时间
  */
 public record RbacAuditLogResponse(
@@ -27,5 +28,6 @@ public record RbacAuditLogResponse(
         String beforeValue,
         String afterValue,
         String clientIp,
+        String requestId,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) LocalDateTime createTime) {
 }

@@ -322,12 +322,6 @@ export interface ApiResponseShareResponse {
   data: ShareResponse
 }
 
-export interface ApiResponseString {
-  code: number
-  message: string
-  data: string
-}
-
 export interface ApiResponseToolCallEvidenceResponse {
   code: number
   message: string
@@ -1039,6 +1033,7 @@ export interface RbacAuditLogResponse {
   beforeValue?: string
   afterValue?: string
   clientIp?: string
+  requestId?: string
   createTime: string
 }
 

@@ -178,9 +178,35 @@ app:
   ws:
     # WebSocket 握手是否校验 JWT；联调第三方客户端时可以先关掉
     auth-enabled: ${APP_WS_AUTH_ENABLED:true}
+  security:
+    idempotency:
+      enabled: ${APP_IDEMPOTENCY_ENABLED:true}
+      ttl: ${APP_IDEMPOTENCY_TTL:24h}
+      lock-ttl: ${APP_IDEMPOTENCY_LOCK_TTL:30s}
+    replay:
+      enabled: ${APP_REPLAY_PROTECTION_ENABLED:false}
+      secret: ${APP_REPLAY_SECRET:}
+      clock-skew: ${APP_REPLAY_CLOCK_SKEW:5m}
+      nonce-ttl: ${APP_REPLAY_NONCE_TTL:10m}
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when_authorized
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+  prometheus:
+    metrics:
+      export:
+        enabled: true
+  health:
+    rabbit:
+      # RabbitMQ 未启用时不要参与健康检查，否则本地/单机部署会误报 DOWN
+      enabled: ${APP_STATS_MQ_ENABLED:false}

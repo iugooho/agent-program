@@ -35,7 +35,10 @@ else {
 
 # The project compiles with release 21, so a JDK 21 must win over whatever JAVA_HOME says.
 $jdk21 = Get-ChildItem -Path (Join-Path $HOME ".jdks") -Directory -ErrorAction SilentlyContinue |
-    Where-Object { $_.Name -like "ms-21*" -or $_.Name -like "*21.0*" } |
+    Where-Object {
+        (Test-Path -LiteralPath (Join-Path $_.FullName "bin\java.exe")) -and
+        ((Get-Content -LiteralPath (Join-Path $_.FullName "release") -Raw -ErrorAction SilentlyContinue) -match 'JAVA_VERSION="21(\.|")')
+    } |
     Sort-Object Name -Descending |
     Select-Object -First 1
 if ($null -ne $jdk21) {

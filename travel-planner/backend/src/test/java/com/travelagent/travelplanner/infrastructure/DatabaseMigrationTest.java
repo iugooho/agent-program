@@ -5,10 +5,19 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
@@ -25,6 +34,7 @@ class DatabaseMigrationTest {
 
     private static final String USER = "sa";
     private static final String PASSWORD = "";
+    private static final Pattern MIGRATION_FILE = Pattern.compile("^V\\d+__.*\\.sql$");
 
     @Test
     @DisplayName("Flyway 在 H2(MySQL 模式) 上完整执行迁移脚本")
@@ -220,6 +230,27 @@ class DatabaseMigrationTest {
                 assertTrue(row.next());
                 assertEquals(0, row.getInt(1), "删除用户时应级联删除长期偏好");
             }
+        }
+    }
+
+    @Test
+    @DisplayName("通用与 MySQL 专属迁移版本不能重复")
+    void migrationVersionsAreUniqueAcrossLocations() throws Exception {
+        Set<String> base = migrationVersions("/db/migration");
+        Set<String> mysql = migrationVersions("/db/migration-mysql");
+        Set<String> duplicates = new HashSet<>(base);
+        duplicates.retainAll(mysql);
+
+        assertTrue(duplicates.isEmpty(), "通用与 MySQL 迁移版本重复: " + duplicates);
+    }
+
+    private static Set<String> migrationVersions(String resource) throws IOException, URISyntaxException {
+        Path directory = Path.of(DatabaseMigrationTest.class.getResource(resource).toURI());
+        try (Stream<Path> files = Files.list(directory)) {
+            return files.map(path -> path.getFileName().toString())
+                    .filter(name -> MIGRATION_FILE.matcher(name).matches())
+                    .map(name -> name.substring(1, name.indexOf("__")))
+                    .collect(Collectors.toSet());
         }
     }
 

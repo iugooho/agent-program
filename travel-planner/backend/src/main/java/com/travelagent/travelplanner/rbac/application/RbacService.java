@@ -4,6 +4,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travelagent.travelplanner.common.error.BusinessException;
 import com.travelagent.travelplanner.common.error.ErrorCode;
+import com.travelagent.travelplanner.common.request.RequestContext;
 import com.travelagent.travelplanner.rbac.api.PermissionCreateRequest;
 import com.travelagent.travelplanner.rbac.api.DepartmentCreateRequest;
 import com.travelagent.travelplanner.rbac.api.DepartmentUpdateRequest;
@@ -1076,6 +1077,7 @@ public class RbacService {
                 before == null ? null : toJson(before),
                 after == null ? null : toJson(after),
                 operator.clientIp(),
+                RequestContext.currentRequestId(),
                 null));
     }
 
@@ -1090,6 +1092,7 @@ public class RbacService {
                 log.beforeValue(),
                 log.afterValue(),
                 log.clientIp(),
+                log.requestId(),
                 log.createTime());
     }
 

@@ -22,21 +22,37 @@ foreach ($rawLine in Get-Content -LiteralPath $envFile) {
 }
 
 # 1) 智能体服务：多智能体引擎 + HTTP 外壳，Java 通过 internal-token 调它
-if (-not (Test-Path $py)) {
-    Write-Host "没找到 .venv。先跑：python -m venv .venv; .venv\Scripts\python.exe -m pip install -r agent_core\requirements.txt" -ForegroundColor Yellow
-    exit 1
+$py = Join-Path $root ".venv\Scripts\python.exe"
+if (-not (Test-Path -LiteralPath $py)) {
+    Write-Host "==> 未找到 .venv，跳过智能体服务；后端将以规则降级模式启动" -ForegroundColor Yellow
 }
-$busy = Get-NetTCPConnection -LocalPort 8100 -State Listen -ErrorAction SilentlyContinue
-if ($busy) {
-    Write-Host "==> 8100 已被占用，跳过智能体服务" -ForegroundColor DarkGray
-} else {
-    Start-Process -FilePath $py -ArgumentList "-m", "uvicorn", "server:app", "--host", "127.0.0.1", "--port", "8100" `
-        -WorkingDirectory (Join-Path $root "agent_core") -WindowStyle Minimized
-    Write-Host "==> 智能体服务启动在 http://127.0.0.1:8100" -ForegroundColor Cyan
+else {
+    $busy = Get-NetTCPConnection -LocalPort 8100 -State Listen -ErrorAction SilentlyContinue
+    if ($busy) {
+        Write-Host "==> 8100 已被占用，跳过智能体服务" -ForegroundColor DarkGray
+    } else {
+        Start-Process -FilePath $py -ArgumentList "-m", "uvicorn", "server:app", "--host", "127.0.0.1", "--port", "8100" `
+            -WorkingDirectory (Join-Path $root "agent_core") -WindowStyle Hidden `
+            -RedirectStandardOutput (Join-Path $root "agent-dev.out.log") `
+            -RedirectStandardError (Join-Path $root "agent-dev.err.log")
+        Write-Host "==> 智能体服务启动在 http://127.0.0.1:8100" -ForegroundColor Cyan
+    }
 }
 
-# 2) 后端：新窗口运行
-Start-Process -FilePath "cmd" -ArgumentList "/c", "mvn -f backend\pom.xml compile exec:java" -WorkingDirectory $root
+# 2) 后端：复用 dev-backend.ps1 的 Maven/JDK 检测
+$busy = Get-NetTCPConnection -LocalPort 8080 -State Listen -ErrorAction SilentlyContinue
+if ($busy) {
+    Write-Host "==> 8080 已被占用，跳过后端服务" -ForegroundColor DarkGray
+}
+else {
+    $backendScript = Join-Path $PSScriptRoot "dev-backend.ps1"
+    Start-Process -FilePath "powershell.exe" `
+        -ArgumentList "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "`"$backendScript`"" `
+        -WorkingDirectory $root -WindowStyle Hidden `
+        -RedirectStandardOutput (Join-Path $root "backend-dev.out.log") `
+        -RedirectStandardError (Join-Path $root "backend-dev.err.log")
+    Write-Host "==> 后端服务启动在 http://127.0.0.1:8080" -ForegroundColor Cyan
+}
 
 # 3) 前端：当前窗口
 Set-Location (Join-Path $root "frontend")

@@ -54,8 +54,8 @@ describe('导航按权限隐藏', () => {
     )
     expect(labels).toContain('行程规划')
     expect(labels).toContain('实时对话')
-    expect(labels).toContain('智能规划')
     expect(labels).toContain('个人中心')
+    expect(labels).not.toContain('智能规划')
     expect(labels).not.toContain('数据大屏')
     expect(labels).not.toContain('运营配置')
     expect(labels).not.toContain('权限分配')
@@ -78,14 +78,12 @@ describe('导航按权限隐藏', () => {
       '行程规划',
       '首页',
       '实时对话',
-      '智能规划',
       '个人中心',
       '我的画像',
       '数据大屏',
       '运营配置',
       '权限验证',
-      '权限分配',
-      'Demo'
+      '权限分配'
     ])
   })
 

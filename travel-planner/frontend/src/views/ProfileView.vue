@@ -490,7 +490,7 @@ function errorMessage(error: unknown, fallback: string): string {
                 <p class="trip-countdown">{{ upcomingLabel(nextTrip.startDate) }}</p>
               </template>
               <div v-else class="empty-state">
-                到智能规划页描述你的下一次旅行，生成的计划会自动出现在这里。
+                到行程规划页描述你的下一次旅行，生成的计划会自动出现在这里。
               </div>
             </section>
 

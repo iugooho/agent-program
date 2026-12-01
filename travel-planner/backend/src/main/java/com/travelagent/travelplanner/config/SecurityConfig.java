@@ -14,6 +14,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
+import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
@@ -21,25 +22,38 @@ import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
 
 /** HTTP 安全和 JWT 认证配置。 */
 @Configuration
 @EnableMethodSecurity
-@EnableConfigurationProperties(AuthProperties.class)
+@EnableConfigurationProperties({AuthProperties.class, RequestProtectionProperties.class})
 public class SecurityConfig {
+
+    private static final String CONTENT_SECURITY_POLICY =
+            // Swagger UI 自身使用内联启动脚本，生产前端页面由 Nginx 使用更严格的 CSP。
+            "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+                    + "img-src 'self' data:; font-src 'self' data:; connect-src 'self' ws: wss:; "
+                    + "object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'";
 
     private final JwtAuthenticationFilter jwtAuthenticationFilter;
     private final ObjectMapper objectMapper;
+    private final RequestProtectionFilter requestProtectionFilter;
 
     /**
      * 创建安全配置。
      *
      * @param jwtAuthenticationFilter JWT 过滤器
      * @param objectMapper JSON 序列化工具
+     * @param requestProtectionFilter 幂等与防重放过滤器
      */
-    public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter, ObjectMapper objectMapper) {
+    public SecurityConfig(
+            JwtAuthenticationFilter jwtAuthenticationFilter,
+            ObjectMapper objectMapper,
+            RequestProtectionFilter requestProtectionFilter) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
         this.objectMapper = objectMapper;
+        this.requestProtectionFilter = requestProtectionFilter;
     }
 
     /**
@@ -54,6 +68,12 @@ public class SecurityConfig {
             throws Exception {
         http.csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .headers(headers -> headers
+                        .contentSecurityPolicy(csp -> csp.policyDirectives(CONTENT_SECURITY_POLICY))
+                        .referrerPolicy(referrer -> referrer.policy(
+                                ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
+                        .frameOptions(frame -> frame.deny())
+                        .contentTypeOptions(Customizer.withDefaults()))
                 .authorizeHttpRequests(auth -> auth
                         // Spring Security 6 默认对 ASYNC/ERROR 派发也跑一遍授权。SSE（SseEmitter）
                         // 完成时容器会重新派发，那条线程上没有 SecurityContext，于是被判定
@@ -63,7 +83,6 @@ public class SecurityConfig {
                         .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                         .requestMatchers(
                                 "/api/v1/health",
-                                "/actuator/health",
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
@@ -74,6 +93,8 @@ public class SecurityConfig {
                                 "/internal/**",
                                 "/error")
                         .permitAll()
+                        .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
+                        .requestMatchers("/actuator/**").hasAuthority("admin.console.access")
                         .requestMatchers(HttpMethod.GET, "/api/v1/users/avatars/**").permitAll()
                         .requestMatchers("/api/v1/admin/**").hasAuthority("admin.console.access")
                         .requestMatchers(HttpMethod.POST,
@@ -90,7 +111,8 @@ public class SecurityConfig {
                         .accessDeniedHandler((request, response, exception) ->
                                 writeSecurityError(response, ErrorCode.FORBIDDEN)))
                 .addFilterBefore(internalTokenFilter, UsernamePasswordAuthenticationFilter.class)
-                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
+                .addFilterAfter(requestProtectionFilter, JwtAuthenticationFilter.class);
         return http.build();
     }
 

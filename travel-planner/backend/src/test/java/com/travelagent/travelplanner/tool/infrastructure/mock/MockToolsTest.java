@@ -38,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class MockToolsTest {
 
-    private static final LocalDate DATE = LocalDate.of(2027, 6, 15);
+    private static final LocalDate DATE = LocalDate.now().plusDays(7);
 
     private final ToolResultCache cache = new ToolResultCache();
 
