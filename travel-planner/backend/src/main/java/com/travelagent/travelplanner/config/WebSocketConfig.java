@@ -3,9 +3,11 @@ package com.travelagent.travelplanner.config;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.simp.config.ChannelRegistration;
 import org.springframework.messaging.simp.config.MessageBrokerRegistry;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.web.socket.config.annotation.EnableWebSocketMessageBroker;
 import org.springframework.web.socket.config.annotation.StompEndpointRegistry;
 import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerConfigurer;
+import jakarta.annotation.PreDestroy;
 
 /**
  * WebSocket(STOMP) 配置：前端订阅 /topic/trips/{tripId} 接收行程实时进度，大屏订阅 /topic/stats/realtime 接统计快照。
@@ -20,6 +22,10 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private final StompHandshakeAuthInterceptor handshakeAuthInterceptor;
     private final StompSubscriptionAuthInterceptor subscriptionAuthInterceptor;
+    private final StompSubscriptionCounter subscriptionCounter;
+
+    /** 心跳专用调度器：和 @Scheduled 的业务调度器分开，谁也别堵谁。 */
+    private final ThreadPoolTaskScheduler heartbeatScheduler = createHeartbeatScheduler();
 
     /**
      * 创建配置。
@@ -28,21 +34,41 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
      * @param subscriptionAuthInterceptor 订阅授权拦截器
      */
     public WebSocketConfig(StompHandshakeAuthInterceptor handshakeAuthInterceptor,
-                           StompSubscriptionAuthInterceptor subscriptionAuthInterceptor) {
+                           StompSubscriptionAuthInterceptor subscriptionAuthInterceptor,
+                           StompSubscriptionCounter subscriptionCounter) {
         this.handshakeAuthInterceptor = handshakeAuthInterceptor;
         this.subscriptionAuthInterceptor = subscriptionAuthInterceptor;
+        this.subscriptionCounter = subscriptionCounter;
     }
 
     @Override
     public void configureMessageBroker(MessageBrokerRegistry registry) {
-        registry.enableSimpleBroker("/topic");
+        // 开心跳（10 秒一次，双向）：之前没有心跳，浏览器以为连着、服务端其实早断了，
+        // 大屏就会停在最后一帧不动，看起来像「数据不再更新」。
+        registry.enableSimpleBroker("/topic")
+                .setTaskScheduler(heartbeatScheduler)
+                .setHeartbeatValue(new long[] {10_000, 10_000});
         registry.setApplicationDestinationPrefixes("/app");
+    }
+
+    private static ThreadPoolTaskScheduler createHeartbeatScheduler() {
+        ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
+        scheduler.setPoolSize(2);
+        scheduler.setThreadNamePrefix("ws-heartbeat-");
+        scheduler.initialize();
+        return scheduler;
+    }
+
+    /** 容器关闭时释放心跳线程。 */
+    @PreDestroy
+    public void shutdownHeartbeatScheduler() {
+        heartbeatScheduler.shutdown();
     }
 
     @Override
     public void configureClientInboundChannel(ChannelRegistration registration) {
-        // 客户端发上来的帧（CONNECT / SUBSCRIBE / SEND）都经过这里，订阅级授权挂在这条链路
-        registration.interceptors(subscriptionAuthInterceptor);
+        // 客户端发上来的帧（CONNECT / SUBSCRIBE / SEND）都经过这里：一个做订阅授权，一个统计订阅数
+        registration.interceptors(subscriptionAuthInterceptor, subscriptionCounter);
     }
 
     @Override

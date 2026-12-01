@@ -17,6 +17,8 @@ export interface RealtimeFrame {
     toolSuccessRate: number
     degradedCnt: number
     topCities: { name: string; value: number }[]
+    /** 当前在线人数：最近 5 分钟发过请求的用户数 */
+    onlineUsers: number
   }
   steps: { step: string; count: number; avgMs: number }[]
 }
@@ -25,13 +27,18 @@ export interface RealtimeFrame {
 export const STATS_REALTIME_TOPIC = '/topic/stats/realtime'
 
 /**
- * 拼出 STOMP 地址。前端在 5173 跑、后端在 8080 跑，所以用当前页面的主机名 + 后端端口。
+ * 拼出 STOMP 地址。优先读 VITE_WS_BASE_URL（部署时后端不在本机 8080 一定要配），
+ * 没配就退回「当前页面主机名 + 8080」。
  * token 放查询参数：浏览器的 WebSocket 没法带 Authorization 头，后端在握手时校验它。
  */
 export function statsBrokerUrl(token: string): string {
   const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
-  const host = window.location.hostname || '127.0.0.1'
-  return `${protocol}://${host}:8080/ws?token=${encodeURIComponent(token)}`
+  const configured = (import.meta.env as Record<string, string | undefined>).VITE_WS_BASE_URL
+  const base =
+    configured && configured.trim()
+      ? configured.replace(/\/$/, '')
+      : `${protocol}://${window.location.hostname || '127.0.0.1'}:8080`
+  return `${base}/ws?token=${encodeURIComponent(token)}`
 }
 
 /**
@@ -69,8 +76,9 @@ export function createStatsRealtimeClient(
       })
     },
     onStompError: () => {
-      // 后端拒绝订阅（权限不足等）时不要假装还连着
+      // 后端拒绝订阅（权限不足等）时不要假装还连着，也别继续每 3 秒重连一次刷日志
       onStatus?.(false)
+      void client.deactivate()
     },
     onWebSocketClose: () => {
       onStatus?.(false)

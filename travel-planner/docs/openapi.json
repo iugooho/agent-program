@@ -33,6 +33,9 @@
     "name" : "实时对话",
     "description" : "旅行规划多轮对话、消息历史与流式回复"
   }, {
+    "name" : "统计大屏",
+    "description" : "大屏读取与聚合触发"
+  }, {
     "name" : "后台用户管理",
     "description" : "查询账号、启用或禁用账号"
   }, {
@@ -1952,6 +1955,35 @@
         }
       }
     },
+    "/api/v1/admin/stats/mq/replay" : {
+      "post" : {
+        "tags" : [ "统计大屏" ],
+        "summary" : "死信重放：把死信队列里的消息搬回主队列",
+        "operationId" : "replay",
+        "parameters" : [ {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 100
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseReplay"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/stats/aggregate" : {
       "post" : {
         "tags" : [ "统计大屏" ],
@@ -3282,7 +3314,7 @@
         "tags" : [ "智能体调试" ],
         "summary" : "回放一条智能体轨迹",
         "description" : "返回该条轨迹本身与其所在 run 的完整时间线",
-        "operationId" : "replay",
+        "operationId" : "replay_1",
         "parameters" : [ {
           "name" : "traceId",
           "in" : "path",
@@ -3537,7 +3569,7 @@
     "/api/v1/admin/stats/top" : {
       "get" : {
         "tags" : [ "统计大屏" ],
-        "summary" : "大屏榜单：热门目的地或导出格式 Top N",
+        "summary" : "大屏榜单：热门目的地或导出格式 Top N（days=1 今天，days>1 近 N 天累计）",
         "operationId" : "top",
         "parameters" : [ {
           "name" : "dim",
@@ -3555,6 +3587,15 @@
             "type" : "integer",
             "format" : "int32",
             "default" : 10
+          }
+        }, {
+          "name" : "days",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
           }
         } ],
         "responses" : {
@@ -3603,6 +3644,25 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseOverview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/stats/mq" : {
+      "get" : {
+        "tags" : [ "统计大屏" ],
+        "summary" : "埋点队列状态：积压、消费者数、死信堆积与投递统计",
+        "operationId" : "mq",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseMqStatus"
                 }
               }
             }
@@ -6958,6 +7018,38 @@
         },
         "required" : [ "challengeId", "expiresIn", "imageDataUrl" ]
       },
+      "ApiResponseReplay" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Replay"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "Replay" : {
+        "type" : "object",
+        "properties" : {
+          "replayed" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "remaining" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "enabled" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "Aggregate" : {
         "type" : "object",
         "properties" : {
@@ -9053,6 +9145,78 @@
             "items" : {
               "$ref" : "#/components/schemas/RankItem"
             }
+          },
+          "onlineUsers" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ApiResponseMqStatus" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/MqStatus"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "MqStatus" : {
+        "type" : "object",
+        "properties" : {
+          "enabled" : {
+            "type" : "boolean"
+          },
+          "queue" : {
+            "type" : "string"
+          },
+          "deadLetterQueue" : {
+            "type" : "string"
+          },
+          "ready" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "consumers" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "deadLetterCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "published" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "fallbackToDb" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "failed" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "consumed" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "dropped" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "breakerOpen" : {
+            "type" : "boolean"
+          },
+          "connected" : {
+            "type" : "boolean"
           }
         }
       },
@@ -9086,8 +9250,8 @@
             "format" : "int32"
           },
           "avgMs" : {
-            "type" : "integer",
-            "format" : "int32"
+            "type" : "number",
+            "format" : "double"
           }
         }
       },

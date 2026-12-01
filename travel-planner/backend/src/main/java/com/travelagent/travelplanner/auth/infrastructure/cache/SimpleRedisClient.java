@@ -11,7 +11,10 @@ import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import javax.net.ssl.SSLSocketFactory;
+import jakarta.annotation.PreDestroy;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 
@@ -19,11 +22,21 @@ import org.springframework.stereotype.Component;
  * 认证模块使用的轻量 RESP 客户端。
  *
  * <p>项目当前只依赖 Spring Boot 基础组件；这里直接使用 Redis RESP 协议完成验证码和会话撤销所需的
- * GET、SET、DEL 和 EVAL。每次命令创建短连接，适合当前低频认证场景。</p>
+ * GET、SET、DEL 和 EVAL。</p>
+ *
+ * <p>连接复用：早期实现是「一条命令一条 TCP」，每个 /api 请求至少两次 Redis 调用（限流 + 会话撤销），
+ * 2000 个请求就会建 4000 多条连接、留下同样数量的 TIME_WAIT。这里维护一个很小的空闲连接池，
+ * 认证只在新建连接时做一次；池里的连接被服务端 timeout 回收时，命令会自动换一条新连接重试一次。</p>
  */
 @Component
 @ConditionalOnProperty(name = "app.auth.redis.enabled", havingValue = "true")
 public class SimpleRedisClient {
+
+    /** 空闲连接上限：单机认证场景 8 条足够，多余的直接关闭，避免把 Redis 的 maxclients 吃掉。 */
+    private static final int MAX_IDLE_CONNECTIONS = 8;
+
+    /** 空闲连接池，取出后由单线程独占使用，应答读完再放回。 */
+    private final Deque<Socket> idleConnections = new ArrayDeque<>();
 
     private final AuthProperties.Redis properties;
 
@@ -131,16 +144,6 @@ public class SimpleRedisClient {
     }
 
     /**
-     * 原子递增持久计数器。
-     *
-     * @param key 键
-     * @return 递增后的值
-     */
-    public long increment(String key) {
-        return (Long) execute("INCR", key);
-    }
-
-    /**
      * 删除键。
      *
      * @param key 键
@@ -149,18 +152,132 @@ public class SimpleRedisClient {
         execute("DEL", key);
     }
 
+    /**
+     * 自增并返回结果，不设过期时间。
+     *
+     * <p>RBAC 的权限版本号用它做单调递增，调用方自己决定何时重置。</p>
+     *
+     * @param key 键
+     * @return 自增后的值
+     */
+    public long increment(String key) {
+        return (Long) execute("INCR", key);
+    }
+
+    /**
+     * 数一数匹配某个模式的键有多少个。
+     *
+     * <p>用 SCAN 而不是 KEYS：KEYS 在大库上会阻塞整个 Redis，SCAN 一次只扫一小批。
+     * 这里只用来统计在线用户（键的数量在个位数到几十之间），所以不限总数、扫到游标归零为止。</p>
+     *
+     * @param pattern 键模式，例如 {@code travel:online:user:*}
+     * @return 匹配的键数量
+     */
+    public int countKeys(String pattern) {
+        int total = 0;
+        String cursor = "0";
+        int rounds = 0;
+        do {
+            Object[] reply = (Object[]) execute("SCAN", cursor, "MATCH", pattern, "COUNT", "200");
+            cursor = reply[0] == null ? "0" : reply[0].toString();
+            Object[] keys = (Object[]) reply[1];
+            total += keys == null ? 0 : keys.length;
+            rounds++;
+            // 业务上限兜底：在线用户不会上千，扫 50 轮还没结束就按已扫到的算
+        } while (!"0".equals(cursor) && rounds < 50);
+        return total;
+    }
+
+    /**
+     * 执行一条命令：优先用池里的连接，连接被服务端回收时换新连接重试一次。
+     *
+     * @param command RESP 命令
+     * @return 应答
+     */
     private Object execute(String... command) {
-        int timeoutMillis = timeoutMillis();
-        try (Socket socket = openSocket(timeoutMillis)) {
-            socket.setSoTimeout(timeoutMillis);
-            InputStream input = new BufferedInputStream(socket.getInputStream());
-            OutputStream output = new BufferedOutputStream(socket.getOutputStream());
+        RuntimeException lastFailure = null;
+        for (int attempt = 0; attempt < 2; attempt++) {
+            Socket socket = attempt == 0 ? pollIdle() : null;
+            boolean reused = socket != null;
+            if (socket == null) {
+                try {
+                    socket = openSocket(timeoutMillis());
+                } catch (IOException exception) {
+                    throw new IllegalStateException("Redis 连接失败", exception);
+                }
+            }
+            try {
+                Object result = doExecute(socket, !reused, command);
+                offerIdle(socket);
+                return result;
+            } catch (IOException exception) {
+                // 池里的空闲连接可能已被 Redis 的 timeout 回收，丢掉重连一次
+                closeQuietly(socket);
+                lastFailure = new IllegalStateException("Redis 命令执行失败", exception);
+            } catch (IllegalStateException redisError) {
+                // RESP '-' 是服务端返回的业务错误，连接本身还是可用的
+                offerIdle(socket);
+                throw redisError;
+            }
+        }
+        throw lastFailure == null ? new IllegalStateException("Redis 命令执行失败") : lastFailure;
+    }
+
+    private Object doExecute(Socket socket, boolean freshConnection, String... command) throws IOException {
+        socket.setSoTimeout(timeoutMillis());
+        InputStream input = new BufferedInputStream(socket.getInputStream());
+        OutputStream output = new BufferedOutputStream(socket.getOutputStream());
+        if (freshConnection) {
             authenticate(input, output);
-            writeCommand(output, command);
-            output.flush();
-            return readReply(input);
-        } catch (IOException exception) {
-            throw new IllegalStateException("Redis 命令执行失败", exception);
+        }
+        writeCommand(output, command);
+        output.flush();
+        return readReply(input);
+    }
+
+    private Socket pollIdle() {
+        synchronized (idleConnections) {
+            while (!idleConnections.isEmpty()) {
+                Socket socket = idleConnections.pollFirst();
+                if (socket != null && !socket.isClosed()) {
+                    return socket;
+                }
+            }
+            return null;
+        }
+    }
+
+    private void offerIdle(Socket socket) {
+        if (socket == null || socket.isClosed()) {
+            return;
+        }
+        synchronized (idleConnections) {
+            if (idleConnections.size() < MAX_IDLE_CONNECTIONS) {
+                idleConnections.offerFirst(socket);
+                return;
+            }
+        }
+        closeQuietly(socket);
+    }
+
+    private void closeQuietly(Socket socket) {
+        if (socket == null) {
+            return;
+        }
+        try {
+            socket.close();
+        } catch (IOException ignored) {
+            // 关闭失败没有补救动作
+        }
+    }
+
+    /** 容器关闭时释放池里的连接，避免进程退出前留下一批半开连接。 */
+    @PreDestroy
+    public void closeIdleConnections() {
+        synchronized (idleConnections) {
+            while (!idleConnections.isEmpty()) {
+                closeQuietly(idleConnections.pollFirst());
+            }
         }
     }
 
@@ -172,6 +289,8 @@ public class SimpleRedisClient {
             socket = new Socket();
         }
         socket.connect(new InetSocketAddress(properties.host(), properties.port()), timeoutMillis);
+        socket.setKeepAlive(true);
+        socket.setTcpNoDelay(true);
         return socket;
     }
 

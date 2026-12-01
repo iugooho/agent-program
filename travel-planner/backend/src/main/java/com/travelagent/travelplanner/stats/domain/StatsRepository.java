@@ -16,6 +16,21 @@ public interface StatsRepository {
     StatsModels.Daily findDaily(LocalDate date);
 
     /**
+     * 判断某天的汇总行是不是演示数据（demo 行不允许被真实聚合覆盖）。
+     *
+     * @param date 统计日期
+     * @return 是演示数据时返回 true
+     */
+    boolean isDemo(LocalDate date);
+
+    /**
+     * 把某天的汇总行标记为演示数据。
+     *
+     * @param date 统计日期
+     */
+    void markDemo(LocalDate date);
+
+    /**
      * 读取日期区间内的趋势。
      *
      * @param from 起始日期（含）
@@ -33,6 +48,17 @@ public interface StatsRepository {
      * @return 榜单，按计数倒序
      */
     List<StatsModels.RankItem> findRank(LocalDate date, String dimType, int limit);
+
+    /**
+     * 读取一段日期的累计榜单（每天计数相加）。
+     *
+     * @param from 起始日期（含）
+     * @param to 结束日期（含）
+     * @param dimType 维度类型
+     * @param limit 条数上限
+     * @return 榜单，按累计计数倒序
+     */
+    List<StatsModels.RankItem> findRankRange(LocalDate from, LocalDate to, String dimType, int limit);
 
     /**
      * 读取某天的智能体环节耗时榜。
@@ -73,6 +99,18 @@ public interface StatsRepository {
      * @param event 事件
      */
     void insertEvent(StatsModels.Event event);
+
+    /**
+     * 批量写入埋点事件。
+     *
+     * <p>一条行程会产 8 条埋点，逐条写就是 8 个事务；攒成一批只提交一次。
+     * 默认实现退化成逐条写，具体实现可以覆盖成真正的批量 SQL。</p>
+     *
+     * @param events 事件列表
+     */
+    default void insertEvents(List<StatsModels.Event> events) {
+        events.forEach(this::insertEvent);
+    }
 
     /**
      * 一条 SQL 汇总区间内各类事件（次数、成功数、降级数、平均耗时）。

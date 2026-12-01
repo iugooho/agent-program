@@ -9,4 +9,11 @@ public interface StatsEventPublisher {
      * @param event 事件
      */
     void publish(StatsModels.Event event);
+
+    /**
+     * 读取投递侧的运行状态，供大屏展示。
+     *
+     * @return 投递统计
+     */
+    StatsMqMetrics metrics();
 }

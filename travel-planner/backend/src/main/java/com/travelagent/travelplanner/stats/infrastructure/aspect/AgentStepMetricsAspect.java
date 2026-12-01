@@ -55,15 +55,31 @@ public class AgentStepMetricsAspect {
             + " || execution(* com.travelagent.travelplanner.itinerary.application.ItineraryValidator.validateItinerary(..))")
     public Object recordStepMetrics(ProceedingJoinPoint joinPoint) throws Throwable {
         String stepName = stepName(joinPoint);
-        long startedAt = System.currentTimeMillis();
+        long startedAt = System.nanoTime();
         boolean success = false;
         try {
             Object result = joinPoint.proceed();
             success = true;
             return result;
         } finally {
-            record(stepName, (int) (System.currentTimeMillis() - startedAt), success);
+            record(stepName, elapsedDecims(startedAt), success);
         }
+    }
+
+    /**
+     * 把纳秒差值换成「十分之一毫秒」的整数。
+     *
+     * <p>这几个环节都是本地内存计算（规则解析、本地数据、模板编排），单次常常只有零点几毫秒。
+     * 以前按整数毫秒存，{@code (int) (millis)} 一截断全部变成 0，大屏「环节平均耗时」就成了一排
+     * 柱长为 0 的空图。这里统一用 0.1ms 作单位存（0.3ms 记 3），对外返回时再除以 10，
+     * 既不用改列类型，也能让六个环节的柱子真正拉开差距。</p>
+     *
+     * @param startedAt 起始纳秒
+     * @return 耗时（单位 0.1 毫秒，最小 1）
+     */
+    private static int elapsedDecims(long startedAt) {
+        long nanos = System.nanoTime() - startedAt;
+        return Math.max((int) Math.round(nanos / 100_000.0), 1);
     }
 
     private void record(String stepName, int durationMs, boolean success) {

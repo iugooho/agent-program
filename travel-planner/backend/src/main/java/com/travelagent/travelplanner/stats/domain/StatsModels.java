@@ -5,8 +5,10 @@ import java.time.LocalDate;
 /** 统计域模型：聚合结果、榜单行与埋点事件，全部是不依赖框架的纯数据。 */
 public final class StatsModels {
 
-    /** 会话创建事件。 */
+    /** 会话创建事件（一次有效的规划会话开启）。 */
     public static final String EVENT_CONVERSATION_CREATED = "CONVERSATION_CREATED";
+    /** 登录成功事件，用户维度；活跃用户（UV）按它去重统计。 */
+    public static final String EVENT_LOGIN = "LOGIN";
     /** 行程生成成功事件，带耗时。 */
     public static final String EVENT_TRIP_GENERATED = "TRIP_GENERATED";
     /** 导出完成事件，维度是导出格式。 */
@@ -87,9 +89,9 @@ public final class StatsModels {
      *
      * @param stepName 环节名称
      * @param totalCnt 执行次数
-     * @param avgMs 平均耗时（毫秒）
+     * @param avgMs 平均耗时（毫秒，保留一位小数：环节普遍在亚毫秒级，整数表达不了）
      */
-    public record StepPerf(String stepName, int totalCnt, int avgMs) {
+    public record StepPerf(String stepName, int totalCnt, double avgMs) {
     }
 
     /**
@@ -116,6 +118,7 @@ public final class StatsModels {
     /**
      * 埋点事件。
      *
+     * @param eventId 事件唯一标识，用于去重
      * @param eventType 事件类型
      * @param userId 用户主键，未登录时为空
      * @param durationMs 耗时毫秒，可为空
@@ -124,6 +127,7 @@ public final class StatsModels {
      * @param dimKey 维度取值，可为空
      */
     public record Event(
+            String eventId,
             String eventType,
             Long userId,
             Integer durationMs,
@@ -132,7 +136,10 @@ public final class StatsModels {
             String dimKey) {
 
         /**
-         * 构造一个成功事件。
+         * 构造一个成功事件，事件 ID 自动生成。
+         *
+         * <p>走队列时消息可能重投、也可能投递超时后被本地兜底再写一次，
+         * 事件 ID 就是让数据库那一层能把重复的那条认出来。</p>
          *
          * @param eventType 事件类型
          * @param userId 用户主键
@@ -141,7 +148,16 @@ public final class StatsModels {
          * @return 事件
          */
         public static Event success(String eventType, Long userId, Integer durationMs, String dimKey) {
-            return new Event(eventType, userId, durationMs, true, false, dimKey);
+            return new Event(newEventId(), eventType, userId, durationMs, true, false, dimKey);
+        }
+
+        /**
+         * 生成事件唯一标识。
+         *
+         * @return 32 位无横线 UUID
+         */
+        public static String newEventId() {
+            return java.util.UUID.randomUUID().toString().replace("-", "");
         }
     }
 }

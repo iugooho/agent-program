@@ -53,7 +53,7 @@ public class StatsAdminController {
         return ApiResponse.ok(new StatsResponses.Overview(daily.statDate().toString(), daily.uv(),
                 daily.newUserCnt(), daily.conversationCnt(), daily.tripCnt(), daily.exportCnt(),
                 daily.conversionRate(), daily.avgGenerateMs(), daily.toolSuccessRate(),
-                daily.degradedCnt(), cities));
+                daily.degradedCnt(), cities, overview.onlineUsers()));
     }
 
     /**
@@ -81,16 +81,18 @@ public class StatsAdminController {
      *
      * @param dim 维度，CITY 或 EXPORT_TYPE
      * @param limit 条数，默认 10
+     * @param days 统计天数：1 = 今天（默认），大于 1 = 近 N 天累计
      * @return 榜单
      */
     @GetMapping("/top")
-    @Operation(summary = "大屏榜单：热门目的地或导出格式 Top N")
+    @Operation(summary = "大屏榜单：热门目的地或导出格式 Top N（days=1 今天，days>1 近 N 天累计）")
     @PreAuthorize("hasAuthority('admin.console.access')")
     public ApiResponse<List<StatsResponses.RankItem>> top(
             @RequestParam(defaultValue = "CITY") String dim,
-            @RequestParam(defaultValue = "10") int limit) {
+            @RequestParam(defaultValue = "10") int limit,
+            @RequestParam(defaultValue = "1") int days) {
         String dimType = "EXPORT_TYPE".equalsIgnoreCase(dim) ? StatsModels.DIM_EXPORT_TYPE : StatsModels.DIM_CITY;
-        List<StatsResponses.RankItem> items = statsService.rank(dimType, limit).stream()
+        List<StatsResponses.RankItem> items = statsService.rank(dimType, limit, days).stream()
                 .map(item -> new StatsResponses.RankItem(item.dimKey(), item.cnt()))
                 .toList();
         return ApiResponse.ok(items);

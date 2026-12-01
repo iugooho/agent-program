@@ -1,5 +1,6 @@
 package com.travelagent.travelplanner.stats.infrastructure.persistence;
 
+import com.travelagent.travelplanner.stats.domain.StatsModels;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -8,6 +9,7 @@ import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
+import org.apache.ibatis.annotations.Update;
 
 /** 统计汇总表、维度表与埋点事件表的读写 Mapper。 */
 @Mapper
@@ -63,6 +65,29 @@ public interface StatsMapper {
             """)
     List<StatsRows.RankRow> findRank(
             @Param("date") LocalDate date,
+            @Param("dimType") String dimType,
+            @Param("limit") int limit);
+
+    /**
+     * 查询一段日期内某个维度的累计榜单（把每天的 cnt 相加）。
+     *
+     * @param from 起始日期（含）
+     * @param to 结束日期（含）
+     * @param dimType 维度类型
+     * @param limit 条数上限
+     * @return 榜单行
+     */
+    @Select("""
+            SELECT dim_key AS dimKey, SUM(cnt) AS cnt
+            FROM stats_dim
+            WHERE stat_date >= #{from} AND stat_date <= #{to} AND dim_type = #{dimType}
+            GROUP BY dim_key
+            ORDER BY cnt DESC, dim_key
+            LIMIT #{limit}
+            """)
+    List<StatsRows.RankRow> findRankRange(
+            @Param("from") LocalDate from,
+            @Param("to") LocalDate to,
             @Param("dimType") String dimType,
             @Param("limit") int limit);
 
@@ -143,6 +168,24 @@ public interface StatsMapper {
     int deleteRank(@Param("date") LocalDate date, @Param("dimType") String dimType);
 
     /**
+     * 判断某天的汇总行是不是演示数据。
+     *
+     * @param date 统计日期
+     * @return 1 表示演示数据，0 或 null（当天还没有汇总行）表示真实数据
+     */
+    @Select("SELECT is_demo FROM stats_daily WHERE stat_date = #{date}")
+    Integer findDemoFlag(@Param("date") LocalDate date);
+
+    /**
+     * 把某天的汇总行标记为演示数据。
+     *
+     * @param date 统计日期
+     * @return 更新行数
+     */
+    @Update("UPDATE stats_daily SET is_demo = 1 WHERE stat_date = #{date}")
+    int markDemo(@Param("date") LocalDate date);
+
+    /**
      * 写入一行维度数据。
      *
      * @param date 统计日期
@@ -166,6 +209,7 @@ public interface StatsMapper {
     /**
      * 写入一条埋点事件。
      *
+     * @param eventId 事件唯一标识，重复时由唯一索引挡掉
      * @param eventType 事件类型
      * @param userId 用户主键
      * @param durationMs 耗时
@@ -175,16 +219,38 @@ public interface StatsMapper {
      * @return 写入行数
      */
     @Insert("""
-            INSERT INTO stats_event (event_type, user_id, duration_ms, success, degraded, dim_key)
-            VALUES (#{eventType}, #{userId}, #{durationMs}, #{success}, #{degraded}, #{dimKey})
+            INSERT INTO stats_event (event_id, event_type, user_id, duration_ms, success, degraded, dim_key)
+            VALUES (#{eventId}, #{eventType}, #{userId}, #{durationMs}, #{success}, #{degraded}, #{dimKey})
             """)
     int insertEvent(
+            @Param("eventId") String eventId,
             @Param("eventType") String eventType,
             @Param("userId") Long userId,
             @Param("durationMs") Integer durationMs,
             @Param("success") boolean success,
             @Param("degraded") boolean degraded,
             @Param("dimKey") String dimKey);
+
+    /**
+     * 批量写入埋点事件。
+     *
+     * <p>一条 INSERT 语句写多条，事务只提交一次。整批里只要有一条 event_id 重复，
+     * 数据库会整条语句失败，调用方需要退化成逐条重试。</p>
+     *
+     * @param events 事件列表
+     * @return 写入行数
+     */
+    @Insert("""
+            <script>
+            INSERT INTO stats_event (event_id, event_type, user_id, duration_ms, success, degraded, dim_key)
+            VALUES
+            <foreach collection="events" item="item" separator=",">
+                (#{item.eventId}, #{item.eventType}, #{item.userId}, #{item.durationMs},
+                 #{item.success}, #{item.degraded}, #{item.dimKey})
+            </foreach>
+            </script>
+            """)
+    int insertEvents(@Param("events") List<StatsModels.Event> events);
 
     /**
      * 一条分组 SQL 汇总区间内各类事件：次数、成功数、降级数与平均耗时。
@@ -213,6 +279,10 @@ public interface StatsMapper {
     /**
      * 一条 SQL 同时拿到区间内的新增用户数与活跃用户数。
      *
+     * <p>活跃用户优先用 LOGIN 事件去重统计（当天登录过的人），这样历史 UV 不会被下一次登录覆盖；
+     * 只有在当天一条 LOGIN 事件都没有时（例如埋点上线之前的历史日期）才退回旧的
+     * {@code last_login_time} 口径，保证老数据不因换口径全部变成 0。两种口径在 UI 上标注了分界日。</p>
+     *
      * @param start 起始时间
      * @param end 结束时间
      * @return 用户汇总行
@@ -221,9 +291,14 @@ public interface StatsMapper {
             SELECT COALESCE(SUM(CASE WHEN status <> 'DELETED'
                                      AND create_time >= #{start} AND create_time < #{end}
                                      THEN 1 ELSE 0 END), 0) AS newUserCnt,
-                   COALESCE(SUM(CASE WHEN last_login_time IS NOT NULL
-                                     AND last_login_time >= #{start} AND last_login_time < #{end}
-                                     THEN 1 ELSE 0 END), 0) AS activeUserCnt
+                   COALESCE(
+                       NULLIF((SELECT COUNT(DISTINCT user_id) FROM stats_event
+                               WHERE event_type = 'LOGIN' AND user_id IS NOT NULL
+                                 AND create_time >= #{start} AND create_time < #{end}), 0),
+                       (SELECT COUNT(*) FROM users
+                        WHERE last_login_time IS NOT NULL
+                          AND last_login_time >= #{start} AND last_login_time < #{end})
+                   ) AS activeUserCnt
             FROM users
             """)
     StatsRows.UserSummaryRow summarizeUsers(
@@ -263,7 +338,8 @@ public interface StatsMapper {
      * @return 环节耗时行
      */
     @Select("""
-            SELECT dim_key AS dimKey, COUNT(*) AS cnt, COALESCE(AVG(duration_ms), 0) AS avgMs
+            SELECT dim_key AS dimKey, COUNT(*) AS cnt,
+                   GREATEST(ROUND(COALESCE(AVG(duration_ms), 0)), 1) AS avgMs
             FROM stats_event
             WHERE event_type = 'AGENT_STEP' AND dim_key IS NOT NULL
               AND create_time >= #{start} AND create_time < #{end}

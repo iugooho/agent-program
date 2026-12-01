@@ -419,6 +419,12 @@ export interface ApiResponseManualRunResponse {
   data: ManualRunResponse
 }
 
+export interface ApiResponseMqStatus {
+  code: number
+  message: string
+  data: MqStatus
+}
+
 export interface ApiResponseNotificationPreferencesResponse {
   code: number
   message: string
@@ -489,6 +495,12 @@ export interface ApiResponseRbacRoleResponse {
   code: number
   message: string
   data: RbacRoleResponse
+}
+
+export interface ApiResponseReplay {
+  code: number
+  message: string
+  data: Replay
 }
 
 export interface ApiResponseSavedTravelPlanResponse {
@@ -1034,6 +1046,22 @@ export interface MatrixEntry {
   reachable?: boolean
 }
 
+export interface MqStatus {
+  enabled?: boolean
+  queue?: string
+  deadLetterQueue?: string
+  ready?: number
+  consumers?: number
+  deadLetterCount?: number
+  published?: number
+  fallbackToDb?: number
+  failed?: number
+  consumed?: number
+  dropped?: number
+  breakerOpen?: boolean
+  connected?: boolean
+}
+
 export interface NotificationPreferencesRequest {
   tripReminder?: boolean
   tripChange?: boolean
@@ -1066,6 +1094,7 @@ export interface Overview {
   toolSuccessRate?: number
   degradedCnt?: number
   topCities?: RankItem[]
+  onlineUsers?: number
 }
 
 export interface PageResponseToolCallItemResponse {
@@ -1327,6 +1356,12 @@ export interface RegisterRequest {
   password: string
   email: string
   emailCode: string
+}
+
+export interface Replay {
+  replayed?: number
+  remaining?: number
+  enabled?: boolean
 }
 
 export interface ReservationCheckRequest {

@@ -32,6 +32,19 @@ public class StatsEventRecorder {
     }
 
     /**
+     * 记录一次登录成功。
+     *
+     * <p>有了这条事件，活跃用户（UV）才是「当天登录过的人」，而不是「最后一次登录时间落在今天的人」——
+     * 后者会被同一用户第二天再登录覆盖掉，历史 UV 越跑越小。</p>
+     *
+     * @param userId 用户主键
+     */
+    public void recordLogin(Long userId) {
+        statsEventPublisher.publish(StatsModels.Event.success(
+                StatsModels.EVENT_LOGIN, userId, null, null));
+    }
+
+    /**
      * 记录一次行程生成。
      *
      * @param destination 目的地，作为热门城市维度
@@ -64,6 +77,7 @@ public class StatsEventRecorder {
      */
     public void recordToolCalled(String toolName, boolean success, boolean degraded, int durationMs) {
         statsEventPublisher.publish(new StatsModels.Event(
+                StatsModels.Event.newEventId(),
                 StatsModels.EVENT_TOOL_CALLED, null, durationMs, success, degraded, trim(toolName)));
     }
 
@@ -76,6 +90,7 @@ public class StatsEventRecorder {
      */
     public void recordAgentStep(String stepName, int durationMs, boolean success) {
         statsEventPublisher.publish(new StatsModels.Event(
+                StatsModels.Event.newEventId(),
                 StatsModels.EVENT_AGENT_STEP, null, durationMs, success, false, trim(stepName)));
     }
 

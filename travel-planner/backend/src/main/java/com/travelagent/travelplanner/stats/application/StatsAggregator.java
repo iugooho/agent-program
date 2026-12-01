@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -15,6 +17,8 @@ import org.springframework.transaction.annotation.Transactional;
 /** 按天聚合：把 stats_event 与用户表算成大屏要用的汇总行，重跑幂等。 */
 @Service
 public class StatsAggregator {
+
+    private static final Logger LOG = LoggerFactory.getLogger(StatsAggregator.class);
 
     /** 当天没有某类事件时的占位汇总，字段全 0。 */
     private static final StatsModels.EventSummary EMPTY_SUMMARY =
@@ -79,6 +83,10 @@ public class StatsAggregator {
      */
     @Transactional(rollbackFor = Exception.class)
     public StatsModels.Daily aggregate(LocalDate date) {
+        if (statsRepository.isDemo(date)) {
+            LOG.info("{} 是演示（demo）汇总行，跳过真实聚合，避免把演示数字冲成真实值", date);
+            return statsRepository.findDaily(date);
+        }
         Computed computed = compute(date);
         statsRepository.replaceDaily(computed.daily());
         statsRepository.replaceRank(date, StatsModels.DIM_CITY, computed.cities());

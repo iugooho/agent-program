@@ -19,10 +19,16 @@ public class StatsCache {
 
     private static final Logger log = LoggerFactory.getLogger(StatsCache.class);
 
+    /** Redis 抖动后的熔断窗口：这段时间内读服务直接用本地快照，不再打 Redis 和数据库。 */
+    private static final long UNAVAILABLE_COOLDOWN_MILLIS = 15_000L;
+
     private final ObjectProvider<SimpleRedisClient> redisProvider;
     private final Duration cacheTtl;
     private final Duration lockTtl;
     private final String instanceId;
+
+    /** 熔断截止时间戳，0 表示 Redis 当前可用。 */
+    private volatile long unavailableUntilMillis;
 
     /**
      * 创建缓存组件。
@@ -53,8 +59,11 @@ public class StatsCache {
             return null;
         }
         try {
-            return client.get(key);
+            String value = client.get(key);
+            markAvailable();
+            return value;
         } catch (RuntimeException exception) {
+            markUnavailable();
             log.warn("读取统计缓存失败，key={}，原因={}", key, exception.getMessage());
             return null;
         }
@@ -85,6 +94,7 @@ public class StatsCache {
         try {
             client.set(key, value, ttl);
         } catch (RuntimeException exception) {
+            markUnavailable();
             log.warn("写入统计缓存失败，key={}，原因={}", key, exception.getMessage());
         }
     }
@@ -112,8 +122,11 @@ public class StatsCache {
             return true;
         }
         try {
-            return client.setIfAbsent(key, instanceId, ttl);
+            boolean locked = client.setIfAbsent(key, instanceId, ttl);
+            markAvailable();
+            return locked;
         } catch (RuntimeException exception) {
+            markUnavailable();
             log.warn("抢占统计锁失败，key={}，原因={}", key, exception.getMessage());
             return true;
         }
@@ -132,8 +145,27 @@ public class StatsCache {
         try {
             client.compareAndDelete(key, instanceId);
         } catch (RuntimeException exception) {
+            markUnavailable();
             log.warn("释放统计聚合锁失败，key={}，原因={}", key, exception.getMessage());
         }
+    }
+
+    /**
+     * Redis 当前是否可用：连续失败后的 15 秒内返回 false，调用方据此改用本地快照，
+     * 避免 Redis 一抖动就把读流量全部压到数据库上。
+     *
+     * @return true 表示还能正常读写 Redis
+     */
+    public boolean isAvailable() {
+        return System.currentTimeMillis() >= unavailableUntilMillis;
+    }
+
+    private void markUnavailable() {
+        unavailableUntilMillis = System.currentTimeMillis() + UNAVAILABLE_COOLDOWN_MILLIS;
+    }
+
+    private void markAvailable() {
+        unavailableUntilMillis = 0L;
     }
 
     private SimpleRedisClient client() {
