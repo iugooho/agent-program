@@ -4,6 +4,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.assertj.core.api.Assertions.assertThat;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travelagent.travelplanner.common.error.ErrorCode;
@@ -50,6 +51,26 @@ class AdminTripControllerTest {
                 .andExpect(jsonPath("$.data.items[0].ownerName").value("admin"))
                 .andExpect(jsonPath("$.data.items[0].payloadSize").value(Matchers.greaterThan(0)))
                 .andExpect(jsonPath("$.data.total").value(Matchers.greaterThanOrEqualTo(1)));
+    }
+
+    @Test
+    @DisplayName("后台提交审核会返回真实主键并写入操作审计")
+    void submitReviewReturnsGeneratedIdAndWritesAudit() throws Exception {
+        mockMvc.perform(post("/api/v1/admin/reviews")
+                        .header(HttpHeaders.AUTHORIZATION, adminBearer())
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "targetType", "ITINERARY",
+                                "targetId", "review-1",
+                                "title", "审核测试",
+                                "summary", "验证自增主键与审计落库"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.id").value(Matchers.greaterThan(0)));
+
+        Integer auditCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM admin_audit_log WHERE path = '/api/v1/admin/reviews'",
+                Integer.class);
+        assertThat(auditCount).isPositive();
     }
 
     @Test

@@ -9,7 +9,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
-import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
@@ -116,7 +115,6 @@ public interface AdminMapper {
                     #{log.targetId}, #{log.detail}, #{log.httpMethod}, #{log.path},
                     #{log.statusCode}, #{log.clientIp})
             """)
-    @Options(useGeneratedKeys = true, keyProperty = "log.id", keyColumn = "id")
     int insertAuditLog(@Param("log") AuditLog log);
 
     /**
@@ -281,8 +279,15 @@ public interface AdminMapper {
             VALUES (#{record.targetType}, #{record.targetId}, #{record.title}, #{record.summary},
                     'PENDING', #{record.submitterId}, #{record.submitterName})
             """)
-    @Options(useGeneratedKeys = true, keyProperty = "record.id", keyColumn = "id")
     int insertReview(@Param("record") ReviewRecord record);
+
+    /**
+     * 读取当前事务连接最后一次插入生成的主键。
+     *
+     * @return 自增主键
+     */
+    @Select("SELECT LAST_INSERT_ID()")
+    long lastInsertId();
 
     /**
      * 审核：只有待审状态的记录可以被处理，避免并发下重复决策。

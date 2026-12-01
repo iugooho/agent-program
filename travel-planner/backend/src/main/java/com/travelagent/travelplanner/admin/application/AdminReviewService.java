@@ -90,9 +90,10 @@ public class AdminReviewService {
         if (inserted == 0) {
             throw new BusinessException(ErrorCode.INTERNAL_ERROR);
         }
+        long reviewId = adminMapper.lastInsertId();
         AdminAuditContext.describe(
-                "REVIEW", String.valueOf(draft.id()), "提交审核：" + safeType + "#" + safeTargetId);
-        return adminMapper.findReviewById(draft.id());
+                "REVIEW", String.valueOf(reviewId), "提交审核：" + safeType + "#" + safeTargetId);
+        return adminMapper.findReviewById(reviewId);
     }
 
     /**

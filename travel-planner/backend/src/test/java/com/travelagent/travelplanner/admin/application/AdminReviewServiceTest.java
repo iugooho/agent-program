@@ -104,7 +104,8 @@ class AdminReviewServiceTest {
     void submitTruncatesLongSummary() {
         String longSummary = "游".repeat(1200);
         when(adminMapper.insertReview(any())).thenReturn(1);
-        when(adminMapper.findReviewById(anyLong())).thenReturn(record(1L, "PENDING"));
+        when(adminMapper.lastInsertId()).thenReturn(1L);
+        when(adminMapper.findReviewById(1L)).thenReturn(record(1L, "PENDING"));
 
         service.submit("itinerary", "1024", "成都三日游", longSummary, actor);
 
