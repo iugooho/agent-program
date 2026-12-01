@@ -66,3 +66,21 @@ npx --yes @lhci/cli@0.14.0 collect --config=perf/lighthouse/lighthouserc.json \
 
 大屏需要管理员 token，CI 里跑不了（没有稳定账号），所以这一页的预算写在
 `perf/lighthouse/budget.json` 的 `/dashboard` 段，联调时手动跑一次留档。
+
+## 四、落地情况（2026-12-01 更新）
+
+第一条「地图瘦身」按**构建期替换**的方式落地，不改任何业务源码，也不需要改 `DashboardView.vue` 里的 fetch 路径：
+
+```bash
+npm --prefix frontend run build
+node perf/geo-postbuild.mjs
+```
+
+- 脚本：`perf/geo-postbuild.mjs`（新增文件），只处理 `frontend/dist/geo/*.json`，原地覆盖、文件名不变
+- 实测：1199 KB → 796 KB（-34%），首屏 1.9 MB → 约 1.5 MB
+- 完整性校验：行政区 35 个、轮廓环 339 条全部闭合、最小 4 点；城市 671 / 区县 5577 / 省会 31 条与原始一致
+- CI：`perf-gate.yml` 在 build 之后自动跑这一步，Lighthouse 量到的是瘦身后的真实体积
+- 部署：A 侧 Docker/Nginx 打包时补一行 `node perf/geo-postbuild.mjs`，否则手动 build 的产物仍是原图
+
+第二条「地图延后到 KPI 首帧后加载」只能在组件里改（`DashboardView.vue` 的 `ensureChinaMap` 调用时机），涉及现有文件，暂缓，等有人改这个页面时按本文档顺带落地。
+

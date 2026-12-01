@@ -22,6 +22,9 @@ export default [
       // 开着会和 Prettier 的输出互相打架、每次格式化后又冒出一堆 warning。
       'vue/max-attributes-per-line': 'off',
       'vue/singleline-html-element-content-newline': 'off',
+      'vue/multiline-html-element-content-newline': 'off',
+      'vue/html-closing-bracket-newline': 'off',
+      'vue/html-indent': 'off',
       'vue/html-self-closing': 'off',
       // 纯文本导出（features/planner/export.ts）用全角空格 U+3000 做层级缩进，
       // 那是正文内容不是排版瑕疵，模板字符串里要放行；普通字符串仍然检查。

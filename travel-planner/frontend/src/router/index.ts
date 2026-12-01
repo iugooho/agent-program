@@ -35,6 +35,18 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, permission: 'admin.console.access' }
   },
   {
+    path: '/admin/console',
+    name: 'admin-console',
+    component: () => import('@/views/AdminConsoleView.vue'),
+    meta: { requiresAuth: true, permission: 'admin.console.access' }
+  },
+  {
+    path: '/admin/segments',
+    name: 'admin-segments',
+    component: () => import('@/views/UserSegmentsView.vue'),
+    meta: { requiresAuth: true, permission: 'admin.console.access' }
+  },
+  {
     path: '/chat/:conversationId?',
     name: 'chat',
     component: () => import('@/views/ChatView.vue'),

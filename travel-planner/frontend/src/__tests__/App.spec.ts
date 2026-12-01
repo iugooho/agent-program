@@ -16,6 +16,8 @@ const LoginStub = { name: 'LoginStub', render: () => null }
 const RegisterStub = { name: 'RegisterStub', render: () => null }
 const AdminAccessStub = { name: 'AdminAccessStub', render: () => null }
 const RbacAdminStub = { name: 'RbacAdminStub', render: () => null }
+const SegmentsStub = { name: 'SegmentsStub', render: () => null }
+const ConsoleStub = { name: 'ConsoleStub', render: () => null }
 const ForbiddenStub = { name: 'ForbiddenStub', render: () => null }
 
 const router = createRouter({
@@ -28,6 +30,8 @@ const router = createRouter({
     { path: '/chat/:conversationId?', component: ChatStub },
     { path: '/admin/access', component: AdminAccessStub },
     { path: '/admin/rbac', component: RbacAdminStub },
+    { path: '/admin/segments', component: SegmentsStub },
+    { path: '/admin/console', component: ConsoleStub },
     { path: '/403', component: ForbiddenStub },
     { path: '/login', component: LoginStub },
     { path: '/register', component: RegisterStub }

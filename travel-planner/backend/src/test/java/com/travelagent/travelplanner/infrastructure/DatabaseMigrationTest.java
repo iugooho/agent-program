@@ -60,14 +60,15 @@ class DatabaseMigrationTest {
 
             try (ResultSet row = statement.executeQuery("SELECT COUNT(*) FROM sys_permission")) {
                 assertTrue(row.next());
-                assertEquals(27, row.getInt(1),
-                        "应初始化九个基础权限、八个权限目录、两个对话权限，以及 V16 的八个旅行工具权限");
+                assertEquals(31, row.getInt(1),
+                        "应初始化九个基础权限、八个权限目录、两个对话权限、八个旅行工具权限，"
+                                + "以及 V25 的审核目录与三个后台权限点");
             }
 
             try (ResultSet row = statement.executeQuery(
                     "SELECT COUNT(*) FROM sys_permission WHERE built_in = TRUE")) {
                 assertTrue(row.next());
-                assertEquals(17, row.getInt(1), "V6/V7/V20 应将基础权限和模块目录标记为内置权限");
+                assertEquals(18, row.getInt(1), "V6/V7/V20/V25 应将基础权限和模块目录标记为内置权限");
             }
 
             try (ResultSet row = statement.executeQuery("""
@@ -77,7 +78,7 @@ class DatabaseMigrationTest {
                       AND status = 'ACTIVE'
                     """)) {
                 assertTrue(row.next());
-                assertEquals(8, row.getInt(1), "V7/V20 应初始化八个权限目录");
+                assertEquals(9, row.getInt(1), "V7/V20/V25 应初始化九个权限目录");
             }
 
             try (ResultSet row = statement.executeQuery(
