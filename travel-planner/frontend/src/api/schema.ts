@@ -9,6 +9,70 @@ export interface AdminAccessResponse {
   message: string
 }
 
+export interface AdminAuditLogResponse {
+  id: number
+  actorId: number
+  actorName: string
+  actorRole: string
+  action: string
+  targetType: string
+  targetId: string
+  detail: string
+  httpMethod: string
+  path: string
+  statusCode: number
+  clientIp: string
+  createTime: string
+}
+
+export interface AdminPageResponseAdminAuditLogResponse {
+  items: AdminAuditLogResponse[]
+  total: number
+  page: number
+  size: number
+}
+
+export interface AdminPageResponseAdminReviewResponse {
+  items: AdminReviewResponse[]
+  total: number
+  page: number
+  size: number
+}
+
+export interface AdminPageResponseAdminUserResponse {
+  items: AdminUserResponse[]
+  total: number
+  page: number
+  size: number
+}
+
+export interface AdminReviewResponse {
+  id: number
+  targetType: string
+  targetId: string
+  title: string
+  summary: string
+  status: string
+  submitterId: number
+  submitterName: string
+  reviewerId: number
+  reviewerName: string
+  reviewComment: string
+  submitTime: string
+  reviewTime: string
+}
+
+export interface AdminUserResponse {
+  id: number
+  username: string
+  nickname: string
+  email: string
+  role: string
+  status: string
+  createTime: string
+  lastLoginTime: string
+}
+
 export interface Aggregate {
   statDate?: string
   tripCnt?: number
@@ -19,6 +83,36 @@ export interface ApiResponseAdminAccessResponse {
   code: number
   message: string
   data: AdminAccessResponse
+}
+
+export interface ApiResponseAdminPageResponseAdminAuditLogResponse {
+  code: number
+  message: string
+  data: AdminPageResponseAdminAuditLogResponse
+}
+
+export interface ApiResponseAdminPageResponseAdminReviewResponse {
+  code: number
+  message: string
+  data: AdminPageResponseAdminReviewResponse
+}
+
+export interface ApiResponseAdminPageResponseAdminUserResponse {
+  code: number
+  message: string
+  data: AdminPageResponseAdminUserResponse
+}
+
+export interface ApiResponseAdminReviewResponse {
+  code: number
+  message: string
+  data: AdminReviewResponse
+}
+
+export interface ApiResponseAdminUserResponse {
+  code: number
+  message: string
+  data: AdminUserResponse
 }
 
 export interface ApiResponseAggregate {
@@ -57,10 +151,22 @@ export interface ApiResponseListRankItem {
   data: RankItem[]
 }
 
+export interface ApiResponseListScheduledJobResponse {
+  code: number
+  message: string
+  data: ScheduledJobResponse[]
+}
+
 export interface ApiResponseListStepPerf {
   code: number
   message: string
   data: StepPerf[]
+}
+
+export interface ApiResponseManualRunResponse {
+  code: number
+  message: string
+  data: ManualRunResponse
 }
 
 export interface ApiResponseOverview {
@@ -73,6 +179,12 @@ export interface ApiResponseRbacOverviewResponse {
   code: number
   message: string
   data: RbacOverviewResponse
+}
+
+export interface ApiResponseSegmentOverview {
+  code: number
+  message: string
+  data: SegmentOverview
 }
 
 export interface ApiResponseString {
@@ -196,6 +308,13 @@ export interface LoginRequest {
   captchaAnswer?: string
 }
 
+export interface ManualRunResponse {
+  key?: string
+  success?: boolean
+  tookMillis?: number
+  message?: string
+}
+
 export interface Overview {
   statDate?: string
   uv?: number
@@ -274,8 +393,45 @@ export interface RegisterRequest {
   emailCode: string
 }
 
+export interface ReviewDecisionRequest {
+  decision: string
+  comment: string
+}
+
+export interface ReviewSubmitRequest {
+  targetType: string
+  targetId: string
+  title: string
+  summary: string
+}
+
 export interface RolePermissionsRequest {
   permissionIds: number[]
+}
+
+export interface ScheduledJobResponse {
+  key?: string
+  target?: string
+  trigger?: string
+  lastStatus?: string
+  lastFireTime?: string
+  lastError?: string
+  nextFireTime?: string
+}
+
+export interface SegmentItem {
+  segment?: string
+  label?: string
+  userCount?: number
+  eventCount?: number
+  avgEventCount?: number
+  share?: number
+}
+
+export interface SegmentOverview {
+  totalUsers?: number
+  windowDays?: number
+  segments?: SegmentItem[]
 }
 
 export interface StepPerf {
@@ -320,6 +476,10 @@ export interface TripRequestResponse {
   foodPreferences: string[]
   forbiddenItems: string[]
   accommodationPreferences: string[]
+}
+
+export interface UpdateUserStatusRequest {
+  status: string
 }
 
 export interface UserPreferencesRequest {

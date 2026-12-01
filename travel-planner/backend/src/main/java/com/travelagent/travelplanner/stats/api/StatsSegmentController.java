@@ -40,13 +40,13 @@ public class StatsSegmentController {
     @GetMapping("/segments")
     @PreAuthorize("hasAuthority('admin.console.access')")
     @Operation(summary = "用户画像分组", description = "按最近活跃程度分组，需要 admin.console.access 权限")
-    public ApiResponse<StatsSegmentResponses.Overview> segments() {
+    public ApiResponse<StatsSegmentResponses.SegmentOverview> segments() {
         StatsSegmentModels.SegmentView view = segmentService.overview();
-        return ApiResponse.ok(new StatsSegmentResponses.Overview(
+        return ApiResponse.ok(new StatsSegmentResponses.SegmentOverview(
                 view.totalUsers(),
                 view.windowDays(),
                 view.segments().stream()
-                        .map(segment -> new StatsSegmentResponses.Segment(
+                        .map(segment -> new StatsSegmentResponses.SegmentItem(
                                 segment.segment(),
                                 segment.label(),
                                 segment.userCount(),

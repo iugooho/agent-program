@@ -12,15 +12,18 @@ public final class StatsSegmentResponses {
     /**
      * 画像分组总览。
      *
+     * <p>类名带 Segment 前缀，避免与统计大屏的 {@code Overview} 在 OpenAPI 组件里撞名——
+     * 组件名按简单类名生成，同名会把大屏的 Overview 覆盖掉，前端类型跟着一起错。</p>
+     *
      * @param totalUsers 参与分组的用户总数
      * @param windowDays 统计窗口天数
      * @param segments 分组明细
      */
     @Schema(description = "用户画像分组总览")
-    public record Overview(
+    public record SegmentOverview(
             @Schema(description = "参与分组的用户总数", example = "128") long totalUsers,
             @Schema(description = "统计窗口天数", example = "90") int windowDays,
-            @Schema(description = "分组明细，从高频到流失") List<Segment> segments) {
+            @Schema(description = "分组明细，从高频到流失") List<SegmentItem> segments) {
     }
 
     /**
@@ -34,7 +37,7 @@ public final class StatsSegmentResponses {
      * @param share 占比（百分比）
      */
     @Schema(description = "画像分组")
-    public record Segment(
+    public record SegmentItem(
             @Schema(description = "分组编码", example = "ACTIVE") String segment,
             @Schema(description = "分组中文名", example = "活跃") String label,
             @Schema(description = "用户数") long userCount,

@@ -797,7 +797,7 @@
             "content" : {
               "*/*" : {
                 "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseOverview"
+                  "$ref" : "#/components/schemas/ApiResponseSegmentOverview"
                 }
               }
             }
@@ -2068,7 +2068,7 @@
           }
         }
       },
-      "ApiResponseOverview" : {
+      "ApiResponseSegmentOverview" : {
         "type" : "object",
         "properties" : {
           "code" : {
@@ -2079,37 +2079,12 @@
             "type" : "string"
           },
           "data" : {
-            "$ref" : "#/components/schemas/Overview"
+            "$ref" : "#/components/schemas/SegmentOverview"
           }
         },
         "required" : [ "code", "data", "message" ]
       },
-      "Overview" : {
-        "type" : "object",
-        "description" : "用户画像分组总览",
-        "properties" : {
-          "totalUsers" : {
-            "type" : "integer",
-            "format" : "int64",
-            "description" : "参与分组的用户总数",
-            "example" : 128
-          },
-          "windowDays" : {
-            "type" : "integer",
-            "format" : "int32",
-            "description" : "统计窗口天数",
-            "example" : 90
-          },
-          "segments" : {
-            "type" : "array",
-            "description" : "分组明细，从高频到流失",
-            "items" : {
-              "$ref" : "#/components/schemas/Segment"
-            }
-          }
-        }
-      },
-      "Segment" : {
+      "SegmentItem" : {
         "type" : "object",
         "description" : "画像分组",
         "properties" : {
@@ -2143,6 +2118,97 @@
             "format" : "double",
             "description" : "占全部用户的比例（百分比）",
             "example" : 42.5
+          }
+        }
+      },
+      "SegmentOverview" : {
+        "type" : "object",
+        "description" : "用户画像分组总览",
+        "properties" : {
+          "totalUsers" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "参与分组的用户总数",
+            "example" : 128
+          },
+          "windowDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "统计窗口天数",
+            "example" : 90
+          },
+          "segments" : {
+            "type" : "array",
+            "description" : "分组明细，从高频到流失",
+            "items" : {
+              "$ref" : "#/components/schemas/SegmentItem"
+            }
+          }
+        }
+      },
+      "ApiResponseOverview" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Overview"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "Overview" : {
+        "type" : "object",
+        "properties" : {
+          "statDate" : {
+            "type" : "string"
+          },
+          "uv" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "newUserCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "conversationCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tripCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "exportCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "conversionRate" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "avgGenerateMs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "toolSuccessRate" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "degradedCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "topCities" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankItem"
+            }
           }
         }
       },
