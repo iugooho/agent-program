@@ -35,6 +35,9 @@ class Settings:
     feizhu_base_url: str = os.getenv("FEIZHU_BASE_URL", "")
     # 极速数据 火车票（阿里云市场，AppCode 鉴权）
     jisu_train_appcode: str = os.getenv("JISU_TRAIN_APPCODE", "")
+    # 内网令牌：Java 后端用 X-Internal-Token 调本服务，两边必须一致
+    # 变量名与后端的 APP_AGENT_INTERNAL_TOKEN 对齐，部署时只配一处即可
+    agent_internal_token: str = os.getenv("APP_AGENT_INTERNAL_TOKEN", "dev-internal-token")
     # 运行
     default_origin: str = os.getenv("DEFAULT_ORIGIN", "成都")
     max_revisions: int = int(os.getenv("MAX_REVISIONS", "2"))

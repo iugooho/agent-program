@@ -38,6 +38,10 @@ Copy-Item .env.local.example .env.local
 
 脚本会加载 `.env.local`，后端在新窗口运行，前端在当前窗口启动。`.env.local` 已被 Git 忽略。
 
+智能体服务的 `/internal/*` 接口用 `X-Internal-Token` 鉴权，令牌取环境变量
+`APP_AGENT_INTERNAL_TOKEN`（与后端同名配置一致），默认 `dev-internal-token` 仅供本地开发。
+部署到任何共享环境前必须改成随机串，否则等于内部接口没有门禁。
+
 ### IDEA 带凭据的运行配置模板
 
 需要连接 MySQL、Redis 和 SMTP 的后端运行配置不要把真实密码提交到仓库。仓库提供两套模板：

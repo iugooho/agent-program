@@ -8,7 +8,9 @@
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
+import logging
 import re
 import threading
 import uuid
@@ -27,7 +29,15 @@ from app.utils.location import current_city
 from events import EventSink, drop_sink, get_sink, register_sink
 from rework import apply_edit
 
-INTERNAL_TOKEN = "dev-internal-token"
+INTERNAL_TOKEN = core_settings.agent_internal_token
+DEFAULT_INTERNAL_TOKEN = "dev-internal-token"
+if INTERNAL_TOKEN == DEFAULT_INTERNAL_TOKEN:
+    # 只在缺省值时提醒一次：生产部署必须用 APP_AGENT_INTERNAL_TOKEN 覆盖，
+    # 否则任何拿到代码的人都能直接调内部接口。
+    logging.getLogger("agent_core").warning(
+        "内部令牌仍是默认值 dev-internal-token，仅限本地开发使用；"
+        "部署时请设置 APP_AGENT_INTERNAL_TOKEN（与后端同名配置保持一致）"
+    )
 # awaiting 也算终态：图停了在等用户补参，SSE 回放完就该收流，不能挂着等
 TERMINAL = {"completed", "failed", "cancelled", "answered", "awaiting"}
 
@@ -87,8 +97,13 @@ class Run:
 _RUNS: dict[str, Run] = {}
 
 
+def _token_ok(given: str | None) -> bool:
+    """恒定时间比较，避免按字符逐位试探令牌。"""
+    return hmac.compare_digest(given or "", INTERNAL_TOKEN)
+
+
 def _auth(x_internal_token: str | None = Header(default=None)) -> None:
-    if (x_internal_token or "") != INTERNAL_TOKEN:
+    if not _token_ok(x_internal_token):
         raise HTTPException(status_code=401, detail={"code": "unauthorized", "message": "内部令牌无效"})
 
 
@@ -385,7 +400,7 @@ def create_app() -> FastAPI:
                      token: str | None = Query(default=None),
                      x_internal_token: str | None = Header(default=None)) -> EventSourceResponse:
         given = token or x_internal_token or ""
-        if given != INTERNAL_TOKEN:
+        if not _token_ok(given):
             raise HTTPException(status_code=401, detail={"code": "unauthorized", "message": "内部令牌无效"})
         run = _RUNS.get(run_id)
         sink: EventSink | None = get_sink(run_id)
