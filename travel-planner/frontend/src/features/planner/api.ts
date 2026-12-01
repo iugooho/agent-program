@@ -99,7 +99,7 @@ export async function fetchRunStatus(
   return response.data.data
 }
 
-/** 取成稿。itinerary 可能为 null（还在跑或已失败），由页面按 status 决定展示什么。 */export async function fetchItinerary(
+/** 取成稿。itinerary 可能为 null（还在跑或已失败），由页面按 status 决定展示什么。 */ export async function fetchItinerary(
   tripId: string,
   runId: string
 ): Promise<{ status: string; itinerary: Itinerary | null; error: string }> {
@@ -128,7 +128,7 @@ export async function reworkItinerary(
   return (response.data.data.itinerary as Itinerary | null) ?? null
 }
 
-/** 提交给 agent 重排的一天：条目只带"是什么、待多久、在哪、多少钱"。 */export interface EditItem {
+/** 提交给 agent 重排的一天：条目只带"是什么、待多久、在哪、多少钱"。 */ export interface EditItem {
   name: string
   kind: string
   cost: number
@@ -198,4 +198,3 @@ export async function fetchPlanningHistory(tripId: string): Promise<PlanningHist
 export async function deletePlanningHistory(tripId: string): Promise<void> {
   await http.delete(`/v1/trips/${tripId}/history`)
 }
-

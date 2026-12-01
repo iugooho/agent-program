@@ -353,7 +353,12 @@ async function submitAnswers() {
     clarifyMessage.text = '好的，我按你补充的信息继续跑。'
   }
   clarifyMessageId.value = null
-  answeredBoards.add(clarifyQuestions.value.map((question) => question.field).sort().join(','))
+  answeredBoards.add(
+    clarifyQuestions.value
+      .map((question) => question.field)
+      .sort()
+      .join(',')
+  )
   clarifyQuestions.value = []
   answers.value = {}
   phase.value = 'running'
@@ -459,7 +464,13 @@ function upsertStep(agent: string, round: number): TimelineStep | null {
     existing.round = Math.max(existing.round, round)
     return existing
   }
-  const step: TimelineStep = { key: name, agent: name, title: agentTitle(name), round, state: 'running' }
+  const step: TimelineStep = {
+    key: name,
+    agent: name,
+    title: agentTitle(name),
+    round,
+    state: 'running'
+  }
   steps.value.push(step)
   return step
 }
@@ -517,7 +528,10 @@ function handleEvent(event: RunEvent) {
       if (questions.length === 0) break
       // 提交后前端会重新订阅，服务端从头回放，旧 clarify 事件会再发一遍；
       // 已经答过的同一张表不能再摆出来，否则看着像没提交成功
-      const fingerprint = questions.map((question) => question.field).sort().join(',')
+      const fingerprint = questions
+        .map((question) => question.field)
+        .sort()
+        .join(',')
       if (answeredBoards.has(fingerprint)) break
       clarifyQuestions.value = questions
       answers.value = Object.fromEntries(questions.map((question) => [question.field, '']))
@@ -651,8 +665,11 @@ function downloadItinerary(format: 'md' | 'txt') {
   const itinerary = latestItinerary.value
   if (!itinerary) return
   const content = format === 'md' ? toMarkdown(itinerary) : toPlainText(itinerary)
-  downloadText(safeName(itinerary.title || '行程', format), content,
-    format === 'md' ? 'text/markdown' : 'text/plain')
+  downloadText(
+    safeName(itinerary.title || '行程', format),
+    content,
+    format === 'md' ? 'text/markdown' : 'text/plain'
+  )
   flashExport(`已导出 ${format.toUpperCase()}`)
 }
 
@@ -703,7 +720,9 @@ async function downloadItineraryImage(message: ChatMessage) {
 }
 
 /** 点间通行的一句话描述。 */
-function transferText(transfer: NonNullable<import('../types').ItinerarySegment['transfer']>): string {
+function transferText(
+  transfer: NonNullable<import('../types').ItinerarySegment['transfer']>
+): string {
   const minutes = Number(transfer.duration_min || 0)
   if (!minutes) return ''
   const km = Number(transfer.distance_m || 0) / 1000
@@ -804,7 +823,17 @@ function addEditItem(dayIndex: number) {
   }
   editDays.value[dayIndex].items = [
     ...editDays.value[dayIndex].items,
-    { name, kind: 'attraction', cost: 0, duration_min: 120, lat: 0, lng: 0, address: '', open_time: '', note: '手动添加' }
+    {
+      name,
+      kind: 'attraction',
+      cost: 0,
+      duration_min: 120,
+      lat: 0,
+      lng: 0,
+      address: '',
+      open_time: '',
+      note: '手动添加'
+    }
   ]
   addDrafts.value[dayIndex] = ''
   editHint.value = ''
@@ -824,7 +853,9 @@ async function saveEdit(message: ChatMessage) {
   editBusy.value = true
   editHint.value = ''
   try {
-    const picked = (message.itinerary.hotel_options ?? []).find((option) => option.name === editHotel.value)
+    const picked = (message.itinerary.hotel_options ?? []).find(
+      (option) => option.name === editHotel.value
+    )
     const result = await reworkItinerary(
       tripId.value,
       runId.value,
@@ -1027,7 +1058,9 @@ onBeforeUnmount(closeStream)
             <!-- 追问：直接在气泡里填 -->
             <div v-if="message.kind === 'clarify'" class="clarify" data-testid="clarify">
               <p class="text">
-                还差 {{ clarifyQuestions.length }} 项信息，一次填完我接着跑（标"可留空"的不填就按默认来）：
+                还差
+                {{ clarifyQuestions.length }}
+                项信息，一次填完我接着跑（标"可留空"的不填就按默认来）：
               </p>
               <div v-for="question in clarifyQuestions" :key="question.field" class="field">
                 <label :for="`answer-${question.field}`">
@@ -1085,10 +1118,16 @@ onBeforeUnmount(closeStream)
 
               <div class="export-bar">
                 <button type="button" class="export-btn" @click="copyItinerary">复制成稿</button>
-                <button type="button" class="export-btn" @click="downloadItinerary('md')">导出 MD</button>
-                <button type="button" class="export-btn" @click="downloadItinerary('txt')">导出 TXT</button>
+                <button type="button" class="export-btn" @click="downloadItinerary('md')">
+                  导出 MD
+                </button>
+                <button type="button" class="export-btn" @click="downloadItinerary('txt')">
+                  导出 TXT
+                </button>
                 <button type="button" class="export-btn" @click="printItinerary">导出 PDF</button>
-                <button type="button" class="export-btn" @click="downloadItineraryImage(message)">导出图片</button>
+                <button type="button" class="export-btn" @click="downloadItineraryImage(message)">
+                  导出图片
+                </button>
                 <button
                   v-if="!isEditing(message.id)"
                   type="button"
@@ -1123,12 +1162,18 @@ onBeforeUnmount(closeStream)
               </div>
 
               <div
-                v-if="!isEditing(message.id) && (message.itinerary.selected_hotel || (message.itinerary.hotel_options ?? []).length > 0)"
+                v-if="
+                  !isEditing(message.id) &&
+                  (message.itinerary.selected_hotel ||
+                    (message.itinerary.hotel_options ?? []).length > 0)
+                "
                 class="hotel-block"
               >
                 <h3>
                   住宿
-                  <span v-if="message.itinerary.hotel_note" class="hotel-note">{{ message.itinerary.hotel_note }}</span>
+                  <span v-if="message.itinerary.hotel_note" class="hotel-note">{{
+                    message.itinerary.hotel_note
+                  }}</span>
                 </h3>
                 <ul>
                   <li
@@ -1137,12 +1182,18 @@ onBeforeUnmount(closeStream)
                     :class="{ picked: option.name === message.itinerary.selected_hotel }"
                   >
                     <span class="hotel-name">
-                      <em v-if="option.name === message.itinerary.selected_hotel" class="hotel-badge">已选</em>
+                      <em
+                        v-if="option.name === message.itinerary.selected_hotel"
+                        class="hotel-badge"
+                        >已选</em
+                      >
                       <em v-if="option.city" class="hotel-city">{{ option.city }}</em>
                       {{ option.name }}
                     </span>
                     <span class="hotel-price">¥{{ Math.round(option.price || 0) }}/晚</span>
-                    <span v-if="option.rating" class="hotel-rating">{{ option.rating.toFixed(1) }} 分</span>
+                    <span v-if="option.rating" class="hotel-rating"
+                      >{{ option.rating.toFixed(1) }} 分</span
+                    >
                     <span v-if="(option.highlights ?? []).length > 0" class="hotel-why">
                       {{ (option.highlights ?? []).join(' · ') }}
                     </span>
@@ -1160,17 +1211,16 @@ onBeforeUnmount(closeStream)
                       :key="option.name"
                       :value="option.name"
                     >
-                      {{ option.name }}<template v-if="option.price"> · ¥{{ Math.round(option.price) }}/晚</template><template v-if="option.rating"> · {{ option.rating }} 分</template>
+                      {{ option.name
+                      }}<template v-if="option.price">
+                        · ¥{{ Math.round(option.price) }}/晚</template
+                      ><template v-if="option.rating"> · {{ option.rating }} 分</template>
                     </option>
                   </select>
                   <span class="edit-hint-inline">换一家，重排时会按新房价重算住宿费</span>
                 </div>
 
-                <article
-                  v-for="(day, dayIndex) in editDays"
-                  :key="`edit-${dayIndex}`"
-                  class="day"
-                >
+                <article v-for="(day, dayIndex) in editDays" :key="`edit-${dayIndex}`" class="day">
                   <header>
                     <div>
                       <span class="day-no">D{{ dayIndex + 1 }}</span>
@@ -1181,7 +1231,9 @@ onBeforeUnmount(closeStream)
                   <ul class="segments">
                     <li v-for="(item, itemIndex) in day.items" :key="`${dayIndex}-${itemIndex}`">
                       <span class="seg-type">{{ segmentLabel(item.kind) }}</span>
-                      <span class="seg-time">{{ item.duration_min ? `${item.duration_min} 分钟` : '—' }}</span>
+                      <span class="seg-time">{{
+                        item.duration_min ? `${item.duration_min} 分钟` : '—'
+                      }}</span>
                       <span class="seg-name">{{ item.name }}</span>
                       <span class="seg-cost">{{ money(item.cost) }}</span>
                       <span class="edit-actions">
@@ -1190,19 +1242,25 @@ onBeforeUnmount(closeStream)
                           :disabled="itemIndex === 0"
                           title="上移"
                           @click="moveEditItem(dayIndex, itemIndex, -1)"
-                        >↑</button>
+                        >
+                          ↑
+                        </button>
                         <button
                           type="button"
                           :disabled="itemIndex === day.items.length - 1"
                           title="下移"
                           @click="moveEditItem(dayIndex, itemIndex, 1)"
-                        >↓</button>
+                        >
+                          ↓
+                        </button>
                         <button
                           type="button"
                           class="edit-del"
                           title="删掉这一项"
                           @click="removeEditItem(dayIndex, itemIndex)"
-                        >✕</button>
+                        >
+                          ✕
+                        </button>
                       </span>
                     </li>
                   </ul>
@@ -1218,10 +1276,17 @@ onBeforeUnmount(closeStream)
                 </article>
 
                 <div class="edit-footer">
-                  <button type="button" class="export-btn edit-save" :disabled="editBusy" @click="saveEdit(message)">
+                  <button
+                    type="button"
+                    class="export-btn edit-save"
+                    :disabled="editBusy"
+                    @click="saveEdit(message)"
+                  >
                     {{ editBusy ? '重排中…' : '保存并重排' }}
                   </button>
-                  <button type="button" class="export-btn" :disabled="editBusy" @click="cancelEdit">放弃修改</button>
+                  <button type="button" class="export-btn" :disabled="editBusy" @click="cancelEdit">
+                    放弃修改
+                  </button>
                   <span v-if="editHint" class="export-hint">{{ editHint }}</span>
                 </div>
               </div>
@@ -1246,17 +1311,23 @@ onBeforeUnmount(closeStream)
                     >
                       <span class="seg-type">{{ segmentLabel(segment.type) }}</span>
                       <span class="seg-time">
-                        {{ segment.start || '—' }}<template v-if="segment.end">–{{ segment.end }}</template>
+                        {{ segment.start || '—'
+                        }}<template v-if="segment.end">–{{ segment.end }}</template>
                       </span>
                       <span class="seg-name">
-                        <em v-if="segment.slot" class="seg-slot">{{ segment.slot }}</em>{{ segment.name || '未命名安排' }}
+                        <em v-if="segment.slot" class="seg-slot">{{ segment.slot }}</em
+                        >{{ segment.name || '未命名安排' }}
                       </span>
                       <span class="seg-cost">{{ money(segment.cost) }}</span>
                       <span v-if="segment.note" class="seg-note">{{ segment.note }}</span>
                       <span v-if="segment.address" class="seg-place">
-                        {{ segment.address }}<template v-if="segment.open_time"> · {{ segment.open_time }}</template>
+                        {{ segment.address
+                        }}<template v-if="segment.open_time"> · {{ segment.open_time }}</template>
                       </span>
-                      <span v-if="segment.transfer && transferText(segment.transfer)" class="seg-hop">
+                      <span
+                        v-if="segment.transfer && transferText(segment.transfer)"
+                        class="seg-hop"
+                      >
                         ↳ 从上一站：{{ transferText(segment.transfer) }}
                       </span>
                     </li>
@@ -1280,12 +1351,17 @@ onBeforeUnmount(closeStream)
                 <h3>城际与往返交通</h3>
                 <p class="leg-chain">{{ chainText(message.itinerary) }}</p>
                 <ul>
-                  <li v-for="(leg, legIndex) in message.itinerary.legs ?? []" :key="'leg-' + legIndex">
+                  <li
+                    v-for="(leg, legIndex) in message.itinerary.legs ?? []"
+                    :key="'leg-' + legIndex"
+                  >
                     <span class="leg-date">{{ leg.date || '日期待定' }}</span>
                     <strong>{{ leg.from }} → {{ leg.to }}</strong>
                     <template v-if="leg.picked && leg.picked.no">
                       <span class="leg-no">{{ leg.picked.no }}</span>
-                      <span v-if="leg.picked.mode" class="transfer-mode">{{ leg.picked.mode }}</span>
+                      <span v-if="leg.picked.mode" class="transfer-mode">{{
+                        leg.picked.mode
+                      }}</span>
                       <span class="transfer-time">
                         {{ leg.picked.depart }} → {{ leg.picked.arrive }}
                         <template v-if="leg.picked.from_station || leg.picked.to_station">
@@ -1304,8 +1380,8 @@ onBeforeUnmount(closeStream)
               <div
                 v-if="
                   !isMultiCity(message.itinerary) &&
-                    message.itinerary.transport_options &&
-                    message.itinerary.transport_options.length > 0
+                  message.itinerary.transport_options &&
+                  message.itinerary.transport_options.length > 0
                 "
                 class="transfer"
               >
@@ -1322,7 +1398,9 @@ onBeforeUnmount(closeStream)
                       {{ option.to_station }}
                     </span>
                     <span class="transfer-meta">
-                      {{ option.duration_h.toFixed(1) }}h · {{ option.seat }} ¥{{ Math.round(option.price) }}
+                      {{ option.duration_h.toFixed(1) }}h · {{ option.seat }} ¥{{
+                        Math.round(option.price)
+                      }}
                     </span>
                   </li>
                 </ul>
@@ -1331,8 +1409,8 @@ onBeforeUnmount(closeStream)
               <div
                 v-if="
                   !isMultiCity(message.itinerary) &&
-                    message.itinerary.return_options &&
-                    message.itinerary.return_options.length > 0
+                  message.itinerary.return_options &&
+                  message.itinerary.return_options.length > 0
                 "
                 class="transfer"
               >
@@ -1349,7 +1427,9 @@ onBeforeUnmount(closeStream)
                       {{ option.to_station }}
                     </span>
                     <span class="transfer-meta">
-                      {{ option.duration_h.toFixed(1) }}h · {{ option.seat }} ¥{{ Math.round(option.price) }}
+                      {{ option.duration_h.toFixed(1) }}h · {{ option.seat }} ¥{{
+                        Math.round(option.price)
+                      }}
                     </span>
                   </li>
                 </ul>

@@ -42,9 +42,12 @@ export async function fetchToolCalls(
   size = 20
 ): Promise<PageResponseToolCallItemResponse> {
   try {
-    const response = await http.get<ApiResponsePageResponseToolCallItemResponse>('/v1/tools/calls', {
-      params: { page, size }
-    })
+    const response = await http.get<ApiResponsePageResponseToolCallItemResponse>(
+      '/v1/tools/calls',
+      {
+        params: { page, size }
+      }
+    )
     if (response.data.code !== 0) {
       throw new Error(response.data.message)
     }

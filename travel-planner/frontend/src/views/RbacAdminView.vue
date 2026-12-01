@@ -1736,7 +1736,10 @@ function formatAuditTime(value: string): string {
                             <span class="type-chip">
                               {{ permissionTypeLabel(permission.type) }}
                             </span>
-                            <span v-if="permission.code === 'admin.rbac.manage'" class="locked-chip">
+                            <span
+                              v-if="permission.code === 'admin.rbac.manage'"
+                              class="locked-chip"
+                            >
                               超级管理员专属
                             </span>
                             <span v-else-if="permission.builtIn" class="builtin-chip">内置</span>

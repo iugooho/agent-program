@@ -58,10 +58,13 @@ describe('AdminConfigView（运营配置）', () => {
     await publish!.trigger('click')
     await flushPromises()
 
-    expect(put).toHaveBeenCalledWith('/v1/admin/prompts/writer.system', expect.objectContaining({
-      styleTag: 'default',
-      content: '说话干脆，不端不装'
-    }))
+    expect(put).toHaveBeenCalledWith(
+      '/v1/admin/prompts/writer.system',
+      expect.objectContaining({
+        styleTag: 'default',
+        content: '说话干脆，不端不装'
+      })
+    )
     expect(wrapper.text()).toContain('已发布为新版本')
   })
 })
