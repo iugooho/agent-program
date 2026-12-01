@@ -334,7 +334,7 @@ const kpis = computed(() => {
       key: 'export',
       label: '导出次数',
       value: value?.exportCnt ?? '--',
-      sub: 'Markdown / HTML',
+      sub: 'Markdown / TXT / PDF / 图片',
       tone: 'blue'
     },
     {
@@ -528,26 +528,38 @@ const exportOption = computed<EChartsOption>(() => {
 
   if (total === 0) {
     return {
-      series: [{ type: 'pie', radius: ['50%', '66%'], data: [], silent: true }],
+      series: [
+        {
+          type: 'pie',
+          radius: ['54%', '70%'],
+          center: ['32%', '52%'],
+          silent: true,
+          itemStyle: { color: 'rgba(94, 231, 255, .14)' },
+          label: {
+            show: true,
+            position: 'center',
+            formatter: `0\n${exportDays.value === 1 ? '今日导出' : '近 7 天导出'}`,
+            color: '#e7f7ff',
+            fontSize: 12,
+            fontWeight: 600,
+            lineHeight: 16
+          },
+          labelLine: { show: false },
+          data: [{ name: '暂无', value: 1 }]
+        }
+      ],
       graphic: [
         {
-          type: 'circle',
-          left: 'center',
-          top: 'middle',
-          shape: { r: 52 },
-          style: { fill: 'none', stroke: 'rgba(94, 231, 255, .35)', lineWidth: 1, lineDash: [5, 5] }
-        },
-        {
           type: 'text',
-          left: 'center',
-          top: 'middle',
+          left: '58%',
+          top: '52%',
           style: {
-            text: '今天还没有导出记录\n生成行程后点一次导出\n这里就会显示 HTML / Markdown 占比',
-            fill: '#7ea8c8',
-            font: '11px sans-serif',
-            lineHeight: 17,
-            textAlign: 'center',
-            backgroundColor: 'rgba(4, 12, 26, .0)'
+            text: '暂无导出记录\n生成行程后再导出',
+            fill: '#6f9ab8',
+            font: '11px Bahnschrift, sans-serif',
+            lineHeight: 19,
+            textAlign: 'left',
+            textVerticalAlign: 'middle'
           }
         }
       ]
@@ -562,14 +574,37 @@ const exportOption = computed<EChartsOption>(() => {
       textStyle: { color: '#d8f2ff', fontSize: 12 },
       formatter: '{b}<br/>{c} 次 · {d}%'
     },
+    legend: {
+      orient: 'vertical',
+      right: 8,
+      top: 'middle',
+      itemWidth: 8,
+      itemHeight: 8,
+      itemGap: 9,
+      selectedMode: false,
+      textStyle: { color: '#8fc4e6', fontSize: 11 },
+      formatter: (name: string) => {
+        const item = items.find((entry) => entry.name === name)
+        const percent = item ? Math.round((item.value / total) * 100) : 0
+        return `${name}  ${percent}%`
+      }
+    },
     series: [
       {
         type: 'pie',
-        radius: ['52%', '74%'],
-        center: ['50%', '50%'],
+        radius: ['54%', '70%'],
+        center: ['32%', '52%'],
         avoidLabelOverlap: true,
         itemStyle: { borderColor: 'rgba(3, 9, 24, 0.9)', borderWidth: 2 },
-        label: { show: false },
+        label: {
+          show: true,
+          position: 'center',
+          formatter: `${total}\n${exportDays.value === 1 ? '今日导出' : '近 7 天导出'}`,
+          color: '#e7f7ff',
+          fontSize: 12,
+          fontWeight: 600,
+          lineHeight: 16
+        },
         labelLine: { show: false },
         data: items.map((item, index) => ({
           name: item.name,
@@ -578,21 +613,7 @@ const exportOption = computed<EChartsOption>(() => {
         }))
       }
     ],
-    graphic: [
-      {
-        type: 'text',
-        left: 'center',
-        top: 'middle',
-        silent: true,
-        style: {
-          text: `${total}\n${exportDays.value === 1 ? '今日导出' : '近 7 天导出'}`,
-          fill: '#e7f7ff',
-          font: '600 16px Bahnschrift, sans-serif',
-          lineHeight: 20,
-          textAlign: 'center'
-        }
-      }
-    ]
+    graphic: []
   }
 })
 
@@ -1305,7 +1326,7 @@ onBeforeUnmount(() => {
 
         <EChartsPanel
           title="近 7 天核心指标"
-          note="折线与柱读左轴（次数），黄色虚线读右轴（行程 ÷ 会话）；11-23 起 UV 改按登录事件去重，之前是最后登录时间口径"
+          note="折线/柱读左轴（次数），黄色虚线读右轴（转化率）"
           :option="trendOption"
         />
 
@@ -1915,7 +1936,7 @@ onBeforeUnmount(() => {
   flex: 1 1 auto;
   grid-template-columns: 372px minmax(0, 1fr) 366px;
   gap: 12px;
-  min-height: 620px;
+  min-height: 756px;
 }
 
 .col {
@@ -1925,7 +1946,7 @@ onBeforeUnmount(() => {
 }
 
 .col--left {
-  grid-template-rows: 392px minmax(0, 1fr) 208px;
+  grid-template-rows: 392px minmax(132px, 1fr) 208px;
 }
 
 .col--center {
@@ -2533,11 +2554,30 @@ onBeforeUnmount(() => {
 @media (max-width: 1560px) {
   .board {
     grid-template-columns: 330px minmax(0, 1fr) 330px;
+    min-height: 714px;
   }
 
   .col--left {
     /* 10 张卡要 5 行，308px 时每张只剩 55px，装不下「标签+数值+副说明」会串行 */
-    grid-template-rows: 372px minmax(0, 1fr) 196px;
+    grid-template-rows: 372px minmax(118px, 1fr) 196px;
+  }
+
+  .col--left :deep(.chart-panel__head) {
+    gap: 6px;
+    padding: 6px 8px;
+  }
+
+  .col--left :deep(.chart-panel__note) {
+    font-size: 9px;
+  }
+
+  .col--left .seg {
+    gap: 2px;
+  }
+
+  .col--left .seg__btn {
+    padding: 3px 7px;
+    font-size: 10px;
   }
 
   .kpi__card {
