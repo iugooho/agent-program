@@ -47,6 +47,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, permission: 'admin.rbac.manage' }
   },
   {
+    path: '/admin/segments',
+    name: 'admin-segments',
+    component: () => import('@/views/UserSegmentsView.vue'),
+    meta: { requiresAuth: true, permission: 'admin.console.access' }
+  },
+  {
     path: '/403',
     name: 'forbidden',
     component: () => import('@/views/ForbiddenView.vue')

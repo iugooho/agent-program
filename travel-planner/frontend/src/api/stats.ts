@@ -63,11 +63,11 @@ export async function fetchStatsTrend(days = 7): Promise<StatsTrend> {
   }
 }
 
-/** 读取榜单，dim 取 CITY 或 EXPORT_TYPE。 */
-export async function fetchStatsTop(dim = 'CITY', limit = 10): Promise<StatsRankItem[]> {
+/** 读取榜单，dim 取 CITY 或 EXPORT_TYPE；days=1 为今天，days>1 为近 N 天累计。 */
+export async function fetchStatsTop(dim = 'CITY', limit = 10, days = 1): Promise<StatsRankItem[]> {
   try {
     const response = await http.get<ApiResponseListRankItem>('/v1/admin/stats/top', {
-      params: { dim, limit }
+      params: { dim, limit, days }
     })
     if (response.data.code !== 0) {
       throw new StatsApiError(response.status, response.data.message ?? '榜单加载失败')
@@ -106,6 +106,96 @@ export async function triggerStatsAggregate(date?: string): Promise<StatsAggrega
     return requireData<StatsAggregate>(response.data.data, response.status, '统计聚合失败')
   } catch (error: unknown) {
     throw readableError(error, '统计聚合失败')
+  }
+}
+
+/** 埋点队列状态，只有开启 MQ 时 enabled 才是 true。 */
+export interface StatsMqStatus {
+  enabled: boolean
+  queue: string
+  deadLetterQueue: string
+  ready: number
+  consumers: number
+  deadLetterCount: number
+  published: number
+  fallbackToDb: number
+  failed: number
+  consumed: number
+  dropped: number
+  breakerOpen: boolean
+  connected: boolean
+}
+
+/** 读取埋点队列状态。 */
+export async function fetchMqStatus(): Promise<StatsMqStatus> {
+  try {
+    const response = await http.get<{ code: number; message?: string; data?: StatsMqStatus }>(
+      '/v1/admin/stats/mq'
+    )
+    if (response.data.code !== 0) {
+      throw new StatsApiError(response.status, response.data.message ?? '队列状态加载失败')
+    }
+    return requireData<StatsMqStatus>(response.data.data, response.status, '队列状态加载失败')
+  } catch (error: unknown) {
+    throw readableError(error, '队列状态加载失败')
+  }
+}
+
+/** 死信重放结果。 */
+export interface StatsMqReplay {
+  replayed: number
+  remaining: number
+  enabled: boolean
+}
+
+/** 把死信队列里的消息搬回主队列。 */
+export async function replayMqDeadLetters(limit = 100): Promise<StatsMqReplay> {
+  try {
+    const response = await http.post<{ code: number; message?: string; data?: StatsMqReplay }>(
+      '/v1/admin/stats/mq/replay',
+      null,
+      { params: { limit } }
+    )
+    if (response.data.code !== 0) {
+      throw new StatsApiError(response.status, response.data.message ?? '死信重放失败')
+    }
+    return requireData<StatsMqReplay>(response.data.data, response.status, '死信重放失败')
+  } catch (error: unknown) {
+    throw readableError(error, '死信重放失败')
+  }
+}
+
+/** 单个画像分组。 */
+export interface UserSegment {
+  segment: string
+  label: string
+  userCount: number
+  eventCount: number
+  avgEventCount: number
+  share: number
+}
+
+/** 画像分组总览。 */
+export interface UserSegmentOverview {
+  totalUsers: number
+  windowDays: number
+  segments: UserSegment[]
+}
+
+/** 读取用户画像分组（按最近活跃程度分档）。 */
+export async function fetchUserSegments(): Promise<UserSegmentOverview> {
+  try {
+    const response = await http.get<{
+      code: number
+      message?: string
+      data?: UserSegmentOverview
+    }>('/v1/admin/stats/segments')
+    if (response.data.code !== 0) {
+      throw new StatsApiError(response.status, response.data.message ?? '画像分组加载失败')
+    }
+    return requireData<UserSegmentOverview>(response.data.data, response.status, '画像分组加载失败')
+  } catch (error: unknown) {
+    throw readableError(error, '画像分组加载失败')
   }
 }
 
