@@ -15,6 +15,7 @@ import {
 import type { EditItem, PlanningSession } from '../api'
 import { copyText, downloadText, safeName, toMarkdown, toPlainText } from '../export'
 import { openRunEvents, type RunEventStream } from '../events'
+import { track } from '@/telemetry/track'
 import {
   agentTitle,
   type ClarifyQuestion,
@@ -657,6 +658,9 @@ async function copyItinerary() {
   const itinerary = latestItinerary.value
   if (!itinerary) return
   const ok = await copyText(toPlainText(itinerary))
+  if (ok) {
+    track({ type: 'EXPORT', targetType: 'ITINERARY', targetId: 'COPY', targetName: '复制成稿' })
+  }
   flashExport(ok ? '已复制，可直接粘进微信' : '复制被浏览器拦了，改用“导出 TXT”')
 }
 
@@ -670,12 +674,19 @@ function downloadItinerary(format: 'md' | 'txt') {
     content,
     format === 'md' ? 'text/markdown' : 'text/plain'
   )
+  track({
+    type: 'EXPORT',
+    targetType: 'ITINERARY',
+    targetId: format.toUpperCase(),
+    targetName: format.toUpperCase()
+  })
   flashExport(`已导出 ${format.toUpperCase()}`)
 }
 
 /** PDF 走系统打印：浏览器自带“另存为 PDF”，比引一个字体包里带不动的库更稳。 */
 function printItinerary() {
   if (!latestItinerary.value) return
+  track({ type: 'EXPORT', targetType: 'ITINERARY', targetId: 'PDF', targetName: 'PDF' })
   window.print()
 }
 
@@ -709,6 +720,7 @@ async function downloadItineraryImage(message: ChatMessage) {
     link.href = canvas.toDataURL('image/png')
     link.download = safeName(message.itinerary?.title || '行程', 'png')
     link.click()
+    track({ type: 'EXPORT', targetType: 'ITINERARY', targetId: 'IMAGE', targetName: 'PNG 图片' })
     flashExport('图片已导出')
   } catch {
     flashExport('图片导出失败，可以改用「导出 PDF」')

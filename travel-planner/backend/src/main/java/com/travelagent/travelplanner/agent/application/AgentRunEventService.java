@@ -16,6 +16,7 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travelagent.travelplanner.agent.infrastructure.AgentEventStreamClient;
 import com.travelagent.travelplanner.common.error.BusinessException;
+import com.travelagent.travelplanner.stats.application.StatsEventRecorder;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,8 +60,14 @@ public class AgentRunEventService {
     /** 规划会话：run 收尾时把"这一轮聊了什么"回写到会话里，规划页历史才有内容。 */
     private final PlanningSessionService planningSessionService;
 
+    /** 大屏统计：异步 run 成功后记一次行程生成。 */
+    private final StatsEventRecorder statsEventRecorder;
+
     /** runId -> 本轮准备回写会话的助手文本（取最后一条 answer/clarify/itinerary/error）。 */
     private final Map<String, String> pendingReply = new ConcurrentHashMap<>();
+
+    /** runId -> 成稿首站城市，成功收尾时写入热门目的地。 */
+    private final Map<String, String> pendingDestination = new ConcurrentHashMap<>();
 
     /** runId -> 正在等事件的浏览器连接。 */
     private final Map<String, List<SseEmitter>> subscribers = new ConcurrentHashMap<>();
@@ -70,6 +77,9 @@ public class AgentRunEventService {
 
     /** runId -> tripId，落轨迹时要用。 */
     private final Map<String, String> tripOf = new ConcurrentHashMap<>();
+
+    /** runId -> 开始跟踪时间，用于统计完整规划耗时。 */
+    private final Map<String, Long> startedAt = new ConcurrentHashMap<>();
 
     /** 正在拉流的 run，保证一个 run 只有一条上游连接。 */
     private final Set<String> pumping = ConcurrentHashMap.newKeySet();
@@ -91,15 +101,18 @@ public class AgentRunEventService {
      * @param traceService 轨迹落库服务
      * @param objectMapper JSON 解析器
      * @param planningSessionService 规划会话落库服务
+     * @param statsEventRecorder 大屏统计埋点
      */
     public AgentRunEventService(AgentEventStreamClient streamClient,
                                 AgentTraceService traceService,
                                 ObjectMapper objectMapper,
-                                PlanningSessionService planningSessionService) {
+                                PlanningSessionService planningSessionService,
+                                StatsEventRecorder statsEventRecorder) {
         this.streamClient = streamClient;
         this.traceService = traceService;
         this.objectMapper = objectMapper;
         this.planningSessionService = planningSessionService;
+        this.statsEventRecorder = statsEventRecorder;
     }
 
     /**
@@ -115,6 +128,7 @@ public class AgentRunEventService {
             return;
         }
         tripOf.put(runId, tripId == null ? "" : tripId);
+        startedAt.putIfAbsent(runId, System.currentTimeMillis());
         // 已经收尾的 run 不再拉上游：缓冲还在，前端进来只补播（见 subscribe）
         if (finished.contains(runId)) {
             return;
@@ -214,9 +228,12 @@ public class AgentRunEventService {
         }
         if ("agent.result".equals(type) && !tripId.isBlank()) {
             traceService.recordAgentResult(tripId, runId, event);
+            recordAgentStep(runId, event);
+            recordAgentDegraded(runId, event);
         } else if ("tool.result".equals(type) && !tripId.isBlank()) {
             // 工具调用单独记一行：排查"这一步为什么慢/为什么答得不对"时先看它调了什么
             traceService.recordToolResult(tripId, runId, event);
+            recordToolMetric(runId, event);
         }
         captureReply(runId, type, event);
         if ("run.end".equals(type)) {
@@ -259,7 +276,13 @@ public class AgentRunEventService {
                 }
             }
             case "clarify" -> pendingReply.put(runId, clarifyText(event.get("questions")));
-            case "itinerary" -> pendingReply.put(runId, itineraryText(event));
+            case "itinerary" -> {
+                pendingReply.put(runId, itineraryText(event));
+                String destination = asString(event.get("destination"));
+                if (!destination.isBlank()) {
+                    pendingDestination.put(runId, destination);
+                }
+            }
             case "error" -> pendingReply.put(runId, "生成失败：" + asString(event.get("message")));
             default -> {
                 // 其余事件（run.start / step.* / heartbeat）不构成对话内容
@@ -279,6 +302,7 @@ public class AgentRunEventService {
     private void flushReply(String tripId, String runId, Map<String, Object> event) {
         String text = pendingReply.remove(runId);
         String status = asString(event.get("status"));
+        recordCompletedTrip(runId, status);
         boolean failed = "failed".equals(status) || "cancelled".equals(status);
         if (text == null || text.isBlank()) {
             text = switch (status) {
@@ -298,6 +322,70 @@ public class AgentRunEventService {
             planningSessionService.recordAssistantForTrip(tripId, text, failed);
         } catch (RuntimeException exc) {
             log.warn("规划会话回写失败 trip={}：{}", tripId, exc.getMessage());
+        }
+    }
+
+    /** 只有完成态计为「生成行程」，失败、取消和追问都不计入。 */
+    private void recordCompletedTrip(String runId, String status) {
+        Long begin = startedAt.remove(runId);
+        String destination = pendingDestination.remove(runId);
+        if (!"completed".equals(status)) {
+            return;
+        }
+        try {
+            long elapsed = begin == null ? 0 : System.currentTimeMillis() - begin;
+            int durationMs = (int) Math.min(Integer.MAX_VALUE, Math.max(1, elapsed));
+            statsEventRecorder.recordTripGenerated(destination, durationMs, null);
+        } catch (RuntimeException exception) {
+            log.warn("生成行程统计埋点失败：{}", exception.getMessage());
+        }
+    }
+
+    /** 智能体每个节点都记一次环节耗时，历史轨迹由 V32 回填。 */
+    private void recordAgentStep(String runId, Map<String, Object> event) {
+        String agent = asString(event.get("agent"));
+        if (agent.isBlank()) {
+            return;
+        }
+        String status = asString(event.get("status")).toLowerCase();
+        boolean success = !status.contains("fail") && !status.contains("error");
+        int durationMs = (int) Math.min(Integer.MAX_VALUE, Math.max(0, asLong(event.get("ms"))));
+        try {
+            statsEventRecorder.recordAgentStep(agent, durationMs, success);
+        } catch (RuntimeException exception) {
+            log.warn("智能体环节埋点失败 run={}：{}", runId, exception.getMessage());
+        }
+    }
+
+    /** 工具事件按实际状态记录成功率与降级次数。 */
+    private void recordToolMetric(String runId, Map<String, Object> event) {
+        String tool = asString(event.get("agent"));
+        if (tool.isBlank()) {
+            return;
+        }
+        String status = asString(event.get("status")).toLowerCase();
+        boolean degraded = status.contains("degraded");
+        boolean success = !status.contains("fail") && !status.contains("error");
+        int durationMs = (int) Math.min(Integer.MAX_VALUE, Math.max(0, asLong(event.get("ms"))));
+        try {
+            statsEventRecorder.recordToolCalled(tool, success, degraded, durationMs);
+        } catch (RuntimeException exception) {
+            log.warn("工具统计埋点失败 run={}：{}", runId, exception.getMessage());
+        }
+    }
+
+    /** 智能体自身降级单独计数，不拉低工具调用成功率。 */
+    private void recordAgentDegraded(String runId, Map<String, Object> event) {
+        String status = asString(event.get("status")).toLowerCase();
+        if (!status.contains("degraded")) {
+            return;
+        }
+        String agent = asString(event.get("agent"));
+        int durationMs = (int) Math.min(Integer.MAX_VALUE, Math.max(0, asLong(event.get("ms"))));
+        try {
+            statsEventRecorder.recordDegraded(agent, durationMs);
+        } catch (RuntimeException exception) {
+            log.warn("智能体降级埋点失败 run={}：{}", runId, exception.getMessage());
         }
     }
 
@@ -418,6 +506,8 @@ public class AgentRunEventService {
      */
     private void finish(String runId) {
         pumping.remove(runId);
+        startedAt.remove(runId);
+        pendingDestination.remove(runId);
         finished.add(runId);
         List<SseEmitter> targets = subscribers.remove(runId);
         if (targets != null) {

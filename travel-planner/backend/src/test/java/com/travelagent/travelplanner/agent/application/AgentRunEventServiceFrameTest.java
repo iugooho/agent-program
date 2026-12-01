@@ -2,9 +2,11 @@ package com.travelagent.travelplanner.agent.application;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.after;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
@@ -19,6 +21,7 @@ import java.util.concurrent.TimeUnit;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travelagent.travelplanner.agent.infrastructure.AgentEventStreamClient;
 import com.travelagent.travelplanner.agent.infrastructure.AgentEventStreamClient.SseSource;
+import com.travelagent.travelplanner.stats.application.StatsEventRecorder;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -38,8 +41,11 @@ class AgentRunEventServiceFrameTest {
 
     private final PlanningSessionService sessionService = mock(PlanningSessionService.class);
 
+    private final StatsEventRecorder statsEventRecorder = mock(StatsEventRecorder.class);
+
     private final AgentRunEventService service =
-            new AgentRunEventService(streamClient, traceService, new ObjectMapper(), sessionService);
+            new AgentRunEventService(
+                    streamClient, traceService, new ObjectMapper(), sessionService, statsEventRecorder);
 
     /** 上游流读完（SseSource 被关闭）的信号，用来替代固定 sleep。 */
     private final CountDownLatch streamClosed = new CountDownLatch(1);
@@ -63,6 +69,8 @@ class AgentRunEventServiceFrameTest {
                 argThat((Map<String, Object> event) -> "qa".equals(event.get("agent"))));
         verify(traceService).recordToolResult(eq("trip-1"), eq("run-1"),
                 argThat((Map<String, Object> event) -> "plan_driving_route".equals(event.get("agent"))));
+        verify(statsEventRecorder).recordAgentStep("qa", 31, true);
+        verify(statsEventRecorder).recordToolCalled("plan_driving_route", true, true, 37);
     }
 
     @Test
@@ -98,6 +106,49 @@ class AgentRunEventServiceFrameTest {
         assertThat(awaitStream()).isTrue();
         verify(traceService, after(200).never()).recordToolResult(any(), any(), anyMap());
         verify(traceService, after(200).never()).recordAgentResult(any(), any(), anyMap());
+    }
+
+    @Test
+    @DisplayName("run.end=completed 记录一次生成行程")
+    void recordsCompletedTripMetric() throws Exception {
+        mockStream("run-4", """
+                {"type":"itinerary","title":"西安 2 日","days":2,"destination":"西安","seq":1}
+                """, """
+                {"type":"run.end","status":"completed","seq":2}
+                """);
+
+        service.track("trip-4", "run-4");
+
+        assertThat(awaitStream()).isTrue();
+        verify(statsEventRecorder).recordTripGenerated(eq("西安"), anyInt(), isNull());
+    }
+
+    @Test
+    @DisplayName("tool.result 记录工具成功、降级与实际耗时")
+    void recordsToolMetric() throws Exception {
+        mockStream("run-5", """
+                {"type":"tool.result","agent":"research.collect","status":"degraded",
+                 "ms":420,"reason":"高德超时","seq":1}
+                """);
+
+        service.track("trip-5", "run-5");
+
+        assertThat(awaitStream()).isTrue();
+        verify(statsEventRecorder).recordToolCalled("research.collect", true, true, 420);
+    }
+
+    @Test
+    @DisplayName("agent.result=degraded 单独记录降级，不进入工具成功率")
+    void recordsAgentDegraded() throws Exception {
+        mockStream("run-6", """
+                {"type":"agent.result","agent":"critic","status":"degraded",
+                 "ms":35,"reason":"质检超时","seq":1}
+                """);
+
+        service.track("trip-6", "run-6");
+
+        assertThat(awaitStream()).isTrue();
+        verify(statsEventRecorder).recordDegraded("critic", 35);
     }
 
     /**

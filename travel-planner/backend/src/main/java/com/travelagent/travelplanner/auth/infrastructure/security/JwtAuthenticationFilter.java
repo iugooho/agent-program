@@ -4,6 +4,7 @@ import com.travelagent.travelplanner.auth.application.AccessTokenClaims;
 import com.travelagent.travelplanner.auth.application.TokenService;
 import com.travelagent.travelplanner.auth.domain.SessionRevocationStore;
 import com.travelagent.travelplanner.common.error.BusinessException;
+import com.travelagent.travelplanner.common.online.OnlineUserTracker;
 import com.travelagent.travelplanner.rbac.application.RbacAuthorizationCache;
 import com.travelagent.travelplanner.rbac.domain.EffectiveAuthorization;
 import jakarta.servlet.FilterChain;
@@ -32,6 +33,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private final TokenService tokenService;
     private final SessionRevocationStore sessionRevocationStore;
     private final RbacAuthorizationCache authorizationCache;
+    private final OnlineUserTracker onlineUserTracker;
 
     /**
      * 创建 JWT 过滤器。
@@ -39,14 +41,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
      * @param tokenService 令牌服务
      * @param sessionRevocationStore 会话撤销存储
      * @param authorizationCache RBAC 授权缓存
+     * @param onlineUserTracker 在线用户登记
      */
     public JwtAuthenticationFilter(
             TokenService tokenService,
             SessionRevocationStore sessionRevocationStore,
-            RbacAuthorizationCache authorizationCache) {
+            RbacAuthorizationCache authorizationCache,
+            OnlineUserTracker onlineUserTracker) {
         this.tokenService = tokenService;
         this.sessionRevocationStore = sessionRevocationStore;
         this.authorizationCache = authorizationCache;
+        this.onlineUserTracker = onlineUserTracker;
     }
 
     @Override
@@ -68,6 +73,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (sessionRevocationStore.isRevoked(claims.sessionId())) {
                 return;
             }
+            onlineUserTracker.touch(claims.userId(), claims.username());
             EffectiveAuthorization authorization =
                     authorizationCache.load(claims.userId());
             String primaryRole = primaryRole(authorization.roles());

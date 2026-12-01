@@ -181,10 +181,15 @@ def _finish(run: Run, state: dict[str, Any]) -> None:
         itinerary = to_itinerary(draft, state.get("review"), state.get("requirements"))
         run.patch(status="completed", itinerary=itinerary)
         total = itinerary.get("estimated_total") or itinerary.get("total_cost") or 0
+        destinations = itinerary.get("destination_names") or (
+            itinerary.get("requirements") or {}
+        ).get("destinations") or []
+        destination = str(destinations[0]) if destinations else ""
         run.sink.emit("itinerary", {"title": itinerary.get("title", ""),
                                     "days": len(itinerary.get("days") or []),
                                     "estimated_total": total,
-                                    "total": total})
+                                    "total": total,
+                                    "destination": destination})
         run.sink.emit("run.end", {"status": "completed"})
         return
 

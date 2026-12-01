@@ -22,6 +22,9 @@ public enum UserEventType {
     /** 分享。 */
     SHARE("分享", 4.0),
 
+    /** 导出成稿。 */
+    EXPORT("导出", 2.0),
+
     /** 停留时长，按分钟折算。 */
     DWELL("停留", 0.0);
 

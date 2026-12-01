@@ -19,6 +19,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
@@ -43,6 +44,9 @@ class ProfileIntegrationTest {
 
     @Autowired
     private PasswordEncoder passwordEncoder;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     @DisplayName("上报点击、点赞与停留后，画像立刻反映兴趣标签与行为分布")
@@ -99,6 +103,28 @@ class ProfileIntegrationTest {
         assertThat(tags.get(0).path("name").asText()).isEqualTo("西湖");
         assertThat(tags.get(0).path("score").asDouble())
                 .isGreaterThan(tags.get(1).path("score").asDouble());
+    }
+
+    @Test
+    @DisplayName("导出行为通过数据库约束并写入大屏导出事件")
+    void exportEventIsAcceptedAndRecorded() throws Exception {
+        String token = registerAndLogin();
+        Integer before = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM stats_event WHERE event_type = 'EXPORT_COMPLETED'",
+                Integer.class);
+        String payload = payload(List.of(event("EXPORT", "ITINERARY", "PDF", "PDF", null)));
+
+        mockMvc.perform(post("/api/v1/events")
+                        .header(HttpHeaders.AUTHORIZATION, bearer(token))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(payload))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data.accepted").value(1));
+
+        Integer after = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM stats_event WHERE event_type = 'EXPORT_COMPLETED'",
+                Integer.class);
+        assertThat(after).isEqualTo(before + 1);
     }
 
     @Test

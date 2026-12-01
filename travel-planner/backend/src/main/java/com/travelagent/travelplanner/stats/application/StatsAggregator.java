@@ -58,13 +58,15 @@ public class StatsAggregator {
         StatsModels.EventSummary trips = summaryOf(events, StatsModels.EVENT_TRIP_GENERATED);
         StatsModels.EventSummary exports = summaryOf(events, StatsModels.EVENT_EXPORT_COMPLETED);
         StatsModels.EventSummary tools = summaryOf(events, StatsModels.EVENT_TOOL_CALLED);
+        StatsModels.EventSummary degraded = summaryOf(events, StatsModels.EVENT_DEGRADED);
         int avgGenerateMs = trips.avgMs() == null ? 0 : trips.avgMs();
         double toolSuccessRate = tools.totalCnt() == 0 ? 0.0 : round(tools.successCnt() * 100.0 / tools.totalCnt());
+        int degradedCnt = tools.degradedCnt() + degraded.totalCnt();
         double conversionRate = conversations.totalCnt() == 0
                 ? 0.0 : round(trips.totalCnt() * 100.0 / conversations.totalCnt());
         StatsModels.Daily daily = new StatsModels.Daily(date, users.activeUserCnt(), users.newUserCnt(),
                 conversations.totalCnt(), trips.totalCnt(), exports.totalCnt(), trips.totalCnt(),
-                avgGenerateMs, toolSuccessRate, tools.degradedCnt(), conversionRate);
+                avgGenerateMs, toolSuccessRate, degradedCnt, conversionRate);
         List<StatsModels.RankItem> cities = statsRepository.rankEvents(
                 StatsModels.EVENT_TRIP_GENERATED, start, end, rankLimit);
         List<StatsModels.RankItem> exportForms = statsRepository.rankEvents(

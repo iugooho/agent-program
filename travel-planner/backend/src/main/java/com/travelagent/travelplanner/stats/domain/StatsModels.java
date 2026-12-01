@@ -17,6 +17,8 @@ public final class StatsModels {
     public static final String EVENT_TOOL_CALLED = "TOOL_CALLED";
     /** 智能体单步执行事件，维度是环节名称。 */
     public static final String EVENT_AGENT_STEP = "AGENT_STEP";
+    /** 智能体降级事件，避免把智能体降级混进工具调用成功率。 */
+    public static final String EVENT_DEGRADED = "DEGRADED";
     /** 目的地维度。 */
     public static final String DIM_CITY = "CITY";
     /** 导出格式维度。 */

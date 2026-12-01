@@ -94,6 +94,18 @@ public class StatsEventRecorder {
                 StatsModels.EVENT_AGENT_STEP, null, durationMs, success, false, trim(stepName)));
     }
 
+    /**
+     * 记录一次智能体降级。
+     *
+     * @param component 降级环节
+     * @param durationMs 耗时毫秒
+     */
+    public void recordDegraded(String component, int durationMs) {
+        statsEventPublisher.publish(new StatsModels.Event(
+                StatsModels.Event.newEventId(),
+                StatsModels.EVENT_DEGRADED, null, durationMs, false, true, trim(component)));
+    }
+
     private static String trim(String value) {
         if (value == null || value.isBlank()) {
             return null;

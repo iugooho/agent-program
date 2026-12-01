@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 
 from app.llm import LLMError, chat_json
@@ -81,7 +82,9 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
     keywords, plan_trace = _plan_keywords(requirements)
     trace.extend(plan_trace)
 
+    started_at = time.perf_counter()
     research = collect_research(requirements, keywords)
+    elapsed_ms = max(0, int((time.perf_counter() - started_at) * 1000))
     for city in research.get("cities", []):
         trace.append(
             f"[research] {city.get('name')}：景点 {len(city.get('attractions') or [])} 个 / "
@@ -101,4 +104,17 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
     )
     trace.append(f"[research] 完成：门票信息覆盖 {known_ticket} 个景点")
     research["keywords"] = keywords
-    return {"research": research, "trace": trace}
+    errors = list(research.get("errors") or [])
+    tool_calls = [{
+        "name": "research.collect",
+        "round": 1,
+        "status": "degraded" if errors else "ok",
+        "ms": elapsed_ms,
+        "reason": "；".join(errors)[:512],
+        "output": json.dumps({
+            "cities": [c.get("name") for c in research.get("cities", [])],
+            "attractions": sum(len(c.get("attractions") or []) for c in research.get("cities", [])),
+            "errors": errors,
+        }, ensure_ascii=False)[:480],
+    }]
+    return {"research": research, "trace": trace, "tool_calls": tool_calls}

@@ -18,6 +18,7 @@ import com.travelagent.travelplanner.profile.config.ProfileProperties;
 import com.travelagent.travelplanner.profile.domain.ProfileRepository;
 import com.travelagent.travelplanner.profile.domain.UserEventCommand;
 import com.travelagent.travelplanner.profile.domain.UserEventDraft;
+import com.travelagent.travelplanner.stats.application.StatsEventRecorder;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -31,15 +32,17 @@ class UserEventServiceTest {
 
     private ProfileRepository repository;
     private UserPortraitService profileService;
+    private StatsEventRecorder statsEventRecorder;
     private UserEventService service;
 
     @BeforeEach
     void setUp() {
         repository = mock(ProfileRepository.class);
         profileService = mock(UserPortraitService.class);
+        statsEventRecorder = mock(StatsEventRecorder.class);
         ProfileProperties properties = new ProfileProperties(
                 20, 500, 1.0, 10.0, 14.0, 5, 50, 20, Duration.ofSeconds(10));
-        service = new UserEventService(repository, properties, profileService);
+        service = new UserEventService(repository, properties, profileService, statsEventRecorder);
     }
 
     @Test
@@ -73,6 +76,17 @@ class UserEventServiceTest {
         verify(repository).increaseFeature(
                 eq(7L), any(UserEventDraft.class), weights.capture(), any(LocalDateTime.class));
         assertThat(weights.getValue()).isEqualTo(10.0);
+    }
+
+    @Test
+    @DisplayName("导出行为同时写入大屏导出统计")
+    void exportEventWritesStats() {
+        when(repository.countEventsSince(anyLong(), any())).thenReturn(0);
+
+        service.record(7L, List.of(
+                new UserEventCommand("EXPORT", "ITINERARY", "PDF", "PDF", null, null)));
+
+        verify(statsEventRecorder).recordExportCompleted("PDF", 7L);
     }
 
     @Test

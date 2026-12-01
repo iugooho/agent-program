@@ -23,6 +23,7 @@ import com.travelagent.travelplanner.agent.api.dto.ResumeAgentRunRequest;
 import com.travelagent.travelplanner.agent.application.AgentRunEventService;
 import com.travelagent.travelplanner.agent.application.AgentRunService;
 import com.travelagent.travelplanner.agent.application.PlanningSessionService;
+import com.travelagent.travelplanner.stats.application.StatsEventRecorder;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -55,6 +56,9 @@ class AgentControllerTest extends WebMvcSecurityTestSupport {
     @MockitoBean
     private PlanningSessionService planningSessionService;
 
+    @MockitoBean
+    private StatsEventRecorder statsEventRecorder;
+
     @Test
     @DisplayName("generate 返回 202 与 runId，并开始跟踪事件流")
     void generateReturnsAccepted() throws Exception {
@@ -71,6 +75,7 @@ class AgentControllerTest extends WebMvcSecurityTestSupport {
                 .andExpect(jsonPath("$.data.status").value("running"));
 
         verify(agentRunEventService).track("trip-1", "run-1");
+        verify(statsEventRecorder).recordConversationCreated(null);
     }
 
     @Test

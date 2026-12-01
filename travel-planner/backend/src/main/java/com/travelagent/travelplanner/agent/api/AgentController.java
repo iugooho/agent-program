@@ -15,6 +15,7 @@ import com.travelagent.travelplanner.api.ApiResponse;
 import com.travelagent.travelplanner.auth.infrastructure.security.AuthenticatedUser;
 import com.travelagent.travelplanner.common.error.BusinessException;
 import com.travelagent.travelplanner.common.error.ErrorCode;
+import com.travelagent.travelplanner.stats.application.StatsEventRecorder;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -69,19 +70,24 @@ public class AgentController {
 
     private final PlanningSessionService planningSessionService;
 
+    private final StatsEventRecorder statsEventRecorder;
+
     /**
      * 构造控制器。
      *
      * @param agentRunService 行程生成应用服务
      * @param agentRunEventService 事件转推与轨迹落库服务
      * @param planningSessionService 规划会话落库服务
+     * @param statsEventRecorder 大屏统计埋点
      */
     public AgentController(AgentRunService agentRunService,
                            AgentRunEventService agentRunEventService,
-                           PlanningSessionService planningSessionService) {
+                           PlanningSessionService planningSessionService,
+                           StatsEventRecorder statsEventRecorder) {
         this.agentRunService = agentRunService;
         this.agentRunEventService = agentRunEventService;
         this.planningSessionService = planningSessionService;
+        this.statsEventRecorder = statsEventRecorder;
     }
 
     /**
@@ -106,6 +112,7 @@ public class AgentController {
         String userId = servletRequest.getUserPrincipal() == null ? "" : servletRequest.getUserPrincipal().getName();
         long conversationId = rememberUserInput(tripId, request.conversationId(), request.query());
         AgentRunAcceptedResponse accepted = agentRunService.start(tripId, request, userId, clientIpOf(servletRequest));
+        recordConversationStarted(currentUserId());
         // 立刻跟踪事件流：轨迹落库不该取决于"用户有没有打开进度页"
         agentRunEventService.track(tripId, accepted.runId());
         rememberRun(tripId, accepted.runId());
@@ -298,6 +305,24 @@ public class AgentController {
             return user.id();
         }
         throw new BusinessException(ErrorCode.UNAUTHENTICATED);
+    }
+
+    /** 取当前登录用户主键；异步生成允许匿名调用，所以取不到时返回 null。 */
+    private static Long currentUserId() {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if (authentication != null && authentication.getPrincipal() instanceof AuthenticatedUser user) {
+            return user.id();
+        }
+        return null;
+    }
+
+    /** 统计写入失败不能影响已经受理的生成任务。 */
+    private void recordConversationStarted(Long userId) {
+        try {
+            statsEventRecorder.recordConversationCreated(userId);
+        } catch (RuntimeException exception) {
+            log.warn("会话统计埋点失败：{}", exception.getMessage());
+        }
     }
 
     /**

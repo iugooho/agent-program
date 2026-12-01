@@ -4,6 +4,7 @@ import com.travelagent.travelplanner.auth.application.TokenService;
 import com.travelagent.travelplanner.auth.domain.SessionRevocationStore;
 import com.travelagent.travelplanner.common.protection.ReplayProtectionService;
 import com.travelagent.travelplanner.common.protection.RequestProtectionStore;
+import com.travelagent.travelplanner.common.online.OnlineUserTracker;
 import com.travelagent.travelplanner.config.HandlerAnnotationResolver;
 import com.travelagent.travelplanner.config.RequestProtectionProperties;
 import com.travelagent.travelplanner.rbac.application.RbacAuthorizationCache;
@@ -18,6 +19,9 @@ public abstract class WebMvcSecurityTestSupport {
 
     @MockitoBean
     protected SessionRevocationStore sessionRevocationStore;
+
+    @MockitoBean
+    protected OnlineUserTracker onlineUserTracker;
 
     @MockitoBean
     protected RbacRepository rbacRepository;

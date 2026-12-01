@@ -9,9 +9,12 @@ import com.travelagent.travelplanner.profile.domain.UserEvent;
 import com.travelagent.travelplanner.profile.domain.UserEventCommand;
 import com.travelagent.travelplanner.profile.domain.UserEventDraft;
 import com.travelagent.travelplanner.profile.domain.UserEventType;
+import com.travelagent.travelplanner.stats.application.StatsEventRecorder;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,9 +27,12 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class UserEventService {
 
+    private static final Logger log = LoggerFactory.getLogger(UserEventService.class);
+
     private final ProfileRepository repository;
     private final ProfileProperties properties;
     private final UserPortraitService profileService;
+    private final StatsEventRecorder statsEventRecorder;
 
     /**
      * 创建采集服务。
@@ -34,14 +40,17 @@ public class UserEventService {
      * @param repository 画像仓储
      * @param properties 画像配置
      * @param profileService 画像读服务，用于写后失效缓存
+     * @param statsEventRecorder 大屏统计埋点
      */
     public UserEventService(
             ProfileRepository repository,
             ProfileProperties properties,
-            UserPortraitService profileService) {
+            UserPortraitService profileService,
+            StatsEventRecorder statsEventRecorder) {
         this.repository = repository;
         this.properties = properties;
         this.profileService = profileService;
+        this.statsEventRecorder = statsEventRecorder;
     }
 
     /**
@@ -98,6 +107,18 @@ public class UserEventService {
                 userId, type, targetType, targetId, targetName, dwellMs, command.clientTime());
         repository.append(draft);
         repository.increaseFeature(userId, draft, scoreOf(type, dwellMs), now);
+        if (type == UserEventType.EXPORT) {
+            recordExport(userId, targetId);
+        }
+    }
+
+    /** 导出统计失败不能回滚用户行为流水。 */
+    private void recordExport(long userId, String format) {
+        try {
+            statsEventRecorder.recordExportCompleted(format, userId);
+        } catch (RuntimeException exception) {
+            log.warn("导出统计埋点失败：{}", exception.getMessage());
+        }
     }
 
     private void validate(List<UserEventCommand> commands) {
