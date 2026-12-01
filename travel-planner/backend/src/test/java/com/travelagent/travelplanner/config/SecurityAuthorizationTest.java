@@ -2,13 +2,18 @@ package com.travelagent.travelplanner.config;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.hamcrest.Matchers.containsString;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travelagent.travelplanner.api.ApiResponse;
 import com.travelagent.travelplanner.common.error.ErrorCode;
+import com.travelagent.travelplanner.common.protection.Idempotent;
+import java.util.concurrent.atomic.AtomicInteger;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +26,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 /** URL 级角色规则和方法级 RBAC 注解的集成测试。 */
@@ -38,6 +44,11 @@ class SecurityAuthorizationTest {
 
     @Autowired
     private RateLimitFilter rateLimitFilter;
+
+    @BeforeEach
+    void resetProbe() {
+        SecurityProbeController.resetIdempotentCalls();
+    }
 
     @Test
     @DisplayName("未登录访问后台路径返回 401")
@@ -101,6 +112,54 @@ class SecurityAuthorizationTest {
                 .andExpect(jsonPath("$.data").value("admin"));
     }
 
+    @Test
+    @DisplayName("响应透传请求 ID 并带安全响应头")
+    void responseCarriesRequestIdAndSecurityHeaders() throws Exception {
+        mockMvc.perform(get("/api/v1/health")
+                        .header(RequestIdFilter.HEADER_NAME, "request-12345"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(RequestIdFilter.HEADER_NAME, "request-12345"))
+                .andExpect(header().string("Content-Security-Policy", containsString("default-src 'self'")))
+                .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                .andExpect(header().string("Referrer-Policy", "strict-origin-when-cross-origin"));
+    }
+
+    @Test
+    @DisplayName("Prometheus 指标仅管理员可读")
+    void prometheusEndpointRequiresAdmin() throws Exception {
+        mockMvc.perform(get("/actuator/prometheus"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value(ErrorCode.UNAUTHENTICATED.code()));
+
+        mockMvc.perform(get("/actuator/prometheus")
+                        .header(HttpHeaders.AUTHORIZATION, bearerByLogin("admin", "Admin123456")))
+                .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("相同幂等键只执行一次并重放首次响应")
+    void idempotentRequestReplaysFirstResponse() throws Exception {
+        String authorization = bearerByLogin("admin", "Admin123456");
+        mockMvc.perform(post("/api/v1/internal/idempotency-probe")
+                        .header(HttpHeaders.AUTHORIZATION, authorization)
+                        .header(RequestProtectionFilter.IDEMPOTENCY_HEADER, "idem-key-0001"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value("run-1"));
+
+        mockMvc.perform(post("/api/v1/internal/idempotency-probe")
+                        .header(HttpHeaders.AUTHORIZATION, authorization)
+                        .header(RequestProtectionFilter.IDEMPOTENCY_HEADER, "idem-key-0001"))
+                .andExpect(status().isOk())
+                .andExpect(header().string(RequestProtectionFilter.REPLAYED_HEADER, "true"))
+                .andExpect(jsonPath("$.data").value("run-1"));
+
+        mockMvc.perform(post("/api/v1/internal/idempotency-probe")
+                        .header(HttpHeaders.AUTHORIZATION, authorization)
+                        .header(RequestProtectionFilter.IDEMPOTENCY_HEADER, "idem-key-0002"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data").value("run-2"));
+    }
+
     private String bearerByLogin(String username, String password) throws Exception {
         String body = objectMapper.writeValueAsString(java.util.Map.of(
                 "loginType", "PASSWORD",
@@ -121,6 +180,8 @@ class SecurityAuthorizationTest {
     @RestController
     static class SecurityProbeController {
 
+        private static final AtomicInteger IDEMPOTENT_CALLS = new AtomicInteger();
+
         @GetMapping("/api/v1/admin/security-probe")
         ApiResponse<String> adminPath() {
             return ApiResponse.ok("admin");
@@ -130,6 +191,17 @@ class SecurityAuthorizationTest {
         @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
         ApiResponse<String> methodProtected() {
             return ApiResponse.ok("admin");
+        }
+
+        @PostMapping("/api/v1/internal/idempotency-probe")
+        @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+        @Idempotent
+        ApiResponse<String> idempotentProbe() {
+            return ApiResponse.ok("run-" + IDEMPOTENT_CALLS.incrementAndGet());
+        }
+
+        static void resetIdempotentCalls() {
+            IDEMPOTENT_CALLS.set(0);
         }
     }
 }

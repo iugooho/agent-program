@@ -367,7 +367,7 @@ public interface RbacMapper {
      * @return 权限编码
      */
     @Select("""
-            SELECT DISTINCT p.code
+            SELECT p.code
             FROM sys_permission p
             JOIN sys_role_permission rp ON rp.permission_id = p.id
             JOIN sys_user_role ur ON ur.role_id = rp.role_id
@@ -375,7 +375,8 @@ public interface RbacMapper {
             WHERE ur.user_id = #{userId}
               AND r.status = 'ACTIVE'
               AND p.status = 'ACTIVE'
-            ORDER BY p.sort_order, p.id
+            GROUP BY p.code
+            ORDER BY MIN(p.sort_order), MIN(p.id)
             """)
     List<String> findPermissionCodesByUser(@Param("userId") long userId);
 
@@ -707,11 +708,11 @@ public interface RbacMapper {
     @Insert("""
             INSERT INTO sys_auth_audit_log (
                 operator_id, operator_name, target_type, target_id,
-                action, before_value, after_value, client_ip
+                action, before_value, after_value, client_ip, request_id
             )
             VALUES (
                 #{operatorId}, #{operatorName}, #{targetType}, #{targetId},
-                #{action}, #{beforeValue}, #{afterValue}, #{clientIp}
+                #{action}, #{beforeValue}, #{afterValue}, #{clientIp}, #{requestId}
             )
             """)
     int insertAuditLog(RbacRows.AuditLogRow log);
@@ -726,7 +727,7 @@ public interface RbacMapper {
             SELECT id, operator_id AS operatorId, operator_name AS operatorName,
                    target_type AS targetType, target_id AS targetId, action,
                    before_value AS beforeValue, after_value AS afterValue,
-                   client_ip AS clientIp, create_time AS createTime
+                   client_ip AS clientIp, request_id AS requestId, create_time AS createTime
             FROM sys_auth_audit_log
             ORDER BY id DESC
             LIMIT #{limit}

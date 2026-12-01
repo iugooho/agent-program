@@ -80,7 +80,7 @@ async function adoptLatest(): Promise<void> {
   try {
     const plans = await fetchTripPlans()
     if (plans.length === 0) {
-      error.value = '还没有可采纳的规划，请先去“智能规划”生成一份。'
+      error.value = '还没有可采纳的规划，请先去“行程规划”生成一份。'
       return
     }
     const adopted = await adoptItinerary(plans[0].id)
@@ -138,7 +138,7 @@ function formatDay(value?: string | null): string {
     <p v-if="error" class="error">{{ error }}</p>
 
     <div v-if="!loading && items.length === 0" class="empty">
-      <p>还没有行程。可以先在「智能规划」生成一份，再回来采纳；也可以直接采纳最近一次规划。</p>
+      <p>还没有行程。可以先在「行程规划」生成一份，再回来采纳；也可以直接采纳最近一次规划。</p>
       <button type="button" class="primary" :disabled="adopting" @click="adoptLatest">
         {{ adopting ? '采纳中…' : '采纳最近一次规划' }}
       </button>

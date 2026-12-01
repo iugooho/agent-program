@@ -145,6 +145,12 @@ export interface ApiResponseEmailCodeResponse {
   data: EmailCodeResponse
 }
 
+export interface ApiResponseEventIngestResponse {
+  code: number
+  message: string
+  data: EventIngestResponse
+}
+
 export interface ApiResponseExportFileResponse {
   code: number
   message: string
@@ -191,6 +197,12 @@ export interface ApiResponseListAgentTraceView {
   code: number
   message: string
   data: AgentTraceView[]
+}
+
+export interface ApiResponseListEventView {
+  code: number
+  message: string
+  data: EventView[]
 }
 
 export interface ApiResponseListItineraryVersionResponse {
@@ -289,6 +301,12 @@ export interface ApiResponseProductLineView {
   data: ProductLineView
 }
 
+export interface ApiResponseProfileResponse {
+  code: number
+  message: string
+  data: ProfileResponse
+}
+
 export interface ApiResponsePromptConfigView {
   code: number
   message: string
@@ -335,12 +353,6 @@ export interface ApiResponseShareResponse {
   code: number
   message: string
   data: ShareResponse
-}
-
-export interface ApiResponseString {
-  code: number
-  message: string
-  data: string
 }
 
 export interface ApiResponseToolCallEvidenceResponse {
@@ -504,6 +516,12 @@ export interface AuthTokenResponse {
   expiresIn: number
 }
 
+export interface BehaviorView {
+  type?: string
+  label?: string
+  count?: number
+}
+
 export interface BudgetResponse {
   transport: number
   accommodation: number
@@ -631,6 +649,34 @@ export interface EmailCodeRequest {
 export interface EmailCodeResponse {
   expiresIn: number
   retryAfterSeconds: number
+}
+
+export interface EventIngestRequest {
+  events: EventItem[]
+}
+
+export interface EventIngestResponse {
+  accepted?: number
+  receivedAt?: string
+}
+
+export interface EventItem {
+  type: string
+  targetType: string
+  targetId: string
+  targetName?: string
+  dwellMs?: number
+  clientTime?: string
+}
+
+export interface EventView {
+  type?: string
+  label?: string
+  targetType?: string
+  targetId?: string
+  targetName?: string
+  dwellMs?: number
+  createTime?: string
 }
 
 export interface EvidenceItemResponse {
@@ -959,6 +1005,16 @@ export interface ProductLineView {
   updateTime?: string
 }
 
+export interface ProfileResponse {
+  userId?: number
+  totalEvents?: number
+  recent7dEvents?: number
+  tags?: TagView[]
+  behaviors?: BehaviorView[]
+  lastEventAt?: string
+  generatedAt?: string
+}
+
 export interface ProfileUpdateRequest {
   nickname?: string
   phone?: string
@@ -1010,6 +1066,7 @@ export interface RbacAuditLogResponse {
   beforeValue?: string
   afterValue?: string
   clientIp?: string
+  requestId?: string
   createTime: string
 }
 
@@ -1253,6 +1310,13 @@ export interface StepPerf {
   step?: string
   count?: number
   avgMs?: number
+}
+
+export interface TagView {
+  name?: string
+  targetType?: string
+  score?: number
+  percent?: number
 }
 
 export interface ToolCallEvidenceResponse {

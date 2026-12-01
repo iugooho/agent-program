@@ -38,7 +38,7 @@ import static org.assertj.core.api.Assertions.assertThat;
  */
 class MockToolsTest {
 
-    private static final LocalDate DATE = LocalDate.of(2026, 12, 1);
+    private static final LocalDate DATE = LocalDate.now().plusDays(7);
 
     private final ToolResultCache cache = new ToolResultCache();
 
@@ -268,10 +268,8 @@ class MockToolsTest {
     void reservationRequired() {
         CheckReservationTool tool = new CheckReservationTool(cache);
 
-        // 用相对今天的未来日期：写死日期会在那天之后变成"过去/当天"，visitable 必然为 false
-        LocalDate future = LocalDate.now().plusDays(7);
         ToolResult<ReservationCheckResult> result =
-                tool.execute(new ReservationCheckRequest(4L, future, 2, true));
+                tool.execute(new ReservationCheckRequest(4L, DATE, 2, true));
 
         assertThat(result.data()).isNotNull();
         assertThat(result.data().reservationRequired()).isTrue();

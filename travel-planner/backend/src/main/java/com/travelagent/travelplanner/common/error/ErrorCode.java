@@ -56,6 +56,15 @@ public enum ErrorCode {
     /** 通用接口请求过于频繁。 */
     RATE_LIMITED(1012, "请求过于频繁，请稍后重试", 429),
 
+    /** 幂等键格式非法或超过允许长度。 */
+    IDEMPOTENCY_KEY_INVALID(1013, "幂等键格式不正确", 400),
+
+    /** 相同幂等键的首次请求仍在处理中。 */
+    IDEMPOTENCY_IN_PROGRESS(1014, "相同请求正在处理中，请稍后重试", 409),
+
+    /** 防重放校验失败：时间戳越界、签名错误或 nonce 已使用。 */
+    REPLAY_REJECTED(1015, "请求签名无效或已经过期", 401),
+
     /** 行程不存在。 */
     ITINERARY_NOT_FOUND(2000, "行程不存在", 404),
 

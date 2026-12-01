@@ -22,10 +22,16 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
   { label: '行程规划', to: '/planner', module: 'trip', requiresAuth: true },
   { label: '首页', to: '/' },
   { label: '实时对话', to: '/chat', module: 'chat', requiresAuth: true },
-  { label: '智能规划', to: '/trips', module: 'trip', permission: 'trip.read', requiresAuth: true },
   {
     label: '个人中心',
     to: '/profile',
+    module: 'user',
+    permission: 'user.profile.read',
+    requiresAuth: true
+  },
+  {
+    label: '我的画像',
+    to: '/portrait',
     module: 'user',
     permission: 'user.profile.read',
     requiresAuth: true
@@ -49,8 +55,7 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     to: '/admin/agent-trace',
     permission: 'admin.console.access',
     requiresAuth: true
-  },
-  { label: 'Demo', to: '/demo', requiresAuth: true }
+  }
 ]
 
 /** 判定一份授权下某个导航项是否可见。 */

@@ -5,10 +5,19 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.IOException;
+import java.net.URISyntaxException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
 import java.sql.Statement;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
@@ -25,6 +34,7 @@ class DatabaseMigrationTest {
 
     private static final String USER = "sa";
     private static final String PASSWORD = "";
+    private static final Pattern MIGRATION_FILE = Pattern.compile("^V\\d+__.*\\.sql$");
 
     @Test
     @DisplayName("Flyway 在 H2(MySQL 模式) 上完整执行迁移脚本")
@@ -148,6 +158,32 @@ class DatabaseMigrationTest {
                 assertEquals(3, row.getInt(1), "trip_requests 应保存会话、请求原文与解析时间");
             }
 
+            try (ResultSet row = statement.executeQuery("""
+                    SELECT COUNT(*)
+                    FROM information_schema.tables
+                    WHERE LOWER(table_schema) = 'public'
+                      AND LOWER(table_name) IN (
+                          'user_events', 'user_interest_features', 'user_profiles'
+                      )
+                    """)) {
+                assertTrue(row.next());
+                assertEquals(3, row.getInt(1), "V21 应创建埋点流水、实时特征与画像快照三张表");
+            }
+
+            try (ResultSet row = statement.executeQuery("""
+                    SELECT COUNT(*)
+                    FROM information_schema.columns
+                    WHERE LOWER(table_schema) = 'public'
+                      AND LOWER(table_name) = 'user_interest_features'
+                      AND LOWER(column_name) IN (
+                          'click_count', 'like_count', 'favorite_count', 'share_count',
+                          'dwell_ms', 'score'
+                      )
+                    """)) {
+                assertTrue(row.next());
+                assertEquals(6, row.getInt(1), "实时特征应保存五类行为计数与兴趣得分");
+            }
+
             try (ResultSet row = statement.executeQuery(
                     "SELECT id, status, create_time, update_time FROM users WHERE username = 'tester'")) {
                 assertTrue(row.next(), "应该能查到刚插入的用户");
@@ -194,6 +230,27 @@ class DatabaseMigrationTest {
                 assertTrue(row.next());
                 assertEquals(0, row.getInt(1), "删除用户时应级联删除长期偏好");
             }
+        }
+    }
+
+    @Test
+    @DisplayName("通用与 MySQL 专属迁移版本不能重复")
+    void migrationVersionsAreUniqueAcrossLocations() throws Exception {
+        Set<String> base = migrationVersions("/db/migration");
+        Set<String> mysql = migrationVersions("/db/migration-mysql");
+        Set<String> duplicates = new HashSet<>(base);
+        duplicates.retainAll(mysql);
+
+        assertTrue(duplicates.isEmpty(), "通用与 MySQL 迁移版本重复: " + duplicates);
+    }
+
+    private static Set<String> migrationVersions(String resource) throws IOException, URISyntaxException {
+        Path directory = Path.of(DatabaseMigrationTest.class.getResource(resource).toURI());
+        try (Stream<Path> files = Files.list(directory)) {
+            return files.map(path -> path.getFileName().toString())
+                    .filter(name -> MIGRATION_FILE.matcher(name).matches())
+                    .map(name -> name.substring(1, name.indexOf("__")))
+                    .collect(Collectors.toSet());
         }
     }
 

@@ -21,45 +21,53 @@ INSERT INTO sys_permission (
     ('catalog.audit', '审计日志', '审计日志', '审计与操作记录权限目录', 5, TRUE, 'CATALOG', 'ACTIVE'),
     ('catalog.rbac', '权限管理', '权限管理', '角色与权限配置目录', 6, TRUE, 'CATALOG', 'ACTIVE');
 
+-- MySQL 不允许在 UPDATE 子查询中直接读取目标表，先用临时表固定目录 ID。
+CREATE TABLE tmp_permission_catalog AS
+SELECT id, code
+FROM sys_permission
+WHERE code LIKE 'catalog.%';
+
 UPDATE sys_permission
-SET parent_id = (SELECT id FROM sys_permission WHERE code = 'catalog.user')
+SET parent_id = (SELECT id FROM tmp_permission_catalog WHERE code = 'catalog.user')
 WHERE code IN ('user.profile.read', 'user.profile.update');
 
 UPDATE sys_permission
-SET parent_id = (SELECT id FROM sys_permission WHERE code = 'catalog.trip')
+SET parent_id = (SELECT id FROM tmp_permission_catalog WHERE code = 'catalog.trip')
 WHERE code IN ('trip.create', 'trip.read', 'trip.delete');
 
 UPDATE sys_permission
-SET parent_id = (SELECT id FROM sys_permission WHERE code = 'catalog.system'),
+SET parent_id = (SELECT id FROM tmp_permission_catalog WHERE code = 'catalog.system'),
     type = 'MENU',
     route_path = '/admin/access'
 WHERE code = 'admin.console.access';
 
 UPDATE sys_permission
-SET parent_id = (SELECT id FROM sys_permission WHERE code = 'catalog.user-admin'),
+SET parent_id = (SELECT id FROM tmp_permission_catalog WHERE code = 'catalog.user-admin'),
     route_path = '/admin/users'
 WHERE code = 'admin.user.read';
 
 UPDATE sys_permission
-SET parent_id = (SELECT id FROM sys_permission WHERE code = 'catalog.audit'),
+SET parent_id = (SELECT id FROM tmp_permission_catalog WHERE code = 'catalog.audit'),
     route_path = '/admin/audit'
 WHERE code = 'admin.audit.read';
 
 UPDATE sys_permission
-SET parent_id = (SELECT id FROM sys_permission WHERE code = 'catalog.rbac'),
+SET parent_id = (SELECT id FROM tmp_permission_catalog WHERE code = 'catalog.rbac'),
     type = 'PAGE',
     route_path = '/admin/rbac'
 WHERE code = 'admin.rbac.manage';
 
 UPDATE sys_permission
-SET parent_id = (SELECT id FROM sys_permission WHERE code = 'catalog.user'),
+SET parent_id = (SELECT id FROM tmp_permission_catalog WHERE code = 'catalog.user'),
     route_path = '/profile'
 WHERE code IN ('user.profile.read', 'user.profile.update');
 
 UPDATE sys_permission
-SET parent_id = (SELECT id FROM sys_permission WHERE code = 'catalog.trip'),
+SET parent_id = (SELECT id FROM tmp_permission_catalog WHERE code = 'catalog.trip'),
     route_path = '/trips'
 WHERE code IN ('trip.create', 'trip.read', 'trip.delete');
+
+DROP TABLE tmp_permission_catalog;
 
 ALTER TABLE sys_permission
     ADD CONSTRAINT fk_sys_permission_parent

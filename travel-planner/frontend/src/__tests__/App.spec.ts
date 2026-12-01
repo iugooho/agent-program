@@ -9,7 +9,6 @@ import HomeView from '@/views/HomeView.vue'
 // 选了 ECharts 时 App.vue 顶部会多一个指向 /dashboard 的导航，
 // 这里放一个占位路由，避免单测里刷 "No match found for location" 警告。
 const DashboardStub = { name: 'DashboardStub', render: () => null }
-const DemoStub = { name: 'DemoStub', render: () => null }
 const TripsStub = { name: 'TripsStub', render: () => null }
 const PlannerStub = { name: 'PlannerStub', render: () => null }
 const ChatStub = { name: 'ChatStub', render: () => null }
@@ -25,7 +24,6 @@ const router = createRouter({
     { path: '/', component: HomeView },
     { path: '/planner', component: PlannerStub },
     { path: '/dashboard', component: DashboardStub },
-    { path: '/demo', component: DemoStub },
     { path: '/trips', component: TripsStub },
     { path: '/chat/:conversationId?', component: ChatStub },
     { path: '/admin/access', component: AdminAccessStub },

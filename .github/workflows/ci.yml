@@ -131,7 +131,7 @@ jobs:
 
       - name: Pytest
         # 全部用例都是离线用例（monkeypatch 回放固定报文），不需要 DEEPSEEK_API_KEY / AMAP_API_KEY
-        run: python -m pytest -q
+        run: python -m pytest tests -q
 
       - name: 导入与工具注册表探针
         # 防止"能导入但工具没注册"的静默退化：TOOLS 数量低于预期直接失败

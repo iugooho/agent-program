@@ -8,7 +8,7 @@ rich>=13.7.0
 reportlab>=4.0.0
 pillow>=10.0.0
 
-# HTTP 外壳（server.py）：对 Java 暴露 /internal/* 契约
+# HTTP shell used by server.py for the internal Java contract.
 fastapi>=0.115.0
 uvicorn>=0.30.0
 sse-starlette>=2.1.0

@@ -59,4 +59,6 @@ npm --prefix frontend run build
 | 旅行 | 同步生成旅行计划、数据范围列表、计划详情、计划删除 |
 | 基础 | 健康检查、demo 登录态自检 |
 
-需求文档中的 58 个接口属于目标范围；当前已实现集合以 `openapi.json` 的 `paths` 为准。
+本次交付明确不包含微信扫码登录，目标接口数由 58 个缩减为 53 个；微信扫码 5 个接口作为后续
+迭代项。当前已实现集合仍以 `openapi.json` 的 `paths` 为准，范围决策见 `delivery-scope.md`。
+请求 ID、幂等、防重放和指标端点配置见 `request-protection.md`。

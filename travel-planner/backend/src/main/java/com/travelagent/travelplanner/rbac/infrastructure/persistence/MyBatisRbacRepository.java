@@ -313,6 +313,7 @@ public class MyBatisRbacRepository implements RbacRepository {
                 auditLog.beforeValue(),
                 auditLog.afterValue(),
                 auditLog.clientIp(),
+                auditLog.requestId(),
                 null));
     }
 
@@ -329,6 +330,7 @@ public class MyBatisRbacRepository implements RbacRepository {
                         row.beforeValue(),
                         row.afterValue(),
                         row.clientIp(),
+                        row.requestId(),
                         row.createTime()))
                 .toList();
     }

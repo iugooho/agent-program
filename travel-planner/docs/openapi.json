@@ -36,6 +36,9 @@
     "name" : "RBAC 权限管理",
     "description" : "超级管理员分配用户角色与角色权限"
   }, {
+    "name" : "用户画像",
+    "description" : "行为埋点采集、实时兴趣特征与画像"
+  }, {
     "name" : "认证",
     "description" : "账号注册、密码和邮箱验证码登录、令牌刷新与退出"
   }, {
@@ -1537,6 +1540,36 @@
         }
       }
     },
+    "/api/v1/events" : {
+      "post" : {
+        "tags" : [ "用户画像" ],
+        "summary" : "上报行为事件",
+        "description" : "点击、点赞、收藏、分享、停留等行为，单次最多 20 条",
+        "operationId" : "ingest",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EventIngestRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseEventIngestResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/conversations" : {
       "get" : {
         "tags" : [ "实时对话" ],
@@ -2146,6 +2179,26 @@
         }
       }
     },
+    "/api/v1/users/me/profile" : {
+      "get" : {
+        "tags" : [ "用户画像" ],
+        "summary" : "查询当前用户画像",
+        "description" : "兴趣标签按时间衰减后的得分排序",
+        "operationId" : "profile",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseProfileResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/users/me/overview" : {
       "get" : {
         "tags" : [ "用户" ],
@@ -2177,6 +2230,37 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseUserDataExportResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/events" : {
+      "get" : {
+        "tags" : [ "用户画像" ],
+        "summary" : "查询最近行为事件",
+        "operationId" : "events",
+        "parameters" : [ {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20,
+            "maximum" : 50,
+            "minimum" : 1
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListEventView"
                 }
               }
             }
@@ -2310,7 +2394,7 @@
         "tags" : [ "行程生成" ],
         "summary" : "订阅生成进度",
         "description" : "SSE；断线用 lastSeq 续传，run 结束自动关闭",
-        "operationId" : "events",
+        "operationId" : "events_1",
         "parameters" : [ {
           "name" : "tripId",
           "in" : "path",
@@ -2846,24 +2930,6 @@
                 "schema" : {
                   "type" : "string",
                   "format" : "byte"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/demo/hello" : {
-      "get" : {
-        "tags" : [ "demo-controller" ],
-        "operationId" : "hello",
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseString"
                 }
               }
             }
@@ -6044,6 +6110,92 @@
         },
         "required" : [ "fileId", "progress", "status", "taskId" ]
       },
+      "EventIngestRequest" : {
+        "type" : "object",
+        "description" : "批量上报行为事件",
+        "properties" : {
+          "events" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventItem"
+            },
+            "maxItems" : 20,
+            "minItems" : 0
+          }
+        },
+        "required" : [ "events" ]
+      },
+      "EventItem" : {
+        "type" : "object",
+        "description" : "单条行为事件",
+        "properties" : {
+          "type" : {
+            "type" : "string",
+            "example" : "CLICK",
+            "maxLength" : 20,
+            "minLength" : 0
+          },
+          "targetType" : {
+            "type" : "string",
+            "example" : "ATTRACTION",
+            "maxLength" : 20,
+            "minLength" : 0
+          },
+          "targetId" : {
+            "type" : "string",
+            "example" : 1024,
+            "maxLength" : 64,
+            "minLength" : 0
+          },
+          "targetName" : {
+            "type" : "string",
+            "example" : "西湖",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "dwellMs" : {
+            "type" : "integer",
+            "format" : "int32",
+            "maximum" : 86400000,
+            "minimum" : 0
+          },
+          "clientTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "targetId", "targetType", "type" ]
+      },
+      "ApiResponseEventIngestResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/EventIngestResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "EventIngestResponse" : {
+        "type" : "object",
+        "description" : "事件上报结果",
+        "properties" : {
+          "accepted" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "receivedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "ConversationCreateRequest" : {
         "type" : "object",
         "properties" : {
@@ -6635,6 +6787,96 @@
         },
         "required" : [ "createTime", "description", "eventType", "id" ]
       },
+      "ApiResponseProfileResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ProfileResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "BehaviorView" : {
+        "type" : "object",
+        "description" : "行为分布",
+        "properties" : {
+          "type" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ProfileResponse" : {
+        "type" : "object",
+        "description" : "用户画像",
+        "properties" : {
+          "userId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalEvents" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "recent7dEvents" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tags" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TagView"
+            }
+          },
+          "behaviors" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BehaviorView"
+            }
+          },
+          "lastEventAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "generatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "TagView" : {
+        "type" : "object",
+        "description" : "兴趣标签",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "targetType" : {
+            "type" : "string"
+          },
+          "score" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "percent" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
       "ApiResponseUserOverviewResponse" : {
         "type" : "object",
         "properties" : {
@@ -6794,6 +7036,54 @@
           }
         },
         "required" : [ "notificationPreferences", "preferences", "profile", "trips" ]
+      },
+      "ApiResponseListEventView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventView"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "EventView" : {
+        "type" : "object",
+        "description" : "行为事件",
+        "properties" : {
+          "type" : {
+            "type" : "string"
+          },
+          "label" : {
+            "type" : "string"
+          },
+          "targetType" : {
+            "type" : "string"
+          },
+          "targetId" : {
+            "type" : "string"
+          },
+          "targetName" : {
+            "type" : "string"
+          },
+          "dwellMs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
       },
       "ApiResponseListTravelPlanSummaryResponse" : {
         "type" : "object",
@@ -7502,22 +7792,6 @@
         },
         "required" : [ "code", "data", "message" ]
       },
-      "ApiResponseString" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "message" : {
-            "type" : "string"
-          },
-          "data" : {
-            "type" : "string"
-          }
-        },
-        "required" : [ "code", "data", "message" ]
-      },
       "ApiResponseConversationListResponse" : {
         "type" : "object",
         "properties" : {
@@ -8172,6 +8446,9 @@
             "type" : "string"
           },
           "clientIp" : {
+            "type" : "string"
+          },
+          "requestId" : {
             "type" : "string"
           },
           "createTime" : {

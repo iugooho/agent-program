@@ -13,6 +13,7 @@ import com.travelagent.travelplanner.tool.application.ToolResultCache;
 import org.springframework.stereotype.Component;
 
 import java.time.Instant;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -85,9 +86,15 @@ public class CheckReservationTool implements TravelTool<ReservationCheckRequest,
         }
         boolean needsReservation = name.contains("故宫") || name.contains("兵马俑")
                 || name.contains("博物馆");
-        if (needsReservation && request.visitDate() != null
-                && !request.visitDate().isAfter(java.time.LocalDate.now())) {
-            reasons.add("该景点需提前预约，当日无预约名额时无法入场");
+        // 日期只影响「能不能去」：已过日期不可行，当天要提醒确认余量，未来日期正常可游。
+        // 之前把「不晚于今天」一律判成不可行，导致当天到访被误判，测试也会随日期漂移。
+        if (needsReservation && request.visitDate() != null) {
+            LocalDate today = LocalDate.now();
+            if (request.visitDate().isBefore(today)) {
+                reasons.add("到访日期已过，无法预约");
+            } else if (request.visitDate().isEqual(today)) {
+                notices.add("当天到访需确认预约余量");
+            }
         }
         if (needsReservation && !request.hasIdCard()) {
             reasons.add("实名预约景点需携带身份证件");

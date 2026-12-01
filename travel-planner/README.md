@@ -412,9 +412,43 @@ MyBatis Mapper（conversations / messages）          ChatStreamHub（内存回�
 「停止接收」只停止当前浏览器的接收，后台生成不会中断，这是为了满足「消息先落库再推送」和
 断线恢复；需要真正取消生成时应扩展 `ChatReplyWorker` 的取消语义，而不是在传输层做假删除。
 
+## 用户画像与埋点
+
+行为埋点（点击 / 点赞 / 收藏 / 分享 / 停留时长）写入原始流水，并在同一事务里累加实时特征；
+画像按「对象维度」聚合兴趣得分，读取时再按半衰期做时间衰减。
+
+```
+POST /api/v1/events                前端采集 SDK 批量上报（单次最多 20 条）
+        │
+        ▼
+user_events（原始流水） ──► user_interest_features（实时特征：计数 + 得分）
+        │                              │
+        ▼                              ▼
+user_profiles（活跃度快照）      GET /api/v1/users/me/profile（画像：标签 + 行为分布）
+```
+
+- 权重写在 `UserEventType` 里：点击 1、点赞 3、分享 4、收藏 5；停留按分钟折算
+  （`APP_PORTRAIT_DWELL_SCORE_PER_MINUTE`），单次最多折算 10 分钟。
+- 得分半衰期默认 14 天（`APP_PORTRAIT_HALF_LIFE_DAYS`），旧行为会自然降权，
+  标签排序随最近行为变化。
+- 画像有 10 秒本地缓存（`APP_PORTRAIT_CACHE_TTL`），写入事件时主动失效，
+  演示时点一下就能看到变化；单节点内存缓存，多实例部署需要换成 Redis。
+- 采集端在 `frontend/src/telemetry/track.ts`：内存队列、10 条或 5 秒自动上报、
+  `pagehide` / 页面隐藏时强制冲刷；上报失败静默丢弃，不影响业务操作。
+- 画像页在 `/portrait`（`PortraitView.vue`），导航由 `auth/navigation.ts` 统一控制，
+  需要 `user.profile.read` 权限。
+
+| 接口 | 说明 |
+| --- | --- |
+| `POST /api/v1/events` | 批量上报行为事件，返回接收条数 |
+| `GET /api/v1/users/me/profile` | 当前用户画像：兴趣标签、行为分布、累计与近 7 天事件数 |
+| `GET /api/v1/users/me/events?limit=` | 最近行为记录，最多 50 条 |
+
 ## 当前已实现接口
 
-以下列表以当前后端 Controller 和 OpenAPI 契约为准，不代表需求文档中的全部 58 个目标接口。
+本次交付范围明确不包含微信扫码登录，需求基线由 58 个接口缩减为 53 个。A 板块保留账号密码、
+邮箱验证码、JWT、用户资料与偏好等 9 个接口；微信扫码 5 个接口作为后续迭代项，不计入当前验收。
+以下列表仍以当前后端 Controller 和 OpenAPI 契约为准。
 
 ### 认证与用户
 
