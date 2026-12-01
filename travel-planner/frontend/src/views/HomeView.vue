@@ -19,6 +19,14 @@ const entries = computed(() => [
     note: loggedIn.value ? '当前账号没有管理台权限' : '登录且具备管理台权限才能看'
   },
   {
+    to: '/admin/console',
+    tag: 'ADM',
+    title: '企业后台',
+    desc: '用户启停、方案审核、操作日志、定时任务四块合一，写操作会自动留痕。',
+    enabled: loggedIn.value && canConsole.value,
+    note: loggedIn.value ? '当前账号没有管理台权限' : '登录且具备管理台权限才能看'
+  },
+  {
     to: '/admin/segments',
     tag: 'SEG',
     title: '用户画像分组',
@@ -59,7 +67,9 @@ const stack: string[] = ['Vue 3', 'Spring Boot', 'MyBatis', 'Redis', 'RabbitMQ',
       <div class="hero__actions">
         <router-link v-if="loggedIn" class="cta" to="/trips">开始规划</router-link>
         <router-link v-else class="cta" to="/login">登录后开始</router-link>
-        <router-link v-if="canConsole" class="cta cta--ghost" to="/dashboard">看数据大屏</router-link>
+        <router-link v-if="canConsole" class="cta cta--ghost" to="/dashboard"
+          >看数据大屏</router-link
+        >
       </div>
     </header>
 
@@ -130,7 +140,9 @@ const stack: string[] = ['Vue 3', 'Spring Boot', 'MyBatis', 'Redis', 'RabbitMQ',
   font-size: 14px;
   font-weight: 700;
   text-decoration: none;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .cta:hover {
@@ -159,7 +171,10 @@ const stack: string[] = ['Vue 3', 'Spring Boot', 'MyBatis', 'Redis', 'RabbitMQ',
   color: inherit;
   text-decoration: none;
   box-shadow: 0 16px 50px rgb(15 23 42 / 6%);
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+  transition:
+    transform 0.2s ease,
+    box-shadow 0.2s ease,
+    border-color 0.2s ease;
 }
 
 .card:hover {

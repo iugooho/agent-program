@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { AdminAccessError, checkAdminAccess } from '@/api/admin'
 import { useAuthStore } from '@/stores/auth'
@@ -23,6 +24,15 @@ vi.mock('@/api/admin', () => {
 })
 
 const mockedCheckAdminAccess = vi.mocked(checkAdminAccess)
+
+// 页面里有一个指向管理台的 RouterLink，挂载时给个最小 router，避免 "Failed to resolve component" 警告。
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: [
+    { path: '/', component: { render: () => null } },
+    { path: '/admin/console', component: { render: () => null } }
+  ]
+})
 
 describe('AdminAccessView', () => {
   beforeEach(() => {
@@ -55,7 +65,7 @@ describe('AdminAccessView', () => {
       message: '管理员权限校验通过'
     })
 
-    const wrapper = mount(AdminAccessView)
+    const wrapper = mount(AdminAccessView, { global: { plugins: [router] } })
     await flushPromises()
 
     expect(wrapper.text()).toContain('访问通过')
@@ -73,7 +83,7 @@ describe('AdminAccessView', () => {
     }
     mockedCheckAdminAccess.mockRejectedValue(new AdminAccessError(403, '无访问权限'))
 
-    const wrapper = mount(AdminAccessView)
+    const wrapper = mount(AdminAccessView, { global: { plugins: [router] } })
     await flushPromises()
 
     expect(wrapper.text()).toContain('访问被拒绝')

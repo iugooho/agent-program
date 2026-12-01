@@ -16,6 +16,7 @@ const RegisterStub = { name: 'RegisterStub', render: () => null }
 const AdminAccessStub = { name: 'AdminAccessStub', render: () => null }
 const RbacAdminStub = { name: 'RbacAdminStub', render: () => null }
 const SegmentsStub = { name: 'SegmentsStub', render: () => null }
+const ConsoleStub = { name: 'ConsoleStub', render: () => null }
 const ProfileStub = { name: 'ProfileStub', render: () => null }
 const ForbiddenStub = { name: 'ForbiddenStub', render: () => null }
 
@@ -29,6 +30,7 @@ const router = createRouter({
     { path: '/admin/access', component: AdminAccessStub },
     { path: '/admin/rbac', component: RbacAdminStub },
     { path: '/admin/segments', component: SegmentsStub },
+    { path: '/admin/console', component: ConsoleStub },
     { path: '/profile', component: ProfileStub },
     { path: '/403', component: ForbiddenStub },
     { path: '/login', component: LoginStub },

@@ -53,6 +53,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, permission: 'admin.console.access' }
   },
   {
+    path: '/admin/console',
+    name: 'admin-console',
+    component: () => import('@/views/AdminConsoleView.vue'),
+    meta: { requiresAuth: true, permission: 'admin.console.access' }
+  },
+  {
     path: '/403',
     name: 'forbidden',
     component: () => import('@/views/ForbiddenView.vue')
