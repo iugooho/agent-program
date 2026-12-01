@@ -16,6 +16,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -27,6 +29,8 @@ import org.springframework.web.filter.OncePerRequestFilter;
 /** 从 Authorization: Bearer 请求头恢复登录态。 */
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
+
+    private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
 
     private static final String BEARER_PREFIX = "Bearer ";
 
@@ -73,7 +77,6 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             if (sessionRevocationStore.isRevoked(claims.sessionId())) {
                 return;
             }
-            onlineUserTracker.touch(claims.userId(), claims.username());
             EffectiveAuthorization authorization =
                     authorizationCache.load(claims.userId());
             String primaryRole = primaryRole(authorization.roles());
@@ -91,8 +94,25 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             SecurityContext context = SecurityContextHolder.createEmptyContext();
             context.setAuthentication(authentication);
             SecurityContextHolder.setContext(context);
+            // 每来一次带令牌的请求打一次卡：大屏「当前在线」看的是这个，不是 last_login_time
+            touchOnline(claims);
         } catch (BusinessException exception) {
             SecurityContextHolder.clearContext();
+        }
+    }
+
+    /**
+     * 登记在线用户，失败只记日志。
+     *
+     * <p>在线数字是给人看的，Redis 抖动时不能把它变成 500 把正常请求也拦掉。</p>
+     *
+     * @param claims 令牌声明
+     */
+    private void touchOnline(AccessTokenClaims claims) {
+        try {
+            onlineUserTracker.touch(claims.userId(), claims.username());
+        } catch (RuntimeException exception) {
+            log.warn("在线打点失败，本次跳过：{}", exception.getMessage());
         }
     }
 
