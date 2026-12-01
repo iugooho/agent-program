@@ -8,11 +8,15 @@ import com.travelagent.travelplanner.auth.infrastructure.security.AuthenticatedU
 import com.travelagent.travelplanner.auth.infrastructure.security.RequestIdentity;
 import com.travelagent.travelplanner.common.error.BusinessException;
 import com.travelagent.travelplanner.common.error.ErrorCode;
+import com.travelagent.travelplanner.common.online.OnlineUserTracker;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.util.Locale;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -25,18 +29,24 @@ import org.springframework.web.bind.annotation.RestController;
 @Tag(name = "认证", description = "账号注册、密码和邮箱验证码登录、令牌刷新与退出")
 public class AuthController {
 
+    private static final Logger log = LoggerFactory.getLogger(AuthController.class);
+
     private final AuthService authService;
     private final AuthProperties authProperties;
+    private final ObjectProvider<OnlineUserTracker> onlineUserTrackerProvider;
 
     /**
      * 创建控制器。
      *
      * @param authService 认证服务
      * @param authProperties 认证配置
+     * @param onlineUserTrackerProvider 在线用户登记，切片测试里可能没有
      */
-    public AuthController(AuthService authService, AuthProperties authProperties) {
+    public AuthController(AuthService authService, AuthProperties authProperties,
+                          ObjectProvider<OnlineUserTracker> onlineUserTrackerProvider) {
         this.authService = authService;
         this.authProperties = authProperties;
+        this.onlineUserTrackerProvider = onlineUserTrackerProvider;
     }
 
     /**
@@ -117,7 +127,27 @@ public class AuthController {
             HttpServletRequest httpRequest) {
         AuthenticatedUser user = currentUser(authentication);
         authService.logout(user.id(), user.sessionId(), clientContext(httpRequest));
+        markOffline(user.id());
         return ApiResponse.ok(null);
+    }
+
+    /**
+     * 退出后立刻从在线名单里摘掉，不用等 2 分钟自然过期。
+     *
+     * <p>在线名单只用于大屏展示，Redis 抖动时不影响退出本身。</p>
+     *
+     * @param userId 用户标识
+     */
+    private void markOffline(long userId) {
+        OnlineUserTracker tracker = onlineUserTrackerProvider.getIfAvailable();
+        if (tracker == null) {
+            return;
+        }
+        try {
+            tracker.markOffline(userId);
+        } catch (RuntimeException exception) {
+            log.warn("下线打点失败，本次跳过：{}", exception.getMessage());
+        }
     }
 
     /**

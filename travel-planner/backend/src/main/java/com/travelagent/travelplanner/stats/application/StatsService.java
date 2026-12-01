@@ -376,7 +376,7 @@ public class StatsService {
      *
      * @param daily 当天汇总
      * @param topCities 热门目的地
-     * @param onlineUsers 当前在线人数（最近 5 分钟有请求的用户）
+     * @param onlineUsers 当前在线人数（最近 2 分钟内有带令牌请求的用户）
      */
     public record StatsOverview(StatsModels.Daily daily, List<StatsModels.RankItem> topCities,
                                 int onlineUsers) {

@@ -4,6 +4,7 @@ import com.travelagent.travelplanner.auth.application.AccessTokenClaims;
 import com.travelagent.travelplanner.auth.application.TokenService;
 import com.travelagent.travelplanner.auth.domain.SessionRevocationStore;
 import com.travelagent.travelplanner.common.error.BusinessException;
+import com.travelagent.travelplanner.common.online.OnlineUserTracker;
 import com.travelagent.travelplanner.rbac.application.RbacAuthorizationCache;
 import com.travelagent.travelplanner.rbac.domain.EffectiveAuthorization;
 import jakarta.servlet.FilterChain;
@@ -15,6 +16,9 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -27,11 +31,14 @@ import org.springframework.web.filter.OncePerRequestFilter;
 @Component
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
+    private static final Logger log = LoggerFactory.getLogger(JwtAuthenticationFilter.class);
+
     private static final String BEARER_PREFIX = "Bearer ";
 
     private final TokenService tokenService;
     private final SessionRevocationStore sessionRevocationStore;
     private final RbacAuthorizationCache authorizationCache;
+    private final ObjectProvider<OnlineUserTracker> onlineUserTrackerProvider;
 
     /**
      * 创建 JWT 过滤器。
@@ -39,14 +46,17 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
      * @param tokenService 令牌服务
      * @param sessionRevocationStore 会话撤销存储
      * @param authorizationCache RBAC 授权缓存
+     * @param onlineUserTrackerProvider 在线用户登记，切片测试里可能没有
      */
     public JwtAuthenticationFilter(
             TokenService tokenService,
             SessionRevocationStore sessionRevocationStore,
-            RbacAuthorizationCache authorizationCache) {
+            RbacAuthorizationCache authorizationCache,
+            ObjectProvider<OnlineUserTracker> onlineUserTrackerProvider) {
         this.tokenService = tokenService;
         this.sessionRevocationStore = sessionRevocationStore;
         this.authorizationCache = authorizationCache;
+        this.onlineUserTrackerProvider = onlineUserTrackerProvider;
     }
 
     @Override
@@ -85,8 +95,29 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             SecurityContext context = SecurityContextHolder.createEmptyContext();
             context.setAuthentication(authentication);
             SecurityContextHolder.setContext(context);
+            // 每来一次带令牌的请求打一次卡：大屏「当前在线」看的是这个，不是 last_login_time
+            touchOnline(claims);
         } catch (BusinessException exception) {
             SecurityContextHolder.clearContext();
+        }
+    }
+
+    /**
+     * 登记在线用户，失败只记日志。
+     *
+     * <p>在线数字是给人看的，Redis 抖动时不能把它变成 500 把正常请求也拦掉。</p>
+     *
+     * @param claims 令牌声明
+     */
+    private void touchOnline(AccessTokenClaims claims) {
+        OnlineUserTracker tracker = onlineUserTrackerProvider.getIfAvailable();
+        if (tracker == null) {
+            return;
+        }
+        try {
+            tracker.touch(claims.userId(), claims.username());
+        } catch (RuntimeException exception) {
+            log.warn("在线打点失败，本次跳过：{}", exception.getMessage());
         }
     }
 
