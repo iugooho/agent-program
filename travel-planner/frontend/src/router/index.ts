@@ -118,9 +118,6 @@ router.beforeEach(async (to) => {
   if (getAccessToken() && !auth.user) {
     await auth.restore()
   }
-  if (to.meta.requiresAuth && !getAccessToken()) {
-    return { name: 'login', query: { redirect: to.fullPath } }
-  }
   const requiredModule = typeof to.meta.module === 'string' ? to.meta.module : undefined
   if (requiredModule && !auth.canAccessModule(requiredModule)) {
     return { name: 'forbidden' }
