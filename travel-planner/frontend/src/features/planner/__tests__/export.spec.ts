@@ -19,7 +19,13 @@ const itinerary = {
       label: '重庆：洪崖洞',
       cost: 700,
       segments: [
-        { type: 'attraction', name: '重庆解放碑-洪崖洞街区', slot: '下午', start: '13:00', cost: 0 },
+        {
+          type: 'attraction',
+          name: '重庆解放碑-洪崖洞街区',
+          slot: '下午',
+          start: '13:00',
+          cost: 0
+        },
         { type: 'food', name: '储奇门鳝鱼火锅', slot: '午餐', start: '12:00', cost: 34 },
         { type: 'food', name: '北步园老火锅', slot: '晚餐', start: '18:30', cost: 43 },
         { type: 'hotel', name: '星焕·Star', slot: '', cost: 465 }
@@ -42,7 +48,14 @@ describe('导出成稿', () => {
   it('认不出的时段落到"其他"而不是消失', () => {
     const md = toMarkdown({
       ...itinerary,
-      days: [{ day: 1, label: 'D1', cost: 0, segments: [{ type: 'free', name: '自由活动', slot: '傍晚' }] }]
+      days: [
+        {
+          day: 1,
+          label: 'D1',
+          cost: 0,
+          segments: [{ type: 'free', name: '自由活动', slot: '傍晚' }]
+        }
+      ]
     } as unknown as Itinerary)
     expect(md).toContain('自由活动')
     expect(md).toContain('**其他**')

@@ -241,7 +241,9 @@ onMounted(async () => {
         </p>
       </div>
       <div class="tabs">
-        <button type="button" :class="{ on: tab === 'prompt' }" @click="tab = 'prompt'">话术风格</button>
+        <button type="button" :class="{ on: tab === 'prompt' }" @click="tab = 'prompt'">
+          话术风格
+        </button>
         <button type="button" :class="{ on: tab === 'line' }" @click="tab = 'line'">线路库</button>
       </div>
     </header>
@@ -308,7 +310,11 @@ onMounted(async () => {
           当前生效 v{{ activePrompt.version }}，上次由 {{ activePrompt.updateBy || '未知' }} 修改于
           {{ activePrompt.updateTime || '—' }}。
         </p>
-        <p v-if="draft.configKey" class="note" :class="{ warn: !consumerOf(draft.configKey).wired }">
+        <p
+          v-if="draft.configKey"
+          class="note"
+          :class="{ warn: !consumerOf(draft.configKey).wired }"
+        >
           {{ consumerOf(draft.configKey).note }}
         </p>
       </section>
@@ -377,7 +383,12 @@ onMounted(async () => {
                 <span class="badge" :class="row.status">{{ statusText(row.status) }}</span>
               </td>
               <td>
-                <button type="button" class="ghost" :disabled="lineSaving" @click="toggleStatus(row)">
+                <button
+                  type="button"
+                  class="ghost"
+                  :disabled="lineSaving"
+                  @click="toggleStatus(row)"
+                >
                   {{ row.status === 'online' ? '下架' : '上架' }}
                 </button>
               </td>

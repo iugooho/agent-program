@@ -154,7 +154,7 @@ export interface Itinerary {
   sources?: Array<Record<string, unknown>>
 }
 
-/** 去程/返程班次，两个列表结构一致。 */export interface TransportOption {
+/** 去程/返程班次，两个列表结构一致。 */ export interface TransportOption {
   mode?: string
   no: string
   from_station: string

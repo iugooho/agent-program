@@ -155,7 +155,14 @@ describe('PlannerView（对话框）', () => {
       { field: 'days', question: '玩几天？' },
       { field: 'people', question: '几个人一起去？' }
     ]
-    handlers.onEvent({ run_id: 'run-1', type: 'clarify', seq: 3, ts: 3, round: 1, questions: board })
+    handlers.onEvent({
+      run_id: 'run-1',
+      type: 'clarify',
+      seq: 3,
+      ts: 3,
+      round: 1,
+      questions: board
+    })
     handlers.onEvent({ run_id: 'run-1', type: 'run.end', status: 'clarify', seq: 4, ts: 4 })
     await wrapper.vm.$nextTick()
 
@@ -167,7 +174,14 @@ describe('PlannerView（对话框）', () => {
     expect(wrapper.findAll('[data-testid="clarify"]')).toHaveLength(0)
 
     // 续跑后前端重订阅，服务端从 seq=0 回放，同一张表会再来一次
-    handlers.onEvent({ run_id: 'run-1', type: 'clarify', seq: 5, ts: 5, round: 1, questions: board })
+    handlers.onEvent({
+      run_id: 'run-1',
+      type: 'clarify',
+      seq: 5,
+      ts: 5,
+      round: 1,
+      questions: board
+    })
     await wrapper.vm.$nextTick()
 
     expect(wrapper.findAll('[data-testid="clarify"]')).toHaveLength(0)
@@ -367,7 +381,14 @@ describe('PlannerView（对话框）', () => {
             role: 'outbound',
             date: '2026-12-05',
             options: [{ mode: '高铁' }],
-            picked: { mode: '高铁', no: 'D967', depart: '08:52', arrive: '10:22', price: 121, seat: '二等座' }
+            picked: {
+              mode: '高铁',
+              no: 'D967',
+              depart: '08:52',
+              arrive: '10:22',
+              price: 121,
+              seat: '二等座'
+            }
           },
           {
             from: '重庆',
@@ -375,7 +396,14 @@ describe('PlannerView（对话框）', () => {
             role: 'between',
             date: '2026-12-07',
             options: [],
-            picked: { mode: '高铁', no: 'G1755', depart: '08:59', arrive: '11:34', price: 138, seat: '二等座' }
+            picked: {
+              mode: '高铁',
+              no: 'G1755',
+              depart: '08:59',
+              arrive: '11:34',
+              price: 138,
+              seat: '二等座'
+            }
           },
           {
             from: '贵阳',
@@ -482,7 +510,14 @@ describe('PlannerView（对话框）', () => {
       title: '成都 → 西安 2 天行程（改后）',
       days_count: 1,
       estimated_total: 800,
-      days: [{ day: 1, label: '抵达', cost: 60, segments: [{ type: 'attraction', name: '西安钟楼', cost: 60 }] }]
+      days: [
+        {
+          day: 1,
+          label: '抵达',
+          cost: 60,
+          segments: [{ type: 'attraction', name: '西安钟楼', cost: 60 }]
+        }
+      ]
     } as never)
 
     const wrapper = mount(PlannerView)

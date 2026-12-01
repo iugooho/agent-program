@@ -117,7 +117,9 @@ describe('openRunEvents', () => {
   })
 
   it('401 不重连，直接报鉴权失败', async () => {
-    const fetchMock = vi.fn(async () => ({ ok: false, status: 401, body: null }) as unknown as Response)
+    const fetchMock = vi.fn(
+      async () => ({ ok: false, status: 401, body: null }) as unknown as Response
+    )
     vi.stubGlobal('fetch', fetchMock)
 
     const onError = vi.fn()
@@ -130,7 +132,8 @@ describe('openRunEvents', () => {
     expect(onError.mock.calls[0][0].message).toContain('无法订阅进度')
   })
 
-  it('close 之后不再重连', async () => {    const fetchMock = vi.fn(async () => fakeResponse([]))
+  it('close 之后不再重连', async () => {
+    const fetchMock = vi.fn(async () => fakeResponse([]))
     vi.stubGlobal('fetch', fetchMock)
 
     const onError = vi.fn()
