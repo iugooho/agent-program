@@ -2,11 +2,9 @@
 
 from __future__ import annotations
 
-import json
 from typing import Any
 
 from app.llm import chat_json
-from app.utils.text import extract_json
 
 
 def _mk_poi(item: dict[str, Any], city: str, index: int, kind: str) -> dict[str, Any]:

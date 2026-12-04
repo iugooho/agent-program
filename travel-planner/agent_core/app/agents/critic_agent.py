@@ -5,7 +5,6 @@ from __future__ import annotations
 from typing import Any
 
 from app.agents.common import day_span_minutes, digest, names_in_draft
-from app.config import settings
 from app.llm import LLMError, chat_json
 from app.prompts import CRITIC_SYSTEM, critic_prompt
 from app.utils.geo import haversine_km, parse_location
@@ -23,6 +22,15 @@ def rule_issues(draft: dict[str, Any]) -> list[dict[str, Any]]:
         add("P0", "data", "行程没有任何一天内容，需要重新生成。")
         return issues
 
+    # 跨境框架版：本来就没有景点/餐厅数据，不能按"空行程"判 P0，只留一条说明
+    if draft.get("framework"):
+        add(
+            "P1",
+            "data",
+            "跨境框架版：境外景点、餐厅与住宿未接入数据源，需人工补充或接入当地平台后再排点。",
+        )
+        return issues
+
     # 预算
     fit = draft.get("budget_fit") or {}
     if fit.get("over"):
@@ -37,6 +45,8 @@ def rule_issues(draft: dict[str, Any]) -> list[dict[str, Any]]:
     seen: dict[str, int] = {}
     for d in days:
         for a in d.get("activities", []):
+            if a.get("kind") == "meal":  # 餐也在时间轴上，但不算景点
+                continue
             name = a.get("title", "")
             if name in seen and seen[name] != d.get("day"):
                 add("P0", "route", f"「{name}」在第 {seen[name]} 天和第 {d.get('day')} 天重复安排。")
@@ -51,8 +61,20 @@ def rule_issues(draft: dict[str, Any]) -> list[dict[str, Any]]:
             add("P1", "pace", f"第 {d.get('day')} 天安排 {span // 60} 小时，节奏偏紧，建议留白。")
 
         acts = d.get("activities", [])
-        if req.get("pace") == "轻松" and len(acts) > 3:
-            add("P1", "pace", f"第 {d.get('day')} 天安排了 {len(acts)} 个景点，与「轻松」节奏不符。")
+        # 饭也在时间轴上，但数"今天排了几个景点"时要排除，否则轻松节奏必然被判超标
+        sights = [a for a in acts if a.get("kind") != "meal"]
+        if req.get("pace") == "轻松" and len(sights) > 3:
+            add("P1", "pace", f"第 {d.get('day')} 天安排了 {len(sights)} 个景点，与「轻松」节奏不符。")
+
+        # 开放时间 / 日落 / 季节：planner 排程时写入的提醒，这里升级成问题项
+        for act in acts:
+            for warning in act.get("schedule_warnings") or []:
+                blocked = any(k in warning for k in ("已过开放结束", "固定闭馆日"))
+                add(
+                    "P0" if blocked else "P1",
+                    "schedule",
+                    f"第 {d.get('day')} 天「{act.get('title')}」{warning}。",
+                )
 
         if not acts and d.get("day") != len(days):
             add("P0", "data", f"第 {d.get('day')} 天没有任何活动，需要补排或与相邻日合并。")
@@ -61,7 +83,10 @@ def rule_issues(draft: dict[str, Any]) -> list[dict[str, Any]]:
         if not d.get("hotel") and d.get("day") != len(days):
             add("P0", "hotel", f"第 {d.get('day')} 天缺少住宿安排。")
         meals = d.get("meals") or []
-        if len(meals) < 2:
+        # 返程日没有景点、只留一条"按航班班次就近解决"，本身是对的：
+        # 早班机的人不需要午餐，晚班机的人不需要落地晚餐，硬凑两顿反而错
+        return_day = d.get("day") == len(days) and not [a for a in acts if a.get("kind") != "meal"]
+        if len(meals) < 2 and not return_day:
             add("P0", "meal", f"第 {d.get('day')} 天餐饮安排不足（需要午餐+晚餐）。")
 
     # 跨点距离
@@ -109,7 +134,8 @@ def rule_issues(draft: dict[str, Any]) -> list[dict[str, Any]]:
     # 城际转场日
     for d in days:
         if d.get("notes") and "转场" in str(d.get("notes")):
-            if len(d.get("activities", [])) >= 4:
+            sights = [a for a in d.get("activities", []) if a.get("kind") != "meal"]
+            if len(sights) >= 4:
                 add("P1", "route", f"第 {d.get('day')} 天既要跨城又排了 4 个以上景点，建议减到 2 个。")
 
     return issues
@@ -121,6 +147,24 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
     issues = rule_issues(draft)
     comments = ""
     score = 0
+    degraded_reason = ""
+
+    # 框架版没有可评审的排程细节，省掉一次模型调用，直接放行到收尾
+    if draft.get("framework"):
+        trace.append("[critic] 跨境框架版：跳过模型评审，保留数据缺口说明")
+        return {
+            "review": {
+                "verdict": "pass",
+                "score": 80,
+                "issues": issues,
+                "comments": "跨境框架版，景点与住宿待补",
+                "checked_at": __import__("datetime").datetime.now().isoformat(timespec="seconds"),
+            },
+            "revisions": int(state.get("revisions") or 0) + 1,
+            "trace": trace,
+            "degraded": True,
+            "degraded_reason": "跨境框架版无排程细节，跳过模型评审",
+        }
 
     try:
         data = chat_json(CRITIC_SYSTEM, critic_prompt(digest(draft)), temperature=0.2, max_tokens=1200)
@@ -138,7 +182,8 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
             score = 0
         trace.append(f"[critic] 模型评审：{data.get('verdict')} / 评分 {score}")
     except (LLMError, ValueError) as exc:
-        trace.append(f"[critic] 模型评审不可用，仅执行规则体检：{exc}")
+        degraded_reason = f"模型评审不可用，仅执行规则体检：{exc}"
+        trace.append(f"[critic] {degraded_reason}")
 
     p0 = [i for i in issues if i["level"] == "P0"]
     verdict = "revise" if p0 else "pass"
@@ -158,4 +203,6 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
         },
         "revisions": int(state.get("revisions") or 0) + 1,
         "trace": trace,
+        "degraded": bool(degraded_reason),
+        "degraded_reason": degraded_reason,
     }

@@ -10,6 +10,7 @@ import httpx
 
 from app.config import settings
 from app.storage.cache import cache
+from app.tools import java_bridge
 from app.utils.geo import format_location, haversine_km, parse_location
 
 
@@ -51,6 +52,14 @@ class AmapClient:
         hit = cache.get(namespace, cache_key, ttl)
         if hit is not None:
             return hit
+        # 首选经 Java 代理取数：Key 只留在 Java 一处，限流与溯源也统一；
+        # Java 不可达时落回本地直连，桥不是单点
+        proxied = java_bridge.amap_proxy(path, clean) if java_bridge.enabled() else None
+        if proxied is not None:
+            if str(proxied.get("status")) != "1":
+                raise AmapError(f"高德接口返回错误：{proxied.get('info')}（{path}）")
+            cache.set(namespace, cache_key, proxied)
+            return proxied
         payload = {**clean, "key": self.key, "output": "json"}
         for attempt in range(2):
             try:

@@ -1,4 +1,7 @@
 langgraph>=1.0.0
+# 多轮存档：配 CHECKPOINT_DB_URL 时把图状态落 PostgreSQL（不配则退回内存 saver）
+langgraph-checkpoint-postgres>=3.0.0
+psycopg[binary,pool]>=3.2.0
 langchain-core>=0.3.0
 langchain-openai>=0.3.0
 httpx>=0.27.0

@@ -1,0 +1,538 @@
+{
+  "version": 1,
+  "note": "回归评估集：每条 query 是真实用户说法，assert 是可计算的硬约束。改 prompt 或排程逻辑后跑 scripts/eval_runs.py，通过率不得下降。",
+  "cases": [
+    {
+      "id": "cd-xian-4d",
+      "tags": [
+        "plan",
+        "单城"
+      ],
+      "query": "从成都出发去西安，4天3晚，2个人，预算6000，想休闲一点，不要太赶",
+      "intent": "plan",
+      "assert": [
+        {
+          "type": "no_error"
+        },
+        {
+          "type": "days_is",
+          "value": 4
+        },
+        {
+          "type": "each_day_has_activity",
+          "except_last": true
+        },
+        {
+          "type": "each_day_has_meals",
+          "value": 2
+        },
+        {
+          "type": "hotel_before_last_day"
+        },
+        {
+          "type": "budget_ok_or_disclosed",
+          "value": 5
+        },
+        {
+          "type": "max_day_span",
+          "value": 720
+        },
+        {
+          "type": "has_long_transport"
+        },
+        {
+          "type": "last_day_is_return"
+        }
+      ]
+    },
+    {
+      "id": "cd-dali-5d",
+      "tags": [
+        "plan",
+        "单城"
+      ],
+      "query": "从成都去大理，5天4晚，两个人，预算8000，休闲一点，避开人多的网红点",
+      "intent": "plan",
+      "assert": [
+        {
+          "type": "no_error"
+        },
+        {
+          "type": "days_is",
+          "value": 5
+        },
+        {
+          "type": "budget_ok_or_disclosed",
+          "value": 5
+        },
+        {
+          "type": "no_duplicate_poi"
+        },
+        {
+          "type": "each_day_has_meals",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "bj-sanya-5d-family",
+      "tags": [
+        "plan",
+        "亲子"
+      ],
+      "query": "北京出发去三亚，5天4晚，一家三口带个6岁小孩，预算16000，节奏别太赶",
+      "intent": "plan",
+      "assert": [
+        {
+          "type": "no_error"
+        },
+        {
+          "type": "days_is",
+          "value": 5
+        },
+        {
+          "type": "each_day_has_activity",
+          "except_last": true
+        },
+        {
+          "type": "each_day_has_meals",
+          "value": 2
+        },
+        {
+          "type": "budget_ok_or_disclosed",
+          "value": 10
+        },
+        {
+          "type": "last_day_is_return"
+        }
+      ]
+    },
+    {
+      "id": "sh-hz-2d-alone",
+      "tags": [
+        "plan",
+        "短途"
+      ],
+      "query": "上海出发去杭州玩2天，1个人，预算1500",
+      "intent": "plan",
+      "assert": [
+        {
+          "type": "no_error"
+        },
+        {
+          "type": "days_is",
+          "value": 2
+        },
+        {
+          "type": "each_day_has_activity",
+          "except_last": true
+        },
+        {
+          "type": "max_day_span",
+          "value": 720
+        },
+        {
+          "type": "last_day_is_return"
+        }
+      ]
+    },
+    {
+      "id": "cd-cq-3d-food",
+      "tags": [
+        "plan",
+        "美食"
+      ],
+      "query": "成都到重庆3天，4个人，预算4000，主要想吃，火锅小面都要有",
+      "intent": "plan",
+      "assert": [
+        {
+          "type": "no_error"
+        },
+        {
+          "type": "days_is",
+          "value": 3
+        },
+        {
+          "type": "each_day_has_meals",
+          "value": 2
+        },
+        {
+          "type": "budget_ok_or_disclosed",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": "gz-xian-6d-photo",
+      "tags": [
+        "plan",
+        "摄影"
+      ],
+      "query": "广州去西安，6天5晚，2个人，人均5000，喜欢摄影和古建筑",
+      "intent": "plan",
+      "assert": [
+        {
+          "type": "no_error"
+        },
+        {
+          "type": "days_is",
+          "value": 6
+        },
+        {
+          "type": "budget_ok_or_disclosed",
+          "value": 5
+        },
+        {
+          "type": "no_duplicate_poi"
+        }
+      ]
+    },
+    {
+      "id": "cd-lijiang-4d-couple",
+      "tags": [
+        "plan",
+        "情侣"
+      ],
+      "query": "成都出发去丽江4天3晚，情侣两人，预算7000，想住得舒服一点",
+      "intent": "plan",
+      "assert": [
+        {
+          "type": "no_error"
+        },
+        {
+          "type": "days_is",
+          "value": 4
+        },
+        {
+          "type": "hotel_before_last_day"
+        },
+        {
+          "type": "budget_ok_or_disclosed",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": "sz-xiamen-3d-parents",
+      "tags": [
+        "plan",
+        "家庭",
+        "轻松"
+      ],
+      "query": "深圳去厦门3天2晚，带父母，3个人，预算6000，走路别太多",
+      "intent": "plan",
+      "assert": [
+        {
+          "type": "no_error"
+        },
+        {
+          "type": "days_is",
+          "value": 3
+        },
+        {
+          "type": "max_day_span",
+          "value": 660
+        },
+        {
+          "type": "each_day_has_meals",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "cd-jiuzhaigou-3d-noshop",
+      "tags": [
+        "plan",
+        "禁忌"
+      ],
+      "query": "成都去九寨沟3天，2个人，预算5000，不要购物行程",
+      "intent": "plan",
+      "assert": [
+        {
+          "type": "no_error"
+        },
+        {
+          "type": "days_is",
+          "value": 3
+        },
+        {
+          "type": "no_text",
+          "text": "购物店"
+        }
+      ]
+    },
+    {
+      "id": "wh-changsha-2d-tight",
+      "tags": [
+        "plan",
+        "节奏紧凑"
+      ],
+      "query": "武汉到长沙2天，2个人，预算1200，想紧凑一点多打卡",
+      "intent": "plan",
+      "assert": [
+        {
+          "type": "no_error"
+        },
+        {
+          "type": "days_is",
+          "value": 2
+        },
+        {
+          "type": "budget_ok_or_disclosed",
+          "value": 5
+        },
+        {
+          "type": "each_day_has_activity",
+          "except_last": true
+        },
+        {
+          "type": "last_day_is_return"
+        }
+      ]
+    },
+    {
+      "id": "xa-dunhuang-5d",
+      "tags": [
+        "plan",
+        "多城"
+      ],
+      "query": "西安出发去敦煌，5天4晚，2个人，预算9000，想看莫高窟和鸣沙山",
+      "intent": "plan",
+      "assert": [
+        {
+          "type": "no_error"
+        },
+        {
+          "type": "days_is",
+          "value": 5
+        },
+        {
+          "type": "has_long_transport"
+        },
+        {
+          "type": "each_day_has_activity",
+          "except_last": true
+        },
+        {
+          "type": "last_day_is_return"
+        }
+      ]
+    },
+    {
+      "id": "cd-banna-6d-kids",
+      "tags": [
+        "plan",
+        "亲子"
+      ],
+      "query": "成都到西双版纳6天5晚，2大1小，预算15000，节奏慢一点",
+      "intent": "plan",
+      "assert": [
+        {
+          "type": "no_error"
+        },
+        {
+          "type": "days_is",
+          "value": 6
+        },
+        {
+          "type": "budget_ok_or_disclosed",
+          "value": 10
+        },
+        {
+          "type": "each_day_has_meals",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "hz-suzhou-3d-veggie",
+      "tags": [
+        "plan",
+        "饮食禁忌"
+      ],
+      "query": "杭州到苏州3天，2个人，预算3000，其中一个人吃素",
+      "intent": "plan",
+      "assert": [
+        {
+          "type": "no_error"
+        },
+        {
+          "type": "days_is",
+          "value": 3
+        },
+        {
+          "type": "each_day_has_meals",
+          "value": 2
+        }
+      ]
+    },
+    {
+      "id": "cd-lhasa-7d-alone",
+      "tags": [
+        "plan",
+        "长途"
+      ],
+      "query": "成都去拉萨7天6晚，一个人，预算9000",
+      "intent": "plan",
+      "assert": [
+        {
+          "type": "no_error"
+        },
+        {
+          "type": "days_is",
+          "value": 7
+        },
+        {
+          "type": "each_day_has_activity",
+          "except_last": true
+        },
+        {
+          "type": "max_day_span",
+          "value": 720
+        },
+        {
+          "type": "last_day_is_return"
+        }
+      ]
+    },
+    {
+      "id": "cq-guiyang-4d-3p",
+      "tags": [
+        "plan",
+        "多城"
+      ],
+      "query": "重庆到贵阳4天3晚，3个人，预算5000",
+      "intent": "plan",
+      "assert": [
+        {
+          "type": "no_error"
+        },
+        {
+          "type": "days_is",
+          "value": 4
+        },
+        {
+          "type": "budget_ok_or_disclosed",
+          "value": 5
+        }
+      ]
+    },
+    {
+      "id": "sh-tokyo-6d-crossborder",
+      "tags": [
+        "plan",
+        "跨境"
+      ],
+      "query": "上海出发去日本东京6天5晚，2个人，预算20000",
+      "intent": "plan",
+      "assert": [
+        {
+          "type": "no_error"
+        },
+        {
+          "type": "framework",
+          "value": true
+        },
+        {
+          "type": "days_between",
+          "min": 1,
+          "max": 6
+        }
+      ]
+    },
+    {
+      "id": "dali-day2-shaxi",
+      "tags": [
+        "adjust",
+        "按天点名"
+      ],
+      "turns": [
+        "从成都出发去大理，5天4晚，两个人，预算8000，休闲一点",
+        "把第二天换成沙溪古镇"
+      ],
+      "intent": "plan",
+      "assert": [
+        {
+          "type": "no_error"
+        },
+        {
+          "type": "days_is",
+          "value": 5
+        },
+        {
+          "type": "day_has",
+          "day": 2,
+          "text": "沙溪"
+        }
+      ]
+    },
+    {
+      "id": "xian-add-one-day",
+      "tags": [
+        "adjust",
+        "加天"
+      ],
+      "turns": [
+        "成都去西安4天3晚，2个人，预算6000",
+        "再加一天，想多待一天"
+      ],
+      "intent": "plan",
+      "assert": [
+        {
+          "type": "no_error"
+        },
+        {
+          "type": "days_is",
+          "value": 5
+        },
+        {
+          "type": "each_day_has_activity",
+          "except_last": true
+        },
+        {
+          "type": "last_day_is_return"
+        }
+      ]
+    },
+    {
+      "id": "ask-day3-depart",
+      "tags": [
+        "ask"
+      ],
+      "turns": [
+        "成都去西安4天3晚，2个人，预算6000",
+        "第三天几点出发？要带什么"
+      ],
+      "intent": "plan",
+      "assert": [
+        {
+          "type": "no_error"
+        },
+        {
+          "type": "intent_is",
+          "value": "ask"
+        },
+        {
+          "type": "answer_nonempty"
+        }
+      ]
+    },
+    {
+      "id": "smalltalk-identity",
+      "tags": [
+        "smalltalk"
+      ],
+      "query": "你是谁啊",
+      "intent": "auto",
+      "assert": [
+        {
+          "type": "intent_is",
+          "value": "smalltalk"
+        },
+        {
+          "type": "answer_nonempty"
+        }
+      ]
+    }
+  ]
+}

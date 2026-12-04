@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from app.utils.geo import haversine_km, parse_location
+from app.utils.geo import haversine_km
 
 
 def _style_band(requirements: dict[str, Any]) -> tuple[float, float]:
@@ -118,6 +118,9 @@ def rank_hotels(
 
 def _hotel_reason(item: dict[str, Any], band: tuple[float, float], requirements: dict[str, Any]) -> str:
     bits: list[str] = []
+    if item.get("district"):
+        # 写上片区：质检看到"位于喜洲镇"，就不会凭店名猜"这家在古城"
+        bits.append(f"位于{item['district']}")
     if item.get("rating"):
         bits.append(f"评分 {item['rating']}")
     if item.get("nightly_price"):
@@ -130,6 +133,9 @@ def _hotel_reason(item: dict[str, Any], band: tuple[float, float], requirements:
         bits.append(f"距主景区约 {item['distance_km_anchor']:.1f} km")
     if item.get("matched"):
         bits.append("匹配偏好：" + "、".join(item["matched"]))
+    if item.get("address"):
+        # 质检看不到地址就会凭店名猜片区（"北风摩旅驿站"被当成古城），把门牌写进说明
+        bits.append(f"地址：{item['address']}")
     return "；".join(bits)
 
 

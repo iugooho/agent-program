@@ -112,6 +112,9 @@ def trip_dates(start_date: str, days: int) -> list[str]:
 # ----------------------------- 行程模型 -----------------------------
 class Activity(BaseModel):
     period: str = "上午"
+    # sight=景点 / meal=餐（从 meals 落进时间轴，避免相邻活动之间出现无解释的空档）
+    kind: str = "sight"
+    date: str = ""
     time: str = ""
     title: str = ""
     poi_id: str = ""
@@ -126,6 +129,9 @@ class Activity(BaseModel):
     tel: str = ""
     open_time: str = ""
     booking: str = ""
+    # 排程阶段算出来的提醒（开放时间冲突、日落、季节、节假日排队），质检据此升级成 P0/P1
+    schedule_warnings: list[str] = Field(default_factory=list)
+    sunset: str = ""
 
     @field_validator("cost", mode="before")
     @classmethod
@@ -145,6 +151,7 @@ class Meal(BaseModel):
     why: str = ""
     poi_id: str = ""
     time: str = ""
+    leg_min: int = 0  # 到这家餐厅的路上时间，插时间轴时用来留交通
 
 
 class HotelStay(BaseModel):
@@ -181,6 +188,7 @@ class DayPlan(BaseModel):
 class Itinerary(BaseModel):
     title: str
     summary: str = ""
+    framework: bool = False
     requirements: dict[str, Any] = Field(default_factory=dict)
     days: list[DayPlan] = Field(default_factory=list)
     long_transport: list[dict[str, Any]] = Field(default_factory=list)

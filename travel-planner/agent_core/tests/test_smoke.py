@@ -13,7 +13,7 @@ sys.path.insert(0, str(ROOT))
 
 from app.agents.adjust_agent import _heuristic_ops  # noqa: E402
 from app.agents.supervisor import supervisor_node  # noqa: E402
-from app.engine import _static_reply, looks_like_smalltalk  # noqa: E402
+from app.engine import _static_reply, looks_like_consult, looks_like_smalltalk  # noqa: E402
 from app.render import render_markdown, short_city  # noqa: E402
 from app.tools.export import export_all  # noqa: E402
 from app.utils.geo import haversine_km, nearest_neighbor_order, route_legs  # noqa: E402
@@ -164,6 +164,41 @@ def test_smalltalk_static_reply():
     assert "小风" in _static_reply("你好")
     assert "不客气" in _static_reply("谢谢")
     assert _static_reply("你是谁") == ""  # 身份类交给模型，保留个性
+
+
+def test_short_question_is_not_smalltalk():
+    # 短句只有在"不带问题"时才算闲聊，否则会被回一句"报天数人数"、答非所问
+    assert looks_like_smalltalk("在的")
+    assert not looks_like_smalltalk("成都怎么样")
+    assert not looks_like_smalltalk("成都天气怎么样")
+    assert not looks_like_smalltalk("大理好玩吗")
+
+
+def test_consult_goes_to_qa_instead_of_planning():
+    # 只要答案、没给天数人数的问句，应该直接答
+    for text in ("成都天气怎么样", "故宫门票多少钱", "西安值得去吗", "什么时候去合适"):
+        assert looks_like_consult(text), text
+    # 带了硬参数就是规划，不能当咨询
+    for text in ("去西安玩5天，2个人，预算5000", "帮我排个成都3天行程", "大理5天怎么排"):
+        assert not looks_like_consult(text), text
+
+
+def test_session_name_uses_trip_shape():
+    from adapter import session_name
+
+    req = {"origin": "成都", "destinations": ["西安"], "days": 4, "people": 2,
+           "budget": 5000, "travel_type": "", "pace": "轻松"}
+    assert session_name(req) == "成都_西安_4天_2人_5000_轻松"
+    # 缺项跳过，不留空下划线；出发地不重复进目的地
+    assert session_name({"origin": "成都", "destinations": ["成都", "西安"], "days": 3}) == "成都_西安_3天"
+    assert session_name({"destinations": ["西安"], "people": 1}) == "西安_1人"
+    assert session_name(None) == ""
+    # 风格优先取 travel_type（亲子/情侣/美食…），没有才用 pace
+    assert session_name({"origin": "成都", "destinations": ["三亚"], "days": 5, "people": 3,
+                         "budget": 12000, "travel_type": "亲子", "pace": "轻松"}) == "成都_三亚_5天_3人_12000_亲子"
+    # "自由行"是默认填充，不算风格，退回节奏；城市名带"市"要去掉
+    assert session_name({"origin": "成都市", "destinations": ["西安市"], "days": 4, "people": 2,
+                         "budget": 5000, "travel_type": "自由行", "pace": "轻松"}) == "成都_西安_4天_2人_5000_轻松"
 
 
 TRAIN_ROW = {

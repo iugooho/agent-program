@@ -21,7 +21,7 @@ from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, Tool
 
 from app import trace_channel
 from app.llm import LLMError, _content_to_text, chat_text, get_llm
-from app.tools.registry import TOOLS, TOOL_MAP, execute_tool
+from app.tools.registry import TOOL_MAP, TOOLS, ToolBudget, execute_tool
 
 MAX_ROUNDS = 3
 
@@ -39,14 +39,18 @@ def run_tool_loop(
     temperature: float = 0.3,
     max_tokens: int = 2000,
     max_rounds: int = MAX_ROUNDS,
+    budget: ToolBudget | None = None,
 ) -> tuple[str, list[str], list[dict[str, Any]]]:
     """跑工具调用循环，返回（最终回答，执行轨迹，工具调用载荷）。
 
     第三项给上游节点带回去：engine 拿到节点 update 后统一发 tool.result 事件，
     这样工具轨迹和 agent 轨迹走同一条已验证的事件通道。
+    `budget` 是硬护栏：模型反复换关键词重试时，到顶就只回"用已有数据作答"，
+    不让一次问答打出几十个外部调用。
     """
     available = tools or TOOLS
     bindable = [t for t in available if t.name in TOOL_MAP]
+    budget = budget or ToolBudget()
     trace: list[str] = []
     calls_trace: list[dict[str, Any]] = []
     if not bindable:
@@ -72,7 +76,7 @@ def run_tool_loop(
             args = call.get("args") or {}
             tool_rounds[name] = tool_rounds.get(name, 0) + 1
             started = time.perf_counter()
-            result = execute_tool(name, args)
+            result = execute_tool(name, args, budget=budget)
             cost = time.perf_counter() - started
             trace.append(
                 f"[tool] {name}({_brief(args, 90)}) → {_brief(result, 110)}"
@@ -84,9 +88,15 @@ def run_tool_loop(
             messages.append(
                 ToolMessage(content=result, tool_call_id=str(call.get("id") or name))
             )
+        if budget.exhausted():
+            break
 
-    # 轮次用尽：把已拿到的结果交给一次性生成，禁止再调工具
-    trace.append(f"[tool] 工具轮次达上限 {max_rounds}，改为直接作答")
+    # 收口：轮次或预算用尽时，把已拿到的结果交给一次性生成，禁止再调工具。
+    # 两条收口原因要分开写进轨迹，否则事后分不清"是轮次到顶"还是"被预算拦住"。
+    if budget.exhausted():
+        trace.append(f"[tool] 调用预算用尽（{budget.used}/{budget.limit}），改为直接作答")
+    else:
+        trace.append(f"[tool] 工具轮次达上限 {max_rounds}，改为直接作答")
     summary = "\n".join(trace)
     return (
         chat_text(

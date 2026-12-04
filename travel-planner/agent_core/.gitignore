@@ -19,3 +19,6 @@ venv/
 # IDE
 .idea/
 .vscode/
+
+# 评估报告按时间戳生成，只留本地；要做基线对比时手动挑一份提交
+eval/reports/

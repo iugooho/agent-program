@@ -5,12 +5,12 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from app import cross_border, memory
 from app.config import settings
 from app.llm import LLMError, chat_json
 from app.prompts import INTAKE_SYSTEM, intake_prompt
 from app.schemas import default_requirements, normalize_requirements
 from app.utils.location import current_city
-from app.utils.text import extract_json
 
 CN_NUM = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
 
@@ -36,15 +36,22 @@ def _all_city_names() -> list[str]:
 def _origin_from_text(text: str) -> str:
     """从一句话里抽出发城市，抽不到返回空串。
 
-    <p>两种说法都要认："从成都出发/去/飞到…"是显式的，直接啃介词；
-    "成都到西安""成都飞西安"这种省略"从"的说法，只有当左边真的是城市名时才认，
-    否则"酒店到景区"也会被当成出发地。</p>
+    <p>三种说法都要认：</p>
+    <ul>
+      <li>"从成都出发/去/飞到…" 有介词，直接啃；</li>
+      <li>"北京出发去三亚" 省略"从"，城市名紧跟着"出发"；</li>
+      <li>"成都去西安""成都飞西安" 省略"从"，左边是城市名、右边接位移动词。</li>
+    </ul>
+    <p>后两种必须挂在城市名白名单上，否则"酒店到景区"也会被当成出发地。</p>
     """
     matched = re.search(r"从\s*([^\s，,。、]{2,6}?)\s*(?:出发|去|到|飞|坐|前往|走)", text)
     if matched:
         return matched.group(1).replace("市", "").strip()
     for city in _all_city_names():
-        if re.search(re.escape(city) + r"\s*(?:到|飞往|飞)\s*[^\s，,。、]", text):
+        name = re.escape(city)
+        if re.search(name + r"\s*出发", text):
+            return city
+        if re.search(name + r"\s*(?:去|到|飞往|飞|前往)\s*[^\s，,。、]", text):
             return city
     return ""
 
@@ -57,6 +64,8 @@ def _heuristic_parse(query: str) -> dict[str, Any]:
     days_match = re.search(r"(\d+)\s*天", text)
     days = int(days_match.group(1)) if days_match else None
     nights_match = re.search(r"(\d+)\s*晚", text)
+    # "2大1小"：带娃家庭最常说的写法，人数 = 大人 + 小孩
+    family = re.search(r"(\d+)\s*大\s*(\d+)\s*小", text)
     people_match = re.search(r"(\d+)\s*(?:人|个人|位|成人)", text)
     if not people_match:
         people_match = re.search(r"([一二两三四五六七八九十])\s*个?人", text)
@@ -66,7 +75,9 @@ def _heuristic_parse(query: str) -> dict[str, Any]:
     if days:
         data["days"] = days
         data["nights"] = int(nights_match.group(1)) if nights_match else max(0, days - 1)
-    if people_match:
+    if family:
+        data["people"] = int(family.group(1)) + int(family.group(2))
+    elif people_match:
         raw_people = people_match.group(1)
         data["people"] = int(raw_people) if raw_people.isdigit() else CN_NUM.get(raw_people, 2)
     if budget_match:
@@ -152,6 +163,7 @@ def _people_stated(query: str) -> bool:
     """问句里有没有把人数说清楚。人数决定预算口径，不能默认按 2 人算。"""
     return bool(re.search(
         r"(\d+|[一二两三四五六七八九十])\s*(?:个)?\s*(?:人|位|成人|大人)"
+        r"|\d+\s*大\s*\d+\s*小"          # "2大1小" 是带娃家庭的常用说法，也是说清楚了
         r"|独自|一个人|单人|就我|我俩|我们俩|咱俩|一家[三四五六]口",
         query,
     ))
@@ -181,6 +193,7 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
     messages = state.get("messages") or []
     trace: list[str] = []
     raw: dict[str, Any] = {}
+    degraded_reason = ""
 
     try:
         raw = chat_json(
@@ -192,7 +205,8 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
         trace.append(f"[intake] LLM 解析成功：{raw.get('destinations')} / {raw.get('days')}天 / {raw.get('people')}人")
     except (LLMError, ValueError) as exc:
         raw = _heuristic_parse(query)
-        trace.append(f"[intake] LLM 解析失败，使用规则兜底：{exc}")
+        degraded_reason = f"LLM 解析不可用，需求按规则兜底：{exc}"
+        trace.append(f"[intake] {degraded_reason}")
 
     # 合并规则兜底里模型漏掉的硬信息
     if not raw.get("destinations"):
@@ -202,6 +216,25 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
 
     req = normalize_requirements(raw, base=None if state.get("intent") == "plan" else state.get("requirements"))
     req = _expand_province(req)
+
+    # 长期记忆：首轮规划时，用户这一轮没提的维度用历史偏好补上。
+    # 只补不覆盖——他说"这次要特种兵"，上次记的"轻松"就该让位。
+    first_plan = str(state.get("intent") or "plan") in ("plan", "auto") and not state.get("draft")
+    memory_items = state.get("memory_items") or []
+    if first_plan and memory_items:
+        req, used = memory.merge(req, memory_items, query)
+        if used:
+            trace.append("[intake] 沿用历史偏好：" + "、".join(used))
+
+    # 境外目的地：打标但不拦，后续排程与锦囊按跨境口径走（签证政策一律提示自行核实）
+    countries = cross_border.detect(list(req.get("destinations") or []))
+    if countries:
+        req["cross_border"] = True
+        req["countries"] = countries
+        trace.append(f"[intake] 识别为跨境行程：{'、'.join(countries)}（签证与入境政策需自行核实）")
+    else:
+        req["cross_border"] = False
+        req["countries"] = []
 
     # 模型也可能把"从成都去西安"里的成都塞进目的地，这里统一兜一次
     origin_city = str(req.get("origin") or "").strip()
@@ -217,7 +250,9 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
     if first_round and not _origin_stated(query):
         # 没说从哪儿走：按出口 IP 定位的当前城市兜底，比写死一个城市更靠谱
         req["origin"] = current_city()
-    if first_round:
+    # 已经问过两轮还在缺：别再纠缠，按默认值往下走（缺什么会写进使用说明）
+    exhausted = int(state.get("clarify_round") or 0) >= 2
+    if first_round and not exhausted:
         if not _days_stated(query):
             missing.append("天数")
         if not _people_stated(query):
@@ -233,4 +268,10 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
         f"[intake] 需求：{req['origin']} → {'、'.join(req['destinations'])} "
         f"{req['days']}天{req['nights']}晚 {req['people']}人 预算{req['budget'] or '未设'} 风格{req['travel_type']}/{req['pace']}"
     )
-    return {"requirements": req, "missing_info": missing, "trace": trace}
+    return {
+        "requirements": req,
+        "missing_info": missing,
+        "trace": trace,
+        "degraded": bool(degraded_reason),
+        "degraded_reason": degraded_reason,
+    }

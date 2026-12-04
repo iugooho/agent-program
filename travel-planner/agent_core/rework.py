@@ -16,7 +16,13 @@ import re
 from copy import deepcopy
 from typing import Any
 
-from app.utils.geo import haversine_km, local_transport_text, parse_location, walk_minutes, drive_minutes
+from app.utils.geo import (
+    drive_minutes,
+    haversine_km,
+    local_transport_text,
+    parse_location,
+    walk_minutes,
+)
 
 TRANSIT_MIN = re.compile(r"(\d+)\s*分钟")
 

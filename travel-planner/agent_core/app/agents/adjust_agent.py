@@ -6,14 +6,93 @@ import re
 from typing import Any
 
 from app.agents.common import names_in_draft
-from app.config import settings
 from app.llm import LLMError, chat_json
 from app.prompts import ADJUST_SYSTEM, adjust_prompt
 from app.schemas import normalize_requirements
 from app.tools.amap import AmapError, get_amap, normalize_poi
 from app.tools.gather import collect_city_bundle
+from app.utils.geo import haversine_km, parse_location
 
 CN_NUM = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5}
+
+# 「第 2 天改成沙溪古镇」这类按天点名的修改：模型经常只回一句"已更新偏好"，
+# 结果重排后哪一天都没变。这里先用规则把"第几天 + 换成什么"抠出来，锁进需求，
+# 由 planner 强制落到那一天，模型说什么都不影响这一条。
+DAY_NUM = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5,
+           "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
+DAY_RE = re.compile(r"第\s*([一二两三四五六七八九十\d]{1,3})\s*天\s*([^，。；;]*)")
+FOCUS_VERBS = ("调整成", "调整为", "改成", "改为", "换成", "换为", "变为", "去", "换", "改成去")
+APPEND_WORDS = ("再加上", "加上", "加个", "增加", "再加", "补一个", "补上", "也去")
+TARGET_STRIP = ("一日游", "半日游", "一天", "游玩", "游览", "逛逛", "看看", "玩", "游", "吧")
+
+
+def _day_number(raw: str) -> int:
+    text = str(raw or "").strip()
+    if text.isdigit():
+        return int(text)
+    if text in DAY_NUM:
+        return DAY_NUM[text]
+    if text.startswith("十") and len(text) == 2 and text[1] in DAY_NUM:
+        return 10 + DAY_NUM[text[1]]
+    if len(text) == 2 and text[0] in DAY_NUM and text[1] == "十":
+        return DAY_NUM[text[0]] * 10
+    return 0
+
+
+def _clean_target(text: str) -> str:
+    """把「沙溪古镇一日游，其他保持不变」削成「沙溪古镇」。"""
+    raw = str(text or "").strip()
+    for cut in ("，", ",", "。", "；", ";", "其他", "别的", "剩下", "其余"):
+        if cut in raw:
+            raw = raw.split(cut)[0]
+    raw = raw.strip(" 　:：、")
+    # 反复削前缀动词，直到削不动（"再加上沙溪"要连削两层）
+    stripped = True
+    while stripped and raw:
+        stripped = False
+        for verb in sorted(FOCUS_VERBS + APPEND_WORDS, key=len, reverse=True):
+            if raw.startswith(verb) and len(raw) > len(verb) + 1:
+                raw = raw[len(verb):].strip(" 　:：、")
+                stripped = True
+                break
+    for token in TARGET_STRIP:
+        if raw.endswith(token) and len(raw) > len(token) + 1:
+            raw = raw[: -len(token)]
+    return raw.strip(" 　:：、")
+
+
+def parse_day_focus(instruction: str) -> dict[str, Any] | None:
+    """解析「第 N 天换成 X」。返回 {day, keyword, mode}，解析不出就 None。"""
+    match = DAY_RE.search(str(instruction or ""))
+    if not match:
+        return None
+    day = _day_number(match.group(1))
+    if day <= 0:
+        return None
+    tail = match.group(2) or ""
+    mode = "append" if any(word in tail for word in APPEND_WORDS) else "replace"
+
+    keyword = ""
+    for verb in FOCUS_VERBS:
+        idx = tail.find(verb)
+        if idx >= 0:
+            keyword = _clean_target(tail[idx + len(verb):])
+            break
+    if not keyword:  # 「第二天 沙溪古镇」没有动词，整段当景点名
+        keyword = _clean_target(tail)
+    if len(keyword) < 2 or len(keyword) > 20:
+        return None
+    return {"day": day, "keyword": keyword, "mode": mode}
+
+
+def _city_of_day(draft: dict[str, Any], day: int) -> str:
+    for item in draft.get("days") or []:
+        try:
+            if int(item.get("day") or 0) == day:
+                return str(item.get("city") or "")
+        except (TypeError, ValueError):
+            continue
+    return ""
 
 
 def _heuristic_ops(instruction: str, draft: dict[str, Any]) -> dict[str, Any]:
@@ -52,23 +131,59 @@ def _heuristic_ops(instruction: str, draft: dict[str, Any]) -> dict[str, Any]:
     return ops
 
 
+MAX_FOCUS_KM = 250.0  # 一日游能接受的最远单程（沙溪距大理古城约 120 km）
+
+
 def _search_new(city_name: str, keyword: str, kind: str) -> dict[str, Any] | None:
     amap = get_amap()
     geo = amap.city_center(city_name)
     if not geo:
         return None
+    center = parse_location(
+        f"{geo.get('lng')},{geo.get('lat')}" if geo.get("lng") and geo.get("lat") else ""
+    )
     types = {"景点": "风景名胜", "酒店": "住宿服务", "餐厅": "餐饮服务"}.get(kind, "风景名胜")
-    try:
-        raws = amap.text_search(keyword, city=geo.get("adcode"), types=types, offset=10)
-    except AmapError:
-        return None
-    for raw in raws:
-        poi = normalize_poi(raw, geo.get("city") or city_name)
-        if poi:
+    # 先按城市+分类精确搜；搜不到就放开分类、再放开 citylimit——
+    # 「沙溪古镇」属剑川县，用大理市 adcode 加 citylimit 会直接查不到
+    for type_filter, citylimit in ((types, True), ("", True), (types, False), ("", False)):
+        try:
+            raws = amap.text_search(
+                keyword, city=geo.get("adcode"), types=type_filter, offset=10, citylimit=citylimit
+            )
+        except AmapError:
+            raws = []
+        for raw in raws:
+            poi = normalize_poi(raw, geo.get("city") or city_name)
+            if not poi:
+                continue
+            point = parse_location(poi.get("location"))
+            if center and point and haversine_km(center, point) > MAX_FOCUS_KM:
+                continue  # 放开 citylimit 后可能搜到外省同名地，用距离卡住
             poi["duration_min"] = 120 if kind == "景点" else None
             poi["highlights"] = "按用户要求新增，出发前核实开放与预约"
             return poi
     return None
+
+
+def _ensure_in_bundle(research: dict[str, Any] | None, city_name: str, poi: dict[str, Any]) -> dict[str, Any]:
+    """把新检索到的 POI 塞进该城市候选池，planner 只能排候选池里的点。"""
+    data = research if isinstance(research, dict) else {}
+    cities = data.setdefault("cities", [])
+    short = city_name.replace("市", "")
+    bundle = next(
+        (c for c in cities if str(c.get("name", "")).replace("市", "") == short),
+        None,
+    )
+    if bundle is None:
+        from app.tools.gather import collect_city_bundle
+
+        bundle = collect_city_bundle(city_name, [], {})
+        bundle.setdefault("name", city_name)
+        cities.append(bundle)
+    attractions = bundle.setdefault("attractions", [])
+    if not any(str(p.get("id")) == str(poi.get("id")) for p in attractions):
+        attractions.insert(0, poi)
+    return data
 
 
 def run(state: dict[str, Any]) -> dict[str, Any]:
@@ -79,6 +194,7 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
     trace: list[str] = []
 
     ops: dict[str, Any] = {}
+    degraded_reason = ""
     try:
         ops = chat_json(
             ADJUST_SYSTEM,
@@ -97,7 +213,8 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
         trace.append(f"[adjust] 解析修改：{summary}")
     except (LLMError, ValueError) as exc:
         ops = _heuristic_ops(instruction, draft)
-        trace.append(f"[adjust] 模型解析失败，使用规则解析：{exc}")
+        degraded_reason = f"模型解析不可用，按规则解析修改意图：{exc}"
+        trace.append(f"[adjust] {degraded_reason}")
 
     # ---------- 需求变更 ----------
     days_delta = int(ops.get("add_days") or 0) - int(ops.get("remove_days") or 0)
@@ -165,6 +282,25 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
         bundle.setdefault(key, []).insert(0, poi)
         trace.append(f"[adjust] 新增{kind}：{poi.get('name')}（{poi.get('address') or '地址待核实'}）")
 
+    # ---------- 按天点名：第 N 天换成某个地方 ----------
+    focus = parse_day_focus(instruction)
+    if focus:
+        day_no = int(focus["day"])
+        keyword = str(focus["keyword"])
+        city_name = _city_of_day(draft, day_no) or str((req.get("destinations") or [""])[0] or "")
+        poi = _search_new(city_name, keyword, "景点") if city_name else None
+        if poi:
+            research = _ensure_in_bundle(research, city_name, poi)
+            req["_day_focus"] = {**(req.get("_day_focus") or {}), str(day_no): [poi["id"]]}
+            req["_day_focus_mode"] = focus["mode"]
+            req["_day_focus_names"] = {**(req.get("_day_focus_names") or {}), str(day_no): poi.get("name")}
+            trace.append(
+                f"[adjust] 第 {day_no} 天锁定「{poi.get('name')}」（{city_name}），"
+                f"排程时强制落在这一天"
+            )
+        else:
+            trace.append(f"[adjust] ⚠ 没检索到「{keyword}」，第 {day_no} 天先保持原样，换个说法再试")
+
     trace.append(
         f"[adjust] 更新后需求：{'、'.join(req.get('destinations') or [])} {req.get('days')}天"
         f"{req.get('nights')}晚 / {req.get('pace')} / 预算 {req.get('budget') or '未设'}"
@@ -177,4 +313,6 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
         "revisions": 0,
         "adjust_done": True,
         "trace": trace,
+        "degraded": bool(degraded_reason),
+        "degraded_reason": degraded_reason,
     }

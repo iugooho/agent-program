@@ -14,7 +14,7 @@ from PIL import Image, ImageDraw, ImageFont
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_LEFT
 from reportlab.lib.pagesizes import A4
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
@@ -69,6 +69,8 @@ def _pil_font(size: int) -> ImageFont.FreeTypeFont:
 # ------------------------------------------------------------------ Markdown 解析
 def md_blocks(markdown: str) -> list[tuple[str, Any]]:
     blocks: list[tuple[str, Any]] = []
+    # 中文字体（msyh/wqy/noto）普遍没有半角 U+00A5，导出会渲染成方框；统一换成全角 ￥
+    markdown = markdown.replace("\u00a5", "\uffe5")
     lines = markdown.splitlines()
     i = 0
     while i < len(lines):

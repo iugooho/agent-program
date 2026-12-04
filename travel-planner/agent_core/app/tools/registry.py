@@ -1,16 +1,29 @@
 """LangChain 工具注册：把底层能力暴露成可被智能体调用的工具。
 
-当前编排中由 research 节点直接调用底层函数（更可控、可缓存）；
-如需扩展成 ReAct 智能体，可直接 bind_tools(TOOLS)。
+分三层，和"能力注册 → 策略绑定 → 执行代理"对齐：
+
+1. **能力注册**：`TOOLS` + `POLICIES`，声明每个工具干什么、依赖哪家服务、结果回灌上限；
+2. **策略绑定**：`ToolPolicy` 里的 scope / deps / review_required / max_chars，
+   读操作默认放行，写操作（下单、支付）必须显式置 review_required 才允许接入；
+3. **执行代理**：`execute_tool` 统一做参数校验、异常归一、结果截断、预算控制与计数，
+   模型拿到的永远是结构化结果，工具挂了也不会把节点带崩。
+
+当前编排里由 research 节点直接调用底层函数（更可控、可缓存）；
+需要 ReAct 循环时由 `app/agents/tool_loop.py` 经 `execute_tool` 调用。
 """
 
 from __future__ import annotations
 
 import json
+import threading
+import time
+from dataclasses import dataclass, field
 from typing import Any
 
 from langchain_core.tools import tool
 
+from app.config import settings
+from app.tools import kg
 from app.tools.amap import AmapError, get_amap, normalize_poi
 from app.tools.gather import collect_city_bundle
 from app.tools.train import search_trains
@@ -204,6 +217,45 @@ def collect_city_info(city: str, keywords: str = "") -> str:
     )
 
 
+@tool
+def query_knowledge(
+    q: str = "", city: str = "", province: str = "", type: str = "", limit: int = 8
+) -> str:
+    """查本地知识图谱（全国 5A 景区 + 大理语料整理出的地点与关系）。
+
+    比实时地图检索更"懂行"：能给出景区所属省份、类型、以及已整理好的关联关系与描述，
+    适合先确认"这个城市/省份库里有什么"，再用地图工具补坐标、营业时间、票价等时效信息。
+    q 传名称片段（如"洱海""黄山"），可再按 city/province/type 收窄；三者留空表示不限。
+    """
+    if not kg.available():
+        return _json({"available": False, "note": "知识库未启用，请改用地图检索工具"})
+    payload = kg.search(q, type=type or None, province=province or None, city=city or None, limit=limit)
+    if not payload:
+        return _json({"available": False, "note": "知识库暂时不可用，请改用地图检索工具"})
+    return _json(
+        {
+            "available": True,
+            "total": payload.get("total", 0),
+            "items": payload.get("items", []),
+        }
+    )
+
+
+@tool
+def explore_knowledge(place: str, limit: int = 15) -> str:
+    """展开知识库里某个地点的一跳关联（附近景点、同城景区、所属省份等）与关系说明。
+
+    place 传名称即可（如"崇圣寺三塔"），服务端会先解析成节点再取邻居。
+    用于回答"这附近还有什么""同城还有哪些 5A"这类问题。
+    """
+    if not kg.available():
+        return _json({"available": False, "note": "知识库未启用"})
+    payload = kg.neighbors(q=place, limit=limit)
+    if not payload:
+        return _json({"available": False, "note": "知识库暂时不可用"})
+    return _json(payload)
+
+
 TOOLS = [
     search_attractions,
     search_hotels,
@@ -217,13 +269,203 @@ TOOLS = [
     estimate_long_transport,
     search_train_tickets,
     collect_city_info,
+    query_knowledge,
+    explore_knowledge,
 ]
 
 TOOL_MAP = {t.name: t for t in TOOLS}
 
 
-def execute_tool(name: str, args: dict[str, Any]) -> str:
+@dataclass(frozen=True)
+class ToolPolicy:
+    """工具策略声明：这个工具能碰什么、结果能回灌多少、要不要人工审批。
+
+    当前 12 个工具全部是**只读外部查询**，没有下单、支付、写库动作，
+    所以 `review_required` 一律为 False，也不需要 human-in-the-loop 检查点。
+    以后接入"代订酒店/购票"这类会改外部状态的工具时，必须显式置 True，
+    由外壳先确认再执行——不能在工具内部自己决定要不要问用户。
+    """
+
+    scope: str = "travel:read"
+    deps: tuple[str, ...] = ("amap",)
+    max_chars: int = 6000
+    review_required: bool = False
+
+
+POLICIES: dict[str, ToolPolicy] = {
+    "search_attractions": ToolPolicy(deps=("amap",)),
+    "search_hotels": ToolPolicy(deps=("amap",)),
+    "get_city_weather": ToolPolicy(deps=("amap",)),
+    "geocode_place": ToolPolicy(deps=("amap",)),
+    "plan_driving_route": ToolPolicy(deps=("amap",)),
+    "plan_walking_route": ToolPolicy(deps=("amap",)),
+    "plan_bicycling_route": ToolPolicy(deps=("amap",)),
+    "plan_electrobike_route": ToolPolicy(deps=("amap",)),
+    "plan_transit_route": ToolPolicy(deps=("amap",)),
+    "estimate_long_transport": ToolPolicy(deps=("amap",)),
+    "search_train_tickets": ToolPolicy(deps=("jisu-train",)),
+    "collect_city_info": ToolPolicy(deps=("amap",)),
+    "query_knowledge": ToolPolicy(deps=("kg",), max_chars=4000),
+    "explore_knowledge": ToolPolicy(deps=("kg",), max_chars=4000),
+}
+
+# 结果回灌给模型的上限：配置里可调，也可按工具单独收紧（比如路径工具只需要摘要）
+for _name, _policy in list(POLICIES.items()):
+    POLICIES[_name] = ToolPolicy(
+        scope=_policy.scope,
+        deps=_policy.deps,
+        max_chars=min(_policy.max_chars, settings.max_tool_result_chars),
+        review_required=_policy.review_required,
+    )
+del _name, _policy
+
+
+@dataclass
+class ToolBudget:
+    """一次工具循环的调用预算。
+
+    为什么要卡：模型在拿不到理想结果时会反复换关键词重试，一次问答能打出十几个调用，
+    既拖慢响应也烧外部配额。到顶后不再执行，而是把"预算已用尽，请基于已有数据作答"
+    作为结构化结果回给模型，让它收敛而不是报错中断。
+    """
+
+    limit: int = settings.max_tool_calls_per_run
+    used: int = 0
+    blocked: int = 0
+    by_tool: dict[str, int] = field(default_factory=dict)
+
+    def exhausted(self) -> bool:
+        return self.used >= max(1, self.limit)
+
+    def take(self, name: str) -> None:
+        self.used += 1
+        self.by_tool[name] = self.by_tool.get(name, 0) + 1
+
+    def snapshot(self) -> dict[str, Any]:
+        return {
+            "used": self.used,
+            "limit": self.limit,
+            "blocked": self.blocked,
+            "by_tool": dict(self.by_tool),
+        }
+
+
+_STATS_LOCK = threading.Lock()
+_STATS: dict[str, Any] = {"calls": 0, "errors": 0, "ms": 0, "by_tool": {}}
+
+
+def _record(name: str, started: float, ok: bool) -> None:
+    """进程级审计计数：谁被调了多少次、失败几次、总共花多久。"""
+    cost = max(0, int((time.perf_counter() - started) * 1000))
+    with _STATS_LOCK:
+        _STATS["calls"] += 1
+        _STATS["ms"] += cost
+        bucket = _STATS["by_tool"].setdefault(name, {"calls": 0, "errors": 0, "ms": 0})
+        bucket["calls"] += 1
+        bucket["ms"] += cost
+        if not ok:
+            _STATS["errors"] += 1
+            bucket["errors"] += 1
+
+
+def stats() -> dict[str, Any]:
+    """给 /internal/stats 与排障用：进程启动以来的工具调用汇总。"""
+    with _STATS_LOCK:
+        return {
+            "calls": _STATS["calls"],
+            "errors": _STATS["errors"],
+            "ms": _STATS["ms"],
+            "by_tool": {k: dict(v) for k, v in _STATS["by_tool"].items()},
+        }
+
+
+def reset_stats() -> None:
+    with _STATS_LOCK:
+        _STATS.update({"calls": 0, "errors": 0, "ms": 0, "by_tool": {}})
+
+
+def _error(code: str, message: str, **extra: Any) -> str:
+    """结构化失败：模型据此换个参数或改用已有数据，而不是把异常当答案复述。"""
+    return _json({"error": message, "code": code, **extra})
+
+
+def _brief(value: Any, limit: int) -> str:
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False, default=str)
+    text = " ".join(text.split())
+    return text if len(text) <= limit else text[:limit] + "…"
+
+
+def _invalid_args(tool_obj: Any, args: dict[str, Any]) -> str:
+    """按工具自己的 args_schema 校验；返回一句人话错误，合法就返回空串。"""
+    schema = getattr(tool_obj, "args_schema", None)
+    if schema is None:
+        return ""
+    try:
+        if hasattr(schema, "model_validate"):
+            schema.model_validate(args)
+        else:  # pragma: no cover - 兼容 pydantic v1 形态的 args_schema
+            schema.parse_obj(args)
+    except Exception as exc:  # noqa: BLE001 - 校验失败本身就是预期分支
+        return _brief(exc, 300)
+    return ""
+
+
+def _clip(text: str, limit: int) -> str:
+    """超长结果截断；错误/降级载荷不截，截断后会 json 解析失败被误判成成功。"""
+    if len(text) <= limit:
+        return text
+    try:
+        data = json.loads(text)
+    except (TypeError, ValueError):
+        data = None
+    if isinstance(data, dict) and (data.get("error") or data.get("degraded")):
+        return text
+    return text[:limit] + f"…（输出已截断，原长 {len(text)} 字）"
+
+
+def execute_tool(name: str, args: dict[str, Any] | None = None, budget: ToolBudget | None = None) -> str:
+    """执行代理：所有工具调用都必须走这里，统一校验、限流、审计与错误归一。
+
+    - 未知工具 / 参数不合法 / 执行异常 → 结构化 `{"error","code"}`，不抛；
+    - 预算用尽 → 返回 `tool_budget_exhausted`，提示模型用已有数据作答；
+    - 结果超长 → 截断后再回灌，避免一份 POI 全量结果把上下文顶爆。
+    """
     tool_obj = TOOL_MAP.get(name)
-    if not tool_obj:
-        return _json({"error": f"未知工具：{name}"})
-    return tool_obj.invoke(args)
+    policy = POLICIES.get(name)
+    if tool_obj is None or policy is None:
+        return _error("unknown_tool", f"未知工具：{name}", available=sorted(TOOL_MAP))
+
+    if budget is not None and budget.exhausted():
+        budget.blocked += 1
+        return _error(
+            "tool_budget_exhausted",
+            f"本次已调用工具 {budget.used} 次（上限 {budget.limit}），"
+            "请基于已有数据直接作答，不要再请求工具",
+        )
+
+    # 显式传 null 和没传等价：按 schema 默认值处理，省得模型把可选参数写成 null 就报错
+    clean_args = {k: v for k, v in (args or {}).items() if v is not None}
+    invalid = _invalid_args(tool_obj, clean_args)
+    if invalid:
+        return _error("invalid_args", f"{name} 参数不合法：{invalid}", tool=name)
+
+    if budget is not None:
+        budget.take(name)
+
+    started = time.perf_counter()
+    try:
+        result = tool_obj.invoke(clean_args)
+    except Exception as exc:  # noqa: BLE001 - 工具异常不能穿透到图节点
+        _record(name, started, ok=False)
+        return _error("tool_exception", f"{type(exc).__name__}: {exc}", tool=name)
+
+    text = result if isinstance(result, str) else _json(result)
+    ok = True
+    try:
+        payload = json.loads(text)
+    except (TypeError, ValueError):
+        payload = None
+    if isinstance(payload, dict) and payload.get("error"):
+        ok = False
+    _record(name, started, ok=ok)
+    return _clip(text, policy.max_chars)

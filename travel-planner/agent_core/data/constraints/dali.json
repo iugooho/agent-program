@@ -1,0 +1,5445 @@
+{
+  "poi:B0G1VZB5SS": {
+    "name": "大理古城北门",
+    "poi_id": "B0G1VZB5SS",
+    "poi_name": "大理古城北门一号客栈",
+    "type": "住宿",
+    "degree": 2,
+    "aliases": [
+      "大理古城北门"
+    ],
+    "n_hard": 0,
+    "n_soft": 3,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "第一晚建议住大理古城北门附近方便出行，第二晚可选双廊古镇临海民宿看洱海。",
+        "also_mentions": [
+          "双廊古镇"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 7
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "第一晚建议住大理古城北门区域，热闹且出行方便，周边餐饮选择多。",
+        "also_mentions": [
+          "餐饮"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 22
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "A建议第一晚住大理古城北门区域，热闹且出行方便。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 72
+      }
+    ]
+  },
+  "poi:B0FFI6ZBLL": {
+    "name": "龙龛码头",
+    "poi_id": "B0FFI6ZBLL",
+    "poi_name": "龙龛码头",
+    "type": "景点",
+    "degree": 41,
+    "aliases": [
+      "龙龛",
+      "龙龛码头"
+    ],
+    "n_hard": 4,
+    "n_soft": 17,
+    "constraints": [
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "龙龛码头：全天开放，免费，环海看日出首选点位",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 45
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "龙龛码头：免费，无需预约，全天开放",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 45
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "龙龛码头：免费，无需预约，全天开放",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 45
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "躺平党坐三段往返",
+              "price": 60.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "观光车招手即停，覆盖龙龛码头、才村、磻溪、海舌公园等核心节点，躺平党坐三段往返60元就能打卡主要景点。",
+        "also_mentions": [
+          "才村",
+          "磻溪",
+          "海舌公园"
+        ],
+        "conflict": false,
+        "source": "corpus/15.txt",
+        "source_sent_idx": 134
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "龙龛码头看日出、喜洲古镇扎染体验砍价至55元、云想山被誉为小新西兰、洱海生态廊道共享电动车15元/小时。",
+        "also_mentions": [
+          "喜洲古镇",
+          "云想山",
+          "洱海生态廊道"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 8
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "想看龙龛码头日出的游客可选择才村或下鸡邑村的民宿，清晨出发更从容。",
+        "also_mentions": [
+          "才村",
+          "下鸡邑村"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 23
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "【Day2】龙龛码头看日出→喜洲古镇（扎染体验+转角楼）→北门菜市场→洱海生态廊道骑行→返回古城→七岛白族菜晚餐。",
+        "also_mentions": [
+          "喜洲古镇",
+          "转角楼",
+          "北门菜市场",
+          "洱海生态廊道",
+          "七岛白族菜"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 63
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "想看龙龛码头日出可选才村或下鸡邑村民宿，第二晚可转至双廊古镇临海民宿躺着看洱海。",
+        "also_mentions": [
+          "才村",
+          "下鸡邑村",
+          "双廊古镇"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 73
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "龙龛码头：全天开放，免费，环海看日出首选点位",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 45
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "龙龛码头：门票0元，开放时间全天，是绝美日出观赏地，冬季有红衫海鸥",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 50
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "龙龛码头/才村：位于洱海西生态廊道起点，推开门见海，是看日出的好地方，以亲水精品民宿为主，适合骑行",
+        "also_mentions": [
+          "才村",
+          "海西生态廊道"
+        ],
+        "conflict": false,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 73
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "龙龛码头看日出建议6点左右到达，去晚了机位紧张",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 90
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "龙龛码头/才村：看日出的好地方，可骑行生态廊道，交通不太便利，餐饮较少",
+        "also_mentions": [
+          "才村",
+          "生态廊道",
+          "餐饮"
+        ],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 53
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "龙龛码头看日出出片，但人流量大，比较拥挤",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 61
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "龙龛码头租四轮亲子车（淡季40元/半小时）→ 才村→磻溪S湾（平路推车友好）→ 午后午睡",
+        "also_mentions": [
+          "才村",
+          "磻溪S湾"
+        ],
+        "conflict": false,
+        "source": "corpus/10.txt",
+        "source_sent_idx": 48
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "大理龙龛码头清晨看日出，该自驾还是打车去？",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/12.txt",
+        "source_sent_idx": 69
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "大理龙龛码头是观看洱海日出的推荐地点，日出无遮挡湖面泛金光，有红杉树等拍照点，从古城打车约15分钟，回程难打建议自驾。",
+        "also_mentions": [
+          "红杉树"
+        ],
+        "conflict": false,
+        "source": "corpus/12.txt",
+        "source_sent_idx": 70
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "龙龛码头看日出→租电动车沿洱海生态廊道骑行，才村→磻溪S弯→喜洲古镇（约20km），全天慢骑+打卡拍照。",
+        "also_mentions": [
+          "洱海生态廊道",
+          "才村",
+          "磻溪S弯",
+          "喜洲古镇"
+        ],
+        "conflict": false,
+        "source": "corpus/14.txt",
+        "source_sent_idx": 24
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "💡 实测提示：暑假游客较多，热门机位（如龙龛码头日出、磻溪S弯）人流偏大，建议早上7:00前到达。",
+        "also_mentions": [
+          "磻溪S弯"
+        ],
+        "conflict": false,
+        "source": "corpus/14.txt",
+        "source_sent_idx": 42
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "建议减少骑行和登山，只走平缓路线：Day1古城、Day2坐环洱海巴士西线（龙龛码头→喜洲）、Day3双廊乘船游岛、Day4苍山坐大索道到半山腰（中和索道便宜不累）、Day5沙溪古镇。",
+        "also_mentions": [
+          "喜洲",
+          "双廊",
+          "苍山",
+          "沙溪古镇"
+        ],
+        "conflict": false,
+        "source": "corpus/14.txt",
+        "source_sent_idx": 77
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "早起打车到龙龛码头，看洱海日出，沿廊道步行或骑共享电动车1-2小时，中午回古城午休，下午咖啡馆躺平。",
+        "also_mentions": [
+          "咖啡馆"
+        ],
+        "conflict": false,
+        "source": "corpus/15.txt",
+        "source_sent_idx": 88
+      }
+    ]
+  },
+  "poi:B0368005Z0": {
+    "name": "苍山",
+    "poi_id": "B0368005Z0",
+    "poi_name": "大理苍山世界地质公园",
+    "type": "景点",
+    "degree": 68,
+    "aliases": [
+      "苍山",
+      "苍山世界地质公园",
+      "苍山地质公园"
+    ],
+    "n_hard": 21,
+    "n_soft": 10,
+    "constraints": [
+      {
+        "field": "capacity_limit",
+        "hard": true,
+        "value": {
+          "daily_cap": null
+        },
+        "evidence": "预订：热门景点（苍山索道、崇圣寺三塔）需在“游云南”或“大理旅游集团”公众号实名预约，现场排队可能限流。",
+        "also_mentions": [
+          "崇圣寺三塔",
+          "大理旅游集团"
+        ],
+        "conflict": false,
+        "source": "corpus/14.txt",
+        "source_sent_idx": 59
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "08:30",
+          "close": "16:00"
+        },
+        "evidence": "苍山：40元（不含索道），提前1天预约，开放时间8:30-16:00",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 36
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "08:30",
+          "close": "15:00"
+        },
+        "evidence": "苍山开放时间08:30-15:00",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 18
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "08:30",
+          "close": "16:30"
+        },
+        "evidence": "苍山感通索道：往返票110元，开放时间08:30-16:30，可俯瞰洱海全景。",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 38
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {
+          "advance_days": 1
+        },
+        "evidence": "苍山、崇圣寺三塔、太阳宫等景点需提前1天预约，11月至次年1月可观赏海鸥，洱海渔灯在8月中下旬至12月间断出现。",
+        "also_mentions": [
+          "崇圣寺三塔",
+          "太阳宫"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 9
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {
+          "advance_days": 1,
+          "channel": "官方平台"
+        },
+        "evidence": "【需提前1天预约景点】苍山、崇圣寺三塔、太阳宫、海舌公园、蝴蝶泉、南诏风情岛、天龙八部影视城，务必提前在官方平台预约。",
+        "also_mentions": [
+          "崇圣寺三塔",
+          "太阳宫",
+          "海舌公园",
+          "蝴蝶泉",
+          "南诏风情岛",
+          "天龙八部影视城"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 42
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "Q苍山、崇圣寺三塔这些景点要提前预约吗？",
+        "also_mentions": [
+          "崇圣寺三塔"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 80
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {
+          "advance_days": 1
+        },
+        "evidence": "A苍山、崇圣寺三塔、太阳宫、海舌公园、蝴蝶泉、南诏风情岛、天龙八部影视城都需要提前1天预约。",
+        "also_mentions": [
+          "崇圣寺三塔",
+          "太阳宫",
+          "海舌公园",
+          "蝴蝶泉",
+          "南诏风情岛",
+          "天龙八部影视城"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 81
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {
+          "advance_days": 1
+        },
+        "evidence": "苍山：40元（不含索道），提前1天预约，开放时间8:30-16:00",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 36
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "苍山：08:30-15:00开放，门票35元（不含索道），由19座山峰组成，需提前关注天气",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 38
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {
+          "channel": "游云南"
+        },
+        "evidence": "预订：热门景点（苍山索道、崇圣寺三塔）需在“游云南”或“大理旅游集团”公众号实名预约，现场排队可能限流。",
+        "also_mentions": [
+          "崇圣寺三塔",
+          "大理旅游集团"
+        ],
+        "conflict": false,
+        "source": "corpus/14.txt",
+        "source_sent_idx": 59
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "苍山景区门票进山票",
+              "price": 35.0
+            },
+            {
+              "label": "索道单程",
+              "price": 110.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "苍山景区门票进山票35元，索道单程110元",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 15
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "苍山门票价格",
+              "price": 35.0
+            }
+          ]
+        },
+        "evidence": "苍山门票价格35元",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 21
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "苍山：门票",
+              "price": 35.0
+            }
+          ]
+        },
+        "evidence": "苍山：门票35元，可徒步，有三条索道，玩法多样",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 67
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "苍山门票价格",
+              "price": 40.0
+            }
+          ]
+        },
+        "evidence": "苍山门票价格40元/人（不含索道）",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 16
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "苍山门票价格",
+              "price": 35.0
+            }
+          ]
+        },
+        "evidence": "苍山门票价格35元（不含索道）",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 19
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "门票",
+              "price": 35.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "苍山：08:30-15:00开放，门票35元（不含索道），由19座山峰组成，需提前关注天气",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 38
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "苍山感通索道往返票价",
+              "price": 110.0
+            }
+          ]
+        },
+        "evidence": "苍山感通索道往返票价110元",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 17
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "票（苍山+双廊+三塔）约",
+              "price": 400.0
+            },
+            {
+              "label": "400元（苍山索道+门票",
+              "price": 220.0
+            }
+          ]
+        },
+        "evidence": "门票（苍山+双廊+三塔）约400元（苍山索道+门票220元，三塔75元，南诏风情岛50元）",
+        "also_mentions": [
+          "双廊",
+          "三塔",
+          "三塔",
+          "南诏风情岛"
+        ],
+        "conflict": true,
+        "source": "corpus/14.txt",
+        "source_sent_idx": 66
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "：苍山洗马潭索道（全程）",
+              "price": 220.0
+            }
+          ],
+          "free": true
+        },
+        "evidence": "其中门票是硬开支：苍山洗马潭索道（全程）220元/人，崇圣寺三塔75元，双廊南诏风情岛50元，蝴蝶泉40元，大理古城免费。",
+        "also_mentions": [
+          "洗马潭索道",
+          "崇圣寺三塔",
+          "双廊",
+          "南诏风情岛",
+          "蝴蝶泉",
+          "大理古城"
+        ],
+        "conflict": true,
+        "source": "corpus/14.txt",
+        "source_sent_idx": 70
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "上午：感通索道（",
+              "price": 95.0
+            },
+            {
+              "label": "票）或洗马潭大索道（旺季",
+              "price": 335.0
+            }
+          ],
+          "weak_attribution": true,
+          "free": true
+        },
+        "evidence": "上午：感通索道（95元，含苍山地质公园门票）或洗马潭大索道（旺季335元）→下午：天龙八部影视城（免费开放区域）→返回古城",
+        "also_mentions": [
+          "洗马潭",
+          "天龙八部影视城"
+        ],
+        "conflict": true,
+        "source": "corpus/18.txt",
+        "source_sent_idx": 51
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "大理3天2夜可按西线苍山、西岸田园日出、东岸日落的顺序环洱海游玩，首晚住大理古城、次晚住双廊，景点间可打车或租电动车，古城内步行即可。",
+        "also_mentions": [
+          "西岸田园",
+          "东岸",
+          "大理古城",
+          "双廊"
+        ],
+        "conflict": false,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 89
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "苍山建议早上早点去，下午风大容易停运，排队时间长",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 92
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "苍山不要私自徒步，不要相信黄牛的免排队内部票。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 63
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "3、苍山山顶气温更低，上山单独备一件厚外套；大雾天上山视野差，看不到风景，建议改期。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/09.txt",
+        "source_sent_idx": 110
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "预订：热门景点（苍山索道、崇圣寺三塔）需在“游云南”或“大理旅游集团”公众号实名预约，现场排队可能限流。",
+        "also_mentions": [
+          "崇圣寺三塔",
+          "大理旅游集团"
+        ],
+        "conflict": false,
+        "source": "corpus/14.txt",
+        "source_sent_idx": 59
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "唯一需要避开的是极端暴雨导致苍山索道停运，出行前查看“大理气象”公众号预警。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/14.txt",
+        "source_sent_idx": 82
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "带父母首选苍山索道，背包客改走巍山古城，秋季错峰体验最佳。",
+        "also_mentions": [
+          "巍山古城"
+        ],
+        "conflict": false,
+        "source": "corpus/17.txt",
+        "source_sent_idx": 9
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "上午：感通索道（95元，含苍山地质公园门票）或洗马潭大索道（旺季335元）→下午：天龙八部影视城（免费开放区域）→返回古城",
+        "also_mentions": [
+          "洗马潭",
+          "天龙八部影视城"
+        ],
+        "conflict": false,
+        "source": "corpus/18.txt",
+        "source_sent_idx": 51
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "苍山洗马潭索道旺季335 / 淡季2758:30-17:004-5h必登顶看洗马潭",
+        "also_mentions": [
+          "洗马潭索道",
+          "洗马潭"
+        ],
+        "conflict": false,
+        "source": "corpus/18.txt",
+        "source_sent_idx": 68
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "💡 编辑部建议： 如果你只有1天时间体验苍山，选感通索道（95元）性价比极高，能到半山腰的珍珑棋局、清碧溪，且不用排长队；如果对海拔3920米的洗马潭有执念，那就提前查好天气预报，选淡季（10月-次年5月）省60元。",
+        "also_mentions": [
+          "珍珑棋局",
+          "清碧溪",
+          "洗马潭"
+        ],
+        "conflict": false,
+        "source": "corpus/18.txt",
+        "source_sent_idx": 71
+      }
+    ]
+  },
+  "poi:B0IDNDJGZQ": {
+    "name": "大理机场",
+    "poi_id": "B0IDNDJGZQ",
+    "poi_name": "大理机场2号登机口",
+    "type": "地点",
+    "degree": 2,
+    "aliases": [
+      "大理机场"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "大理机场到大理古城北门打车约40分钟，建议第一天抵达后直接前往古城办理入住。",
+        "also_mentions": [
+          "大理古城北门"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 16
+      }
+    ]
+  },
+  "poi:B0FFFZH0RQ": {
+    "name": "大理古城",
+    "poi_id": "B0FFFZH0RQ",
+    "poi_name": "大理古城",
+    "type": "地点",
+    "degree": 202,
+    "aliases": [
+      "古城",
+      "大理",
+      "大理古城",
+      "大理古城主干道",
+      "大理旅游",
+      "大理旅游网"
+    ],
+    "n_hard": 8,
+    "n_soft": 11,
+    "constraints": [
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "大理古城：全天开放，免费入城，大理千年人文老城",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 41
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "大理古城开放时间全天开放",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 14
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "大理古城：全天开放，门票免费，棋盘式布局，保留传统白族建筑，可登五华楼俯瞰古城",
+        "also_mentions": [
+          "五华楼"
+        ],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 36
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "大理古城：门票免费，全天开放，可逛文艺小店，体验慢生活。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 36
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "环洱海观光巴士3日通票98元不自驾/跨区域游览需提前一天在'大理旅游'小程序购票",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 61
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "free": true
+        },
+        "evidence": "大理古城门票免费入城",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 14
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "free": true
+        },
+        "evidence": "大理古城：全天开放，门票免费，棋盘式布局，保留传统白族建筑，可登五华楼俯瞰古城",
+        "also_mentions": [
+          "五华楼"
+        ],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 36
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "free": true
+        },
+        "evidence": "大理古城：门票免费，全天开放，可逛文艺小店，体验慢生活。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 36
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "从大理古城前往沙溪古镇、双廊古镇等地，建议提前规划好交通工具和时间，错峰出行体验更佳。",
+        "also_mentions": [
+          "沙溪古镇",
+          "双廊古镇"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 20
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "早起从大理古城打车去龙龛码头看日出，是洱海之旅的经典项目。",
+        "also_mentions": [
+          "龙龛码头"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 35
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "晚上返回大理古城可选择七岛白族菜，虽然排队人多但便宜大碗，性价比高。",
+        "also_mentions": [
+          "七岛白族菜"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 39
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "A从大理古城打车到洱海东岸文笔村约70分钟，建议直接打车到红石咖啡馆门口，不要在山下下车，否则需要爬1.5公里上坡路非常累。",
+        "also_mentions": [
+          "洱海东岸",
+          "文笔村",
+          "红石咖啡馆"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 70
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "大理古城：餐饮交通娱乐便利，生活气息浓厚，建议选择古城东南西北门外的住宿，更加安静",
+        "also_mentions": [
+          "餐饮"
+        ],
+        "conflict": false,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 70
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "大理古城是青石板路，建议穿舒适的鞋子出行",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 60
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "去大理旅游有哪些攻略和避坑建议？",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 0
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "这份大理旅游攻略整理了住宿、美食、景点、交通实用信息，还汇总了常见游玩坑点，帮你省心规划行程避开踩雷。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 13
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "睡到自然醒，上午逛大理古城，避开主街人流，钻进人民路、叶榆路的小巷。",
+        "also_mentions": [
+          "人民路",
+          "叶榆路"
+        ],
+        "conflict": false,
+        "source": "corpus/08.txt",
+        "source_sent_idx": 64
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "经典路线+省钱攻略+FAQ|大理暑假4天攻略|大理旅游|洱海骑行|喜洲古镇|双廊日落_新浪新闻",
+        "also_mentions": [
+          "喜洲古镇",
+          "双廊"
+        ],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 1
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "大理古城内出租车/滴滴较少，建议用高德或百度地图直接打车，高峰期等待10-15分钟。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 68
+      }
+    ]
+  },
+  "ent:海西线": {
+    "name": "海西线",
+    "poi_id": null,
+    "poi_name": "海西线",
+    "type": "地点",
+    "degree": 12,
+    "aliases": [
+      "海西线"
+    ],
+    "n_hard": 0,
+    "n_soft": 6,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "海西线周边住宿选择更多，如果只有一天时间建议直接选海西，因为大理古城景点大部分都在海西沿线。",
+        "also_mentions": [
+          "周边住宿",
+          "海西",
+          "大理古城",
+          "海西"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 26
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "大理洱海自驾推荐分两日游览，先走海西线看日出，再走海东线看日落，整理了详细路线、景点、住宿及游玩注意事项。",
+        "also_mentions": [
+          "海东线"
+        ],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 13
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "推荐两日自驾行程，顺序为先海西线后海东线，海西看日出，海东看日落：",
+        "also_mentions": [
+          "海东线",
+          "海西",
+          "海东"
+        ],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 32
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "Day1 海西线：崇邑村日出→心邸咖啡→马久邑→双鸯溪→富美邑→下波淜下午茶",
+        "also_mentions": [
+          "崇邑村",
+          "心邸咖啡",
+          "马久邑",
+          "双鸯溪",
+          "富美邑",
+          "下波淜"
+        ],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 33
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "行程含洱海西线骑行、喜洲古镇、周城扎染、双廊日落。",
+        "also_mentions": [
+          "喜洲古镇",
+          "周城",
+          "双廊"
+        ],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 18
+      },
+      {
+        "field": "warning",
+        "hard": false,
+        "value": {},
+        "evidence": "大理洱海自驾推荐分两日游览，先走海西线看日出，再走海东线看日落，整理了详细路线、景点、住宿及游玩注意事项。",
+        "also_mentions": [
+          "海东线"
+        ],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 13
+      }
+    ]
+  },
+  "poi:B0KGZU6VC6": {
+    "name": "磻溪S湾",
+    "poi_id": "B0KGZU6VC6",
+    "poi_name": "磻溪S弯景点",
+    "type": "景点",
+    "degree": 28,
+    "aliases": [
+      "S弯",
+      "磻溪",
+      "磻溪S弯",
+      "磻溪S湾",
+      "磻溪村S弯"
+    ],
+    "n_hard": 1,
+    "n_soft": 2,
+    "constraints": [
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "磻溪S湾：全天开放，免费，环海网红弯道路段",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 46
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "【时间建议】磻溪S湾和双廊古镇早上人少适合拍照，喜洲古镇傍晚店铺关门早，建议下午前往。",
+        "also_mentions": [
+          "双廊古镇",
+          "喜洲古镇"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 32
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "磻溪S湾建议早7点前到达或者去廊桥段，避开人流。",
+        "also_mentions": [
+          "廊桥"
+        ],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 59
+      }
+    ]
+  },
+  "ent:海东线": {
+    "name": "海东线",
+    "poi_id": null,
+    "poi_name": "海东线",
+    "type": "地点",
+    "degree": 7,
+    "aliases": [
+      "海东线"
+    ],
+    "n_hard": 0,
+    "n_soft": 2,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "洱海海东线文笔村日出体验",
+        "also_mentions": [
+          "文笔村"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 34
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "Day2 海东线：屿见咖啡→玉案山→双廊看日落",
+        "also_mentions": [
+          "玉案山",
+          "双廊"
+        ],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 34
+      }
+    ]
+  },
+  "poi:B0LRPCRWU6": {
+    "name": "红石咖啡馆",
+    "poi_id": "B0LRPCRWU6",
+    "poi_name": "红石咖啡",
+    "type": "餐饮",
+    "degree": 1,
+    "aliases": [
+      "红石咖啡馆"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "红石咖啡馆是文笔村的网红打卡点，建议提前了解营业时间。",
+        "also_mentions": [
+          "文笔村"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 38
+      }
+    ]
+  },
+  "poi:B0368000B7": {
+    "name": "小普陀",
+    "poi_id": "B0368000B7",
+    "poi_name": "小普陀",
+    "type": "景点",
+    "degree": 22,
+    "aliases": [
+      "小普陀",
+      "挖色镇小普陀"
+    ],
+    "n_hard": 8,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "09:00",
+          "close": "18:00"
+        },
+        "evidence": "小普陀开放时间为9:00-18:00，鸡足山开放时间为8:00-18:00。",
+        "also_mentions": [
+          "鸡足山"
+        ],
+        "conflict": true,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 43
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "小普陀：全天开放，免费，迷你湖心小岛小众打卡地",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 49
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "09:00",
+          "close": "18:00"
+        },
+        "evidence": "小普陀：上岛往返船票15元，开放时间9:00-18:00，是袖珍小岛，11月-次年3月有大量海鸥",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 54
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "小普陀：全天开放，门票免费，是洱海小岛，冬季可看过冬海鸥",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 41
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "小普陀往返船票价格",
+              "price": 15.0
+            }
+          ]
+        },
+        "evidence": "小普陀往返船票价格15元",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 23
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "小普陀：上岛往返船票",
+              "price": 15.0
+            }
+          ]
+        },
+        "evidence": "小普陀：上岛往返船票15元，开放时间9:00-18:00，是袖珍小岛，11月-次年3月有大量海鸥",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 54
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "free": true
+        },
+        "evidence": "小普陀：全天开放，门票免费，是洱海小岛，冬季可看过冬海鸥",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 41
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "小普陀门票成人约30-",
+              "price": 50.0
+            }
+          ]
+        },
+        "evidence": "小普陀门票成人约30-50元，1.2m以下通常免",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/12.txt",
+        "source_sent_idx": 19
+      }
+    ]
+  },
+  "poi:B0L0TP9ERA": {
+    "name": "凤阳邑村",
+    "poi_id": "B0L0TP9ERA",
+    "poi_name": "凤阳邑古村落牌坊",
+    "type": "村落",
+    "degree": 6,
+    "aliases": [
+      "凤阳邑村"
+    ],
+    "n_hard": 1,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "【无需预约景点】凤阳邑村、理想邦、鹿卧山、先锋书局、兴教寺等可随到随玩。",
+        "also_mentions": [
+          "理想邦",
+          "鹿卧山",
+          "先锋书局",
+          "兴教寺"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 46
+      }
+    ]
+  },
+  "ent:七岛白族菜": {
+    "name": "七岛白族菜",
+    "poi_id": null,
+    "poi_name": "七岛白族菜",
+    "type": "餐饮",
+    "degree": 2,
+    "aliases": [
+      "七岛白族菜"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "七岛白族菜排队人虽多但分量足价格实惠，是海东线归来后的补给首选。",
+        "also_mentions": [
+          "海东线"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 52
+      }
+    ]
+  },
+  "poi:B03680I3LO": {
+    "name": "沙溪古镇",
+    "poi_id": "B03680I3LO",
+    "poi_name": "沙溪古镇",
+    "type": "村落",
+    "degree": 20,
+    "aliases": [
+      "沙溪",
+      "沙溪古镇"
+    ],
+    "n_hard": 3,
+    "n_soft": 3,
+    "constraints": [
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "沙溪古镇：全天开放，免费，远离喧嚣的原生态古镇",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 56
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "07:00",
+          "close": "14:00"
+        },
+        "evidence": "沙溪集市开放时间每周五上午7:00-14:00",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 24
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "07:00",
+          "close": "14:00"
+        },
+        "evidence": "沙溪集市：消费丰俭由人，开放时间每周五上午7:00-14:00，周五赶集可体验当地生活",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 59
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "沙溪古镇距离大理古城较远，建议安排独立一天前往，可游览玉津桥、薄荷咖啡馆、沙溪集市、兴教寺、先锋书局等地。",
+        "also_mentions": [
+          "大理古城",
+          "玉津桥",
+          "薄荷咖啡馆",
+          "沙溪",
+          "兴教寺",
+          "先锋书局"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 59
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "如果时间充裕可增加沙溪古镇、云想山、苍山等景点，建议根据天气和体力灵活调整。",
+        "also_mentions": [
+          "云想山",
+          "苍山"
+        ],
+        "conflict": false,
+        "source": "corpus/01.txt",
+        "source_sent_idx": 65
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "去沙溪古镇车程约2小时，建议住一晚，当日往返会错过精华体验",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 98
+      }
+    ]
+  },
+  "poi:B0HKLRTS6R": {
+    "name": "崇圣寺三塔",
+    "poi_id": "B0HKLRTS6R",
+    "poi_name": "崇圣寺三塔",
+    "type": "景点",
+    "degree": 27,
+    "aliases": [
+      "崇圣寺三塔"
+    ],
+    "n_hard": 14,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "07:30",
+          "close": "18:30"
+        },
+        "evidence": "崇圣寺三塔开放时间7:30-18:30",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 27
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "07:30",
+          "close": "18:30"
+        },
+        "evidence": "崇圣寺三塔：门票75元，开放时间7:30-18:30，大理千年地标，适合拍摄三塔倒影",
+        "also_mentions": [
+          "三塔"
+        ],
+        "conflict": true,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 64
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "07:30",
+          "close": "18:30"
+        },
+        "evidence": "崇圣寺三塔：75元/人，提前1天预约，开放时间7:30-18:30",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 33
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "07:10",
+          "close": "19:00"
+        },
+        "evidence": "崇圣寺三塔开放时间07:10-19:00",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 16
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "07:30",
+          "close": "18:30"
+        },
+        "evidence": "崇圣寺三塔：门票75元，开放时间07:30-18:30，是大理地标景点。",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 37
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {
+          "advance_days": 1
+        },
+        "evidence": "崇圣寺三塔：75元/人，提前1天预约，开放时间7:30-18:30",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 33
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "崇圣寺三塔门票单票",
+              "price": 73.0
+            },
+            {
+              "label": "套票",
+              "price": 98.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "崇圣寺三塔门票单票73元，套票98元",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 18
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "单票",
+              "price": 73.0
+            },
+            {
+              "label": "套票",
+              "price": 98.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "崇圣寺三塔：8:00-18:00开放，单票73元，套票98元",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 47
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "崇圣寺三塔门票价格",
+              "price": 75.0
+            }
+          ]
+        },
+        "evidence": "崇圣寺三塔门票价格75元",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 22
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "崇圣寺三塔：门票",
+              "price": 75.0
+            }
+          ]
+        },
+        "evidence": "崇圣寺三塔：门票75元，开放时间7:30-18:30，大理千年地标，适合拍摄三塔倒影",
+        "also_mentions": [
+          "三塔"
+        ],
+        "conflict": true,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 64
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "崇圣寺三塔门票价格",
+              "price": 75.0
+            }
+          ]
+        },
+        "evidence": "崇圣寺三塔门票价格75元/人",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 14
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "门票",
+              "price": 75.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "崇圣寺三塔：07:10-19:00开放，门票75元，有千年历史，景区徒步一圈约8公里",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 37
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "崇圣寺三塔：门票",
+              "price": 75.0
+            }
+          ]
+        },
+        "evidence": "崇圣寺三塔：门票75元，开放时间07:30-18:30，是大理地标景点。",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 37
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "上午：崇圣寺三塔（门票",
+              "price": 75.0
+            }
+          ]
+        },
+        "evidence": "上午：崇圣寺三塔（门票75元，距古城步行25min）→下午：大理市博物馆（联票30元含五华楼、南城楼）→晚上看《蝴蝶之梦》演出",
+        "also_mentions": [
+          "大理市博物馆",
+          "五华楼",
+          "南城楼"
+        ],
+        "conflict": true,
+        "source": "corpus/18.txt",
+        "source_sent_idx": 54
+      }
+    ]
+  },
+  "poi:B0368009K7": {
+    "name": "金梭岛",
+    "poi_id": "B0368009K7",
+    "poi_name": "金梭岛",
+    "type": "景点",
+    "degree": 1,
+    "aliases": [
+      "金梭岛"
+    ],
+    "n_hard": 2,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "金梭岛门票",
+              "price": 98.0
+            }
+          ]
+        },
+        "evidence": "金梭岛门票98元（含往返渡船）",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 19
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "门票",
+              "price": 98.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "金梭岛：8:30-17:30开放，门票98元含往返渡船",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 52
+      }
+    ]
+  },
+  "poi:B0FFH27SSH": {
+    "name": "喜洲古镇",
+    "poi_id": "B0FFH27SSH",
+    "poi_name": "喜洲古镇",
+    "type": "村落",
+    "degree": 84,
+    "aliases": [
+      "喜洲",
+      "喜洲主街",
+      "喜洲古镇",
+      "喜洲稻田"
+    ],
+    "n_hard": 6,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "喜洲古镇：全天开放，免费，原生态白族民居聚集地",
+        "also_mentions": [
+          "白族民居"
+        ],
+        "conflict": false,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 43
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "喜洲古镇开放时间全天开放",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 20
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "喜洲古镇：全天开放，门票免费，可逛白族民居、看稻田，3-5月看油菜花，9-10月看稻穗",
+        "also_mentions": [
+          "白族民居",
+          "稻田"
+        ],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 39
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "free": true
+        },
+        "evidence": "喜洲古镇：全天开放，门票免费，可逛白族民居、看稻田，3-5月看油菜花，9-10月看稻穗",
+        "also_mentions": [
+          "白族民居",
+          "稻田"
+        ],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 39
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "free": true
+        },
+        "evidence": "08:30-09:00​ 民宿早饭后驱车/包车去喜洲古镇（停车停北停车场，步行进古镇；门票免费，严家大院若要进成人票约22元/1.2m以下免）。",
+        "also_mentions": [
+          "北停车场",
+          "严家大院"
+        ],
+        "conflict": false,
+        "source": "corpus/12.txt",
+        "source_sent_idx": 32
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "free": true
+        },
+        "evidence": "喜洲出发→包车/租车走环海东路→途经挖色镇小普陀（门票5元）→双廊古镇（免费）→在双廊观景台拍洱海全景→住双廊海景客栈",
+        "also_mentions": [
+          "环海东路",
+          "挖色镇小普陀",
+          "双廊古镇",
+          "双廊观景台",
+          "双廊海景客栈"
+        ],
+        "conflict": false,
+        "source": "corpus/18.txt",
+        "source_sent_idx": 48
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "分人群推荐：亲子选喜洲稻田+扎染，情侣选双廊日落+海景民宿，独自旅行选骑行+生态廊道。",
+        "also_mentions": [
+          "双廊",
+          "海景民宿",
+          "生态廊道"
+        ],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 21
+      }
+    ]
+  },
+  "poi:B0368000AS": {
+    "name": "蝴蝶泉",
+    "poi_id": "B0368000AS",
+    "poi_name": "蝴蝶泉",
+    "type": "景点",
+    "degree": 6,
+    "aliases": [
+      "蝴蝶泉",
+      "蝴蝶泉公园"
+    ],
+    "n_hard": 1,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "门票",
+              "price": 40.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "蝴蝶泉公园：8:00-17:00开放，门票40元",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 44
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "非5-6月蝴蝶季不建议去蝴蝶泉，时间紧可直接跳过。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 61
+      }
+    ]
+  },
+  "poi:B036814RT7": {
+    "name": "双廊古镇",
+    "poi_id": "B036814RT7",
+    "poi_name": "双廊古镇",
+    "type": "村落",
+    "degree": 84,
+    "aliases": [
+      "双廊",
+      "双廊古镇",
+      "双廊古镇内部",
+      "双廊观景台",
+      "海东/双廊"
+    ],
+    "n_hard": 10,
+    "n_soft": 12,
+    "constraints": [
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "双廊古镇：全天开放，免费，临海小巷错落，直面洱海",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 48
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "双廊古镇开放时间全天开放",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 22
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "双廊古镇：全天开放，门票免费，可近距离看洱海日落，远眺苍山十九峰",
+        "also_mentions": [
+          "苍山"
+        ],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 40
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "双廊古镇：门票0元，开放时间全天，一线亲水观景地，杨丽萍太阳宫需预约",
+        "also_mentions": [
+          "杨丽萍太阳宫"
+        ],
+        "conflict": false,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 56
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "双廊古镇：一线海景房集中，酒店民宿品质和价格差异大，预订需确认是否真一线临海，整体消费水平偏高",
+        "also_mentions": [
+          "一线海景房",
+          "酒店"
+        ],
+        "conflict": false,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 72
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "环洱海区域可选择双廊、才村等海景民宿，推窗即洱海，但价格较高且暑假需提前两周预订。",
+        "also_mentions": [
+          "才村",
+          "海景民宿"
+        ],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 55
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "free": true
+        },
+        "evidence": "双廊古镇：全天开放，门票免费，可近距离看洱海日落，远眺苍山十九峰",
+        "also_mentions": [
+          "苍山"
+        ],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 40
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "费全天3-5h玉几岛收费",
+              "price": 30.0
+            }
+          ],
+          "free": true
+        },
+        "evidence": "双廊古镇免费全天3-5h玉几岛收费30元",
+        "also_mentions": [
+          "玉几岛"
+        ],
+        "conflict": false,
+        "source": "corpus/18.txt",
+        "source_sent_idx": 65
+      },
+      {
+        "field": "vehicle_restriction",
+        "hard": true,
+        "value": {},
+        "evidence": "抵达双廊古镇，古镇内部车辆限行，停在外围停车场步行进入。",
+        "also_mentions": [
+          "停车场"
+        ],
+        "conflict": false,
+        "source": "corpus/08.txt",
+        "source_sent_idx": 57
+      },
+      {
+        "field": "vehicle_restriction",
+        "hard": true,
+        "value": {},
+        "evidence": "双廊古镇内部限行，自驾车需停在镇外停车场（10元/小时），拖着行李走石板路很痛苦，建议住镇上或乘景区电瓶车（10元/人）。",
+        "also_mentions": [
+          "镇外停车场"
+        ],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 69
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "双廊古镇临海周边：步行可达洱海海岸和小吃街，房型选择多，避开临主街可防喧闹，适合喜爱洱海的游客",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 59
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "双廊古镇附近的伸入洱海的栈道适合拍照看日落",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 89
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "双廊古镇：全天开放，门票免费，可近距离看洱海日落，远眺苍山十九峰",
+        "also_mentions": [
+          "苍山"
+        ],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 40
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "中午在双廊吃海蛎煎、清蒸洱海鱼，避开高价海景餐厅。",
+        "also_mentions": [
+          "清蒸洱海鱼"
+        ],
+        "conflict": false,
+        "source": "corpus/08.txt",
+        "source_sent_idx": 60
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "双廊古镇、玉几岛、文笔村、理想邦均在15分钟车程内，民宿露台就能看洱海日落。",
+        "also_mentions": [
+          "玉几岛",
+          "文笔村",
+          "理想邦"
+        ],
+        "conflict": false,
+        "source": "corpus/10.txt",
+        "source_sent_idx": 34
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "搬至双廊·躺看日落",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/10.txt",
+        "source_sent_idx": 59
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "上午包车到双廊 → 入住海景民宿 → 下午露台赏洱海日落",
+        "also_mentions": [
+          "海景民宿"
+        ],
+        "conflict": false,
+        "source": "corpus/10.txt",
+        "source_sent_idx": 60
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "下午抵达双廊古镇，在太阳宫观景平台或海街看洱海日落——这是大理最美的日落观景点。",
+        "also_mentions": [
+          "太阳宫观景平台",
+          "海街"
+        ],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 48
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "双廊古镇内部限行，自驾车需停在镇外停车场（10元/小时），拖着行李走石板路很痛苦，建议住镇上或乘景区电瓶车（10元/人）。",
+        "also_mentions": [
+          "镇外停车场"
+        ],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 69
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "重点放在「Day4双廊日落+理想邦拍照」，双廊太阳宫观景平台免费看日落（18:30-19:30最佳），理想邦白墙蓝顶拍人像。",
+        "also_mentions": [
+          "理想邦",
+          "太阳宫观景平台",
+          "理想邦"
+        ],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 82
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "双廊古镇高端度假酒店集中，海景视野最佳双廊古镇、南诏风情岛800-3000元/晚",
+        "also_mentions": [
+          "酒店",
+          "南诏风情岛"
+        ],
+        "conflict": false,
+        "source": "corpus/17.txt",
+        "source_sent_idx": 44
+      },
+      {
+        "field": "warning",
+        "hard": false,
+        "value": {},
+        "evidence": "巴士运营时间8:00-18:00，每30分钟一班，双廊返回末班车为17:30，注意时间安排。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 103
+      }
+    ]
+  },
+  "poi:B0L097E6BE": {
+    "name": "文笔村",
+    "poi_id": "B0L097E6BE",
+    "poi_name": "文笔村",
+    "type": "村落",
+    "degree": 19,
+    "aliases": [
+      "文笔村"
+    ],
+    "n_hard": 1,
+    "n_soft": 2,
+    "constraints": [
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "文笔村：全天开放，免费，有网红彩虹公路，日落出片",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 50
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "文笔村：全天开放，免费，有网红彩虹公路，日落出片",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 50
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "文笔村：门票0元，开放时间全天，有网红彩虹公路，可在半山腰看洱海日落",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 53
+      }
+    ]
+  },
+  "poi:BV09260242": {
+    "name": "理想邦",
+    "poi_id": "BV09260242",
+    "poi_name": "理想邦(公交站)",
+    "type": "景点",
+    "degree": 17,
+    "aliases": [
+      "理想邦"
+    ],
+    "n_hard": 6,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "理想邦：全天开放，免费，复刻圣托里尼蓝白建筑群",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 51
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "10:00",
+          "close": "17:30"
+        },
+        "evidence": "理想邦开放时间10:00-17:30",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 25
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "10:00",
+          "close": "17:30"
+        },
+        "evidence": "理想邦：门票0元，开放时间10:00-17:30，地中海风格建筑群，被称为大理圣托里尼",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 52
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "09:00",
+          "close": "18:00"
+        },
+        "evidence": "理想邦（圣托里尼）：免费，无需预约，开放时间9:00-18:00",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 44
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "理想邦（圣托里尼）：免费，无需预约，开放时间9:00-18:00",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 44
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "想邦外围拍照（不一定要买",
+              "price": 98.0
+            }
+          ]
+        },
+        "evidence": "10:30-11:30​ 顺路经过理想邦外围拍照（不一定要买98元花园票，外围白房子+洱海背景已足够），旁边双廊停一停上厕所买杯酸奶歇脚，双廊古镇停车停游客中心停车场别信路边&quot;私家车位&quot;黑收费。",
+        "also_mentions": [
+          "双廊",
+          "双廊古镇",
+          "游客中心停车场"
+        ],
+        "conflict": false,
+        "source": "corpus/12.txt",
+        "source_sent_idx": 43
+      },
+      {
+        "field": "warning",
+        "hard": false,
+        "value": {},
+        "evidence": "10:30-11:30​ 顺路经过理想邦外围拍照（不一定要买98元花园票，外围白房子+洱海背景已足够），旁边双廊停一停上厕所买杯酸奶歇脚，双廊古镇停车停游客中心停车场别信路边&quot;私家车位&quot;黑收费。",
+        "also_mentions": [
+          "双廊",
+          "双廊古镇",
+          "游客中心停车场"
+        ],
+        "conflict": false,
+        "source": "corpus/12.txt",
+        "source_sent_idx": 43
+      }
+    ]
+  },
+  "poi:B0FFLLKKUM": {
+    "name": "兴盛大桥",
+    "poi_id": "B0FFLLKKUM",
+    "poi_name": "兴盛大桥",
+    "type": "景点",
+    "degree": 8,
+    "aliases": [
+      "兴盛大桥"
+    ],
+    "n_hard": 1,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "兴盛大桥：全天开放，免费，欧式复古拱型大桥",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 53
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "兴盛大桥：门票0元，开放时间全天，欧式风格大桥，冬季是海鸥聚集点之一，适合拍日落",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 66
+      }
+    ]
+  },
+  "ent:古城人民路周边": {
+    "name": "古城人民路周边",
+    "poi_id": null,
+    "poi_name": "古城人民路周边",
+    "type": "住宿",
+    "degree": 2,
+    "aliases": [
+      "古城人民路周边"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "古城人民路周边：公交线路密集，直达多个景点，楼下遍布文创店餐馆，旺季房价涨幅大，适合首次到访游客",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 58
+      }
+    ]
+  },
+  "poi:B0H19LNDXJ": {
+    "name": "海西生态廊道",
+    "poi_id": "B0H19LNDXJ",
+    "poi_name": "洱海生态廊道",
+    "type": "景点",
+    "degree": 20,
+    "aliases": [
+      "洱海生态廊道（磻溪/才村段）",
+      "海西生态廊道",
+      "海边生态廊道"
+    ],
+    "n_hard": 0,
+    "n_soft": 6,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "洱海生态廊道（磻溪/才村段）：适合早起骑行看日出，夏季比古城凉爽，部分房源直面苍洱海景，适合带老人小孩的游客",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 60
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "理由很简单——海西生态廊道平缓推车方便，吃饭选择多，适合白天溜达；海东双廊推窗即洱海，躺着看日落，省去傍晚外出拥挤。",
+        "also_mentions": [
+          "海东",
+          "双廊"
+        ],
+        "conflict": false,
+        "source": "corpus/10.txt",
+        "source_sent_idx": 26
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "💡 编辑部核心结论：此路线经典在于避开了暑期人流高峰——海西生态廊道禁止机动车进入，骑行体验极佳；海东环湖路靠海一侧露营帐篷和咖啡店密集，拍照出片率远超网红S弯。",
+        "also_mentions": [
+          "海东环湖路",
+          "S弯"
+        ],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 51
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "环海骑行建议下午3点前结束暴晒段，海西生态廊道才村到磻溪S弯约15公里，电瓶车或自行车均可。",
+        "also_mentions": [
+          "才村",
+          "磻溪S弯"
+        ],
+        "conflict": false,
+        "source": "corpus/17.txt",
+        "source_sent_idx": 85
+      },
+      {
+        "field": "warning",
+        "hard": false,
+        "value": {},
+        "evidence": "另外需注意：海西生态廊道内禁止机动车驶入，自驾车辆需停在龙龛古渡等入口停车场。",
+        "also_mentions": [
+          "龙龛",
+          "停车场"
+        ],
+        "conflict": false,
+        "source": "corpus/10.txt",
+        "source_sent_idx": 89
+      },
+      {
+        "field": "warning",
+        "hard": false,
+        "value": {},
+        "evidence": "注意：2026年8月海西生态廊道（才村-磻溪S弯）全封闭，只允许共享单车、观光车和行人，电动车只能走外侧公路。",
+        "also_mentions": [
+          "才村",
+          "磻溪S弯"
+        ],
+        "conflict": false,
+        "source": "corpus/18.txt",
+        "source_sent_idx": 32
+      }
+    ]
+  },
+  "poi:BV09457341": {
+    "name": "下关市区",
+    "poi_id": "BV09457341",
+    "poi_name": "下关(公交站)",
+    "type": "地点",
+    "degree": 0,
+    "aliases": [
+      "下关市区"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "下关市区周边：交通便利，旺季房价比洱海边低很多，周边商场多，吃饭选择丰富，适合预算有限的游客",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 61
+      }
+    ]
+  },
+  "poi:B0IU5AUZKV": {
+    "name": "大理凤仪机场",
+    "poi_id": "B0IU5AUZKV",
+    "poi_name": "大理凤仪机场",
+    "type": "地点",
+    "degree": 16,
+    "aliases": [
+      "凤仪机场",
+      "大理凤仪机场",
+      "机场"
+    ],
+    "n_hard": 3,
+    "n_soft": 2,
+    "constraints": [
+      {
+        "field": "transport_fare",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "票价",
+              "price": 25.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "飞机：到达大理凤仪机场，可坐机场巴士约45分钟到大理古城南门，票价25元",
+        "also_mentions": [
+          "机场",
+          "大理古城",
+          "南门"
+        ],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 45
+      },
+      {
+        "field": "transport_fare",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "票价",
+              "price": 25.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "飞机到大理凤仪机场：可坐机场大巴到大理古城，车程约40分钟，票价25元；打车约50-70元，车程30-40分钟。",
+        "also_mentions": [
+          "机场",
+          "大理古城"
+        ],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 40
+      },
+      {
+        "field": "transport_fare",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "共享单车3-",
+              "price": 5.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "2026年8月最新数据：大理凤仪机场已开通30+城市直飞，昆明高铁2小时抵达；感通索道门票+往返索道仅95元（含苍山地质公园门票），洗马潭大索道旺季往返335元；洱海生态廊道海西段全程禁机动车，共享单车3-5元/小时。",
+        "also_mentions": [
+          "昆明",
+          "苍山地质公园",
+          "洗马潭",
+          "洱海生态廊道",
+          "海西"
+        ],
+        "conflict": false,
+        "source": "corpus/18.txt",
+        "source_sent_idx": 18
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "机场大巴：到大理站20元，到古城25元，人多可直接打车，花费约六七十元",
+        "also_mentions": [
+          "大理站"
+        ],
+        "conflict": false,
+        "source": "corpus/02.txt",
+        "source_sent_idx": 65
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "2026年8月最新数据：大理凤仪机场已开通30+城市直飞，昆明高铁2小时抵达；感通索道门票+往返索道仅95元（含苍山地质公园门票），洗马潭大索道旺季往返335元；洱海生态廊道海西段全程禁机动车，共享单车3-5元/小时。",
+        "also_mentions": [
+          "昆明",
+          "苍山地质公园",
+          "洗马潭",
+          "洱海生态廊道",
+          "海西"
+        ],
+        "conflict": false,
+        "source": "corpus/18.txt",
+        "source_sent_idx": 18
+      }
+    ]
+  },
+  "poi:B0FFFSA0F3": {
+    "name": "寂照庵",
+    "poi_id": "B0FFFSA0F3",
+    "poi_name": "苍山景区-寂照庵",
+    "type": "景点",
+    "degree": 16,
+    "aliases": [
+      "寂照庵",
+      "苍山寂照庵"
+    ],
+    "n_hard": 3,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "07:00",
+          "close": "19:00"
+        },
+        "evidence": "寂照庵开放时间7:00-19:00",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 26
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "07:00",
+          "close": "19:00"
+        },
+        "evidence": "寂照庵：门票0元，开放时间7:00-19:00，以满院多肉和精致斋饭闻名",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 63
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "上山之后去往寂照庵，被称作中国最美尼姑庵，院子里种满多肉，安静雅致，可以预约斋饭，清淡素食，带孩子感受安静的氛围。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/08.txt",
+        "source_sent_idx": 43
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "去寂照庵建议选工作日，多肉植物和多肉斋饭很有名",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 94
+      }
+    ]
+  },
+  "poi:B0FFIA462S": {
+    "name": "大理站",
+    "poi_id": "B0FFIA462S",
+    "poi_name": "大理站(进站口)",
+    "type": "地点",
+    "degree": 18,
+    "aliases": [
+      "大理站"
+    ],
+    "n_hard": 4,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "大理站至古城有5元直达快线，环洱海观光巴士串联全线景点需提前预约，云闪付APP可领“彩云文旅消费券”在文创、演出等上百家商户直接抵扣。",
+        "also_mentions": [
+          "云闪付APP"
+        ],
+        "conflict": false,
+        "source": "corpus/17.txt",
+        "source_sent_idx": 63
+      },
+      {
+        "field": "transport_fare",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "票价约",
+              "price": 150.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "高铁：大理站，从昆明出发约2小时，票价约150元",
+        "also_mentions": [
+          "昆明"
+        ],
+        "conflict": false,
+        "source": "corpus/03.txt",
+        "source_sent_idx": 32
+      },
+      {
+        "field": "transport_fare",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "票价",
+              "price": 3.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "动车/高铁到大理站：可坐公交前往大理古城，票价3元，车程约40-50分钟；打车约35-50元，车程25-35分钟。",
+        "also_mentions": [
+          "大理古城"
+        ],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 41
+      },
+      {
+        "field": "transport_fare",
+        "hard": true,
+        "value": {
+          "free": true
+        },
+        "evidence": "🛵 廊道内共享电动车约15-20元/小时🎫 观光车单站10元、往返60元🌤️ 11月紫外线比雨季还强🚌 大理站8路巴士3元进城📅 全天候免费开放不设门票",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/15.txt",
+        "source_sent_idx": 51
+      }
+    ]
+  },
+  "poi:B0368000AW": {
+    "name": "南诏风情岛",
+    "poi_id": "B0368000AW",
+    "poi_name": "南诏风情岛",
+    "type": "景点",
+    "degree": 4,
+    "aliases": [
+      "南诏风情岛"
+    ],
+    "n_hard": 5,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "08:30",
+          "close": "17:30"
+        },
+        "evidence": "南诏风情岛：50元（含船票），提前1天预约，开放时间8:30-17:30",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 34
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {
+          "advance_days": 1
+        },
+        "evidence": "南诏风情岛：50元（含船票），提前1天预约，开放时间8:30-17:30",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 34
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "南诏风情岛门票价格",
+              "price": 50.0
+            }
+          ]
+        },
+        "evidence": "南诏风情岛门票价格50元/人（含船票）",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 15
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "南诏风情岛：",
+              "price": 50.0
+            }
+          ]
+        },
+        "evidence": "南诏风情岛：50元（含船票），提前1天预约，开放时间8:30-17:30",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 34
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "3-4小时、票价140-",
+              "price": 200.0
+            },
+            {
+              "label": "约60分钟、票价180-",
+              "price": 250.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "洱海游船分传统大船与粉色主题船两类：长线航程约3-4小时、票价140-200元含南诏风情岛门票；主题船往返约60分钟、票价180-250元，均建议提前一天购票。",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/12.txt",
+        "source_sent_idx": 66
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "洱海游船分传统大船与粉色主题船两类：长线航程约3-4小时、票价140-200元含南诏风情岛门票；主题船往返约60分钟、票价180-250元，均建议提前一天购票。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/12.txt",
+        "source_sent_idx": 66
+      }
+    ]
+  },
+  "ent:海舌生态公园": {
+    "name": "海舌生态公园",
+    "poi_id": null,
+    "poi_name": "海舌生态公园",
+    "type": "景点",
+    "degree": 3,
+    "aliases": [
+      "海舌生态公园"
+    ],
+    "n_hard": 16,
+    "n_soft": 4,
+    "constraints": [
+      {
+        "field": "capacity_limit",
+        "hard": true,
+        "value": {
+          "daily_cap": 200
+        },
+        "evidence": "提前1天在“游云南”小程序预约海舌生态公园（每日限流200人），当天坐观光车到海舌，慢慢逛半天，这是廊道精华段。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/15.txt",
+        "source_sent_idx": 98
+      },
+      {
+        "field": "capacity_limit",
+        "hard": true,
+        "value": {
+          "daily_cap": 200
+        },
+        "evidence": "海舌生态公园每日限流200人，必须提前1天单独预约，临时去大概率进不去。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/15.txt",
+        "source_sent_idx": 113
+      },
+      {
+        "field": "capacity_limit",
+        "hard": true,
+        "value": {
+          "daily_cap": 200
+        },
+        "evidence": "只有海舌生态公园需要提前1天预约，每日限流200人；暑期廊道本身也需分时段预约，11月一般不需要，但建议出发前在“游云南”小程序确认。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/15.txt",
+        "source_sent_idx": 130
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "08:00",
+          "close": "18:00"
+        },
+        "evidence": "海舌公园：免费，提前1天预约，开放时间8:00-18:00",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 35
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "海舌公园：全天开放，门票免费，需提前预约，可看日出晚霞",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 42
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {
+          "advance_days": 1
+        },
+        "evidence": "海舌公园：免费，提前1天预约，开放时间8:00-18:00",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 35
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "海舌公园：全天开放，门票免费，需提前预约，可看日出晚霞",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 42
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "海舌公园门票约10元，预约制，旺季提前锁位",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/12.txt",
+        "source_sent_idx": 16
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "11:00-12:30​ 去海舌公园方向（门票约10元，预约制旺季提前锁位），走木栈道看百年夫妻树，地面基本平推车能进大部分段，娃捡松果石头能开心半小时。",
+        "also_mentions": [
+          "百年夫妻树"
+        ],
+        "conflict": false,
+        "source": "corpus/12.txt",
+        "source_sent_idx": 35
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {
+          "advance_days": 1,
+          "channel": "游云南"
+        },
+        "evidence": "提前1天在“游云南”小程序预约海舌生态公园（每日限流200人），当天坐观光车到海舌，慢慢逛半天，这是廊道精华段。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/15.txt",
+        "source_sent_idx": 98
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {
+          "advance_days": 1
+        },
+        "evidence": "海舌生态公园每日限流200人，必须提前1天单独预约，临时去大概率进不去。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/15.txt",
+        "source_sent_idx": 113
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {
+          "advance_days": 1,
+          "channel": "游云南"
+        },
+        "evidence": "只有海舌生态公园需要提前1天预约，每日限流200人；暑期廊道本身也需分时段预约，11月一般不需要，但建议出发前在“游云南”小程序确认。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/15.txt",
+        "source_sent_idx": 130
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "free": true
+        },
+        "evidence": "海舌公园：全天开放，门票免费，需提前预约，可看日出晚霞",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 42
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "海舌公园门票约",
+              "price": 10.0
+            }
+          ]
+        },
+        "evidence": "海舌公园门票约10元，预约制，旺季提前锁位",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/12.txt",
+        "source_sent_idx": 16
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": " 去海舌公园方向（门票约",
+              "price": 10.0
+            }
+          ]
+        },
+        "evidence": "11:00-12:30​ 去海舌公园方向（门票约10元，预约制旺季提前锁位），走木栈道看百年夫妻树，地面基本平推车能进大部分段，娃捡松果石头能开心半小时。",
+        "also_mentions": [
+          "百年夫妻树"
+        ],
+        "conflict": true,
+        "source": "corpus/12.txt",
+        "source_sent_idx": 35
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "操作是坐观光车三段往返共",
+              "price": 60.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "懒人躺平党的经典操作是坐观光车三段往返共60元，把体力留给海舌公园和磻溪S弯，其他路段车上看看风景就行。",
+        "also_mentions": [
+          "磻溪S弯"
+        ],
+        "conflict": true,
+        "source": "corpus/15.txt",
+        "source_sent_idx": 59
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "海舌公园：全天开放，门票免费，需提前预约，可看日出晚霞",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 42
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "海舌公园门票约10元，预约制，旺季提前锁位",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/12.txt",
+        "source_sent_idx": 16
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "11:00-12:30​ 去海舌公园方向（门票约10元，预约制旺季提前锁位），走木栈道看百年夫妻树，地面基本平推车能进大部分段，娃捡松果石头能开心半小时。",
+        "also_mentions": [
+          "百年夫妻树"
+        ],
+        "conflict": false,
+        "source": "corpus/12.txt",
+        "source_sent_idx": 35
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "只有海舌生态公园需要提前1天预约，每日限流200人；暑期廊道本身也需分时段预约，11月一般不需要，但建议出发前在“游云南”小程序确认。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/15.txt",
+        "source_sent_idx": 130
+      }
+    ]
+  },
+  "poi:B0FFHXXT4N": {
+    "name": "才村湿地公园",
+    "poi_id": "B0FFHXXT4N",
+    "poi_name": "才村湿地公园",
+    "type": "景点",
+    "degree": 3,
+    "aliases": [
+      "才村湿地公园"
+    ],
+    "n_hard": 2,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "才村湿地公园：免费，无需预约，全天开放",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 46
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "才村湿地公园：免费，无需预约，全天开放",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 46
+      }
+    ]
+  },
+  "poi:B03680HT56": {
+    "name": "鹿卧山",
+    "poi_id": "B03680HT56",
+    "poi_name": "鹿卧山",
+    "type": "景点",
+    "degree": 6,
+    "aliases": [
+      "鹿卧山",
+      "鹿卧山遗址"
+    ],
+    "n_hard": 2,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "鹿卧山遗址：免费，无需预约，全天开放",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 47
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "鹿卧山遗址：免费，无需预约，全天开放",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 47
+      }
+    ]
+  },
+  "poi:B03680HVR4": {
+    "name": "者摩山",
+    "poi_id": "B03680HVR4",
+    "poi_name": "者摩山",
+    "type": "景点",
+    "degree": 3,
+    "aliases": [
+      "者摩山"
+    ],
+    "n_hard": 2,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "者摩山：免费，无需预约，全天开放",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 48
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "者摩山：免费，无需预约，全天开放",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 48
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "者摩山是看日落和夜景的最佳位置，收取少量清洁费，可俯瞰大理市区和洱海",
+        "also_mentions": [
+          "大理市区"
+        ],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 93
+      }
+    ]
+  },
+  "poi:B0368007GX": {
+    "name": "感通寺",
+    "poi_id": "B0368007GX",
+    "poi_name": "苍山景区-感通寺",
+    "type": "景点",
+    "degree": 2,
+    "aliases": [
+      "感通寺"
+    ],
+    "n_hard": 2,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "08:00",
+          "close": "17:30"
+        },
+        "evidence": "感通寺+寂照庵：免费，无需预约，开放时间8:00-17:30",
+        "also_mentions": [
+          "寂照庵"
+        ],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 49
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "感通寺+寂照庵：免费，无需预约，开放时间8:00-17:30",
+        "also_mentions": [
+          "寂照庵"
+        ],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 49
+      }
+    ]
+  },
+  "poi:B0368000BB": {
+    "name": "才村",
+    "poi_id": "B0368000BB",
+    "poi_name": "才村码头",
+    "type": "村落",
+    "degree": 57,
+    "aliases": [
+      "才村",
+      "才村/龙龛码头",
+      "才村码头"
+    ],
+    "n_hard": 0,
+    "n_soft": 9,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "才村：人少景美，住宿价格适中，出行不太便利",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 64
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "偏爱安静度假选洱海边（才村/龙龛/磻溪/S湾）：推窗见洱海，骑行方便，环境安静，缺点是离古城较远，夜间餐饮选择少，旺季房价高。",
+        "also_mentions": [
+          "龙龛",
+          "磻溪",
+          "S湾",
+          "餐饮"
+        ],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 23
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "18:30-19:30​ 才村吃晚饭——选有儿童餐的（清蒸鱼/炒蛋/软烂青菜），避开路边无证摊；回民宿洗澡哄睡。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/12.txt",
+        "source_sent_idx": 29
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "16:30-18:00​ 慢悠悠回才村，傍晚生态廊道逆光散步，日落金光铺水面的那一刻值回所有折腾。",
+        "also_mentions": [
+          "生态廊道"
+        ],
+        "conflict": false,
+        "source": "corpus/12.txt",
+        "source_sent_idx": 38
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "住宿选才村海景民宿（400-600元/晚），早起在阳台看日出。",
+        "also_mentions": [
+          "海景民宿"
+        ],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 83
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "才村码头→龙龛日出→磻溪S弯→喜洲古镇，宿喜洲或古城",
+        "also_mentions": [
+          "龙龛",
+          "磻溪S弯",
+          "喜洲古镇",
+          "喜洲"
+        ],
+        "conflict": false,
+        "source": "corpus/17.txt",
+        "source_sent_idx": 27
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "才村/龙龛码头洱海近邻TOP1，步行到生态廊道，看日出超方便才村码头、龙龛日出、磻溪S弯170-310元/晚",
+        "also_mentions": [
+          "生态廊道",
+          "才村码头",
+          "龙龛",
+          "磻溪S弯"
+        ],
+        "conflict": false,
+        "source": "corpus/17.txt",
+        "source_sent_idx": 42
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "预算有限且想看日出，才村/龙龛码头是唯一正确答案，170元起步就能住到步行5分钟到洱海的位置。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/17.txt",
+        "source_sent_idx": 46
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "才村/龙龛码头是唯一正确答案，170元起步就能住到步行5分钟到洱海的位置，步行到生态廊道，看日出超方便。",
+        "also_mentions": [
+          "生态廊道"
+        ],
+        "conflict": false,
+        "source": "corpus/17.txt",
+        "source_sent_idx": 79
+      }
+    ]
+  },
+  "ent:酒店": {
+    "name": "酒店",
+    "poi_id": null,
+    "poi_name": "酒店",
+    "type": "住宿",
+    "degree": 2,
+    "aliases": [
+      "酒店"
+    ],
+    "n_hard": 1,
+    "n_soft": 2,
+    "constraints": [
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "预定：节假日需提前半个月预定酒店，临时预定容易无房或涨价",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 69
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "优惠：可查看酒店官方账号或直播间，淡季常有折扣",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 68
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "🌸 全程仅换一次酒店🚲 每天一主玩点👶 推车友好🌅 海西田园+海东日落💤 午睡不耽误",
+        "also_mentions": [
+          "海西",
+          "海东"
+        ],
+        "conflict": false,
+        "source": "corpus/10.txt",
+        "source_sent_idx": 23
+      }
+    ]
+  },
+  "poi:B0L3F16VNF": {
+    "name": "磻溪村S湾",
+    "poi_id": "B0L3F16VNF",
+    "poi_name": "蟠溪村S湾",
+    "type": "景点",
+    "degree": 7,
+    "aliases": [
+      "S湾",
+      "潘溪S湾",
+      "磻溪村S湾"
+    ],
+    "n_hard": 1,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "单站",
+              "price": 10.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "打卡党：只想拍S湾、海舌、廊桥，坐观光车按段买票，单站10元起，一天跑完核心机位。",
+        "also_mentions": [
+          "廊桥"
+        ],
+        "conflict": false,
+        "source": "corpus/15.txt",
+        "source_sent_idx": 125
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "磻溪村S湾和喜洲之间的环海路风景好人少，更容易出片",
+        "also_mentions": [
+          "喜洲"
+        ],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 91
+      }
+    ]
+  },
+  "poi:B0FFGMLXV8": {
+    "name": "周城",
+    "poi_id": "B0FFGMLXV8",
+    "poi_name": "周城",
+    "type": "村落",
+    "degree": 15,
+    "aliases": [
+      "周城",
+      "周城村"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "购买扎染建议去周城村，价格实惠还可体验制作过程",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/04.txt",
+        "source_sent_idx": 97
+      }
+    ]
+  },
+  "poi:B0368000BF": {
+    "name": "崇圣寺三塔文化旅游区",
+    "poi_id": "B0368000BF",
+    "poi_name": "崇圣寺三塔文化旅游区",
+    "type": "景点",
+    "degree": 34,
+    "aliases": [
+      "三塔",
+      "崇圣寺三塔文化旅游区",
+      "崇圣寺三塔景区官网"
+    ],
+    "n_hard": 1,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "即",
+              "price": 37.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "1、崇圣寺三塔文化旅游区门票五折优惠，即37元/人。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/05.txt",
+        "source_sent_idx": 77
+      }
+    ]
+  },
+  "ent:昆明": {
+    "name": "昆明",
+    "poi_id": null,
+    "poi_name": "昆明",
+    "type": "地点",
+    "degree": 7,
+    "aliases": [
+      "昆明"
+    ],
+    "n_hard": 1,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "票价",
+              "price": 150.0
+            },
+            {
+              "label": "票价",
+              "price": 72.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "动车：昆明到大理动车约2.5小时，票价150元左右；丽江到大理动车约1.5小时，票价72元",
+        "also_mentions": [
+          "丽江"
+        ],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 46
+      }
+    ]
+  },
+  "poi:B0G2BB65EI": {
+    "name": "挖色",
+    "poi_id": "B0G2BB65EI",
+    "poi_name": "挖色镇",
+    "type": "村落",
+    "degree": 10,
+    "aliases": [
+      "挖色",
+      "挖色镇"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "挖色镇：看洱海日落的好去处，氛围宁静，交通不便，餐厅不多",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 54
+      }
+    ]
+  },
+  "poi:B0MA26OFUV": {
+    "name": "海西",
+    "poi_id": "B0MA26OFUV",
+    "poi_name": "海西风景区",
+    "type": "地点",
+    "degree": 17,
+    "aliases": [
+      "海西"
+    ],
+    "n_hard": 3,
+    "n_soft": 9,
+    "constraints": [
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "海西一线海景民宿旺季紧张，建议提前2周预订；海东双廊建议选顶楼或高层房间，观日落视野更佳。",
+        "also_mentions": [
+          "海景民宿",
+          "海东",
+          "双廊"
+        ],
+        "conflict": false,
+        "source": "corpus/10.txt",
+        "source_sent_idx": 36
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "票价15-",
+              "price": 25.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "内部交通： 古城内步行即可；环洱海推荐两个方案：① 电动车+接驳车组合——海西段（古城-喜洲）骑共享单车3-5元/h，海东段（喜洲-双廊）坐环海巴士，全程约130公里，票价15-25元分段计费；② 包车/租车——敞篷甲壳虫日均400元，适合拍照，但海西生态廊道禁机动车，需绕行大丽路。",
+        "also_mentions": [
+          "喜洲",
+          "海东段",
+          "喜洲",
+          "双廊",
+          "海西生态廊道"
+        ],
+        "conflict": false,
+        "source": "corpus/18.txt",
+        "source_sent_idx": 31
+      },
+      {
+        "field": "vehicle_restriction",
+        "hard": true,
+        "value": {},
+        "evidence": "海西龙龛、才村、喜洲停车场充足；双廊古镇车辆限行，停外围公共停车场；古城南门车位紧张，可以停三月街附近步行入城。",
+        "also_mentions": [
+          "龙龛",
+          "才村",
+          "喜洲",
+          "停车场",
+          "双廊古镇",
+          "停车场",
+          "古城南门",
+          "三月街"
+        ],
+        "conflict": false,
+        "source": "corpus/08.txt",
+        "source_sent_idx": 90
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "小贴士：看日出住海西，看日落住海东，旺季提前预定住宿",
+        "also_mentions": [
+          "海东"
+        ],
+        "conflict": false,
+        "source": "corpus/06.txt",
+        "source_sent_idx": 55
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "这份7天6晚家庭松弛路线，单日车程尽量控制在2小时以内，不赶日出、不强求爬山，累了就随时停下休息，优先住在海西片区，不用频繁跨湖往返折腾。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/09.txt",
+        "source_sent_idx": 59
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "傍晚之前返程海西，避开傍晚湖边的大风。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/09.txt",
+        "source_sent_idx": 87
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "同行如果会开车，自驾也很合适，海西路况平稳；不建议老人小孩长时间骑电动车环湖，秋冬湖边风大，体感很冷。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/09.txt",
+        "source_sent_idx": 96
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "海西一线海景民宿旺季紧张，建议提前2周预订；海东双廊建议选顶楼或高层房间，观日落视野更佳。",
+        "also_mentions": [
+          "海景民宿",
+          "海东",
+          "双廊"
+        ],
+        "conflict": false,
+        "source": "corpus/10.txt",
+        "source_sent_idx": 36
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "约60-80元/天，随停随拍，但暑假晒且停车难，建议分海西/海东两天骑。",
+        "also_mentions": [
+          "海东"
+        ],
+        "conflict": false,
+        "source": "corpus/14.txt",
+        "source_sent_idx": 53
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "💡 编辑部建议：如果你只有7天且不想太折腾，直接抄作业“Day1古城→Day2海西骑行→Day3喜洲+扎染→Day4双廊→Day5苍山→Day6沙溪→Day7返程”，环洱海巴士买3日券正好覆盖前3天，后2天包车或拼车。",
+        "also_mentions": [
+          "喜洲",
+          "双廊",
+          "苍山",
+          "沙溪"
+        ],
+        "conflict": false,
+        "source": "corpus/14.txt",
+        "source_sent_idx": 73
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "推荐线路：Day1古城→Day2海西骑行（S弯拍写真）→Day3海东自驾（敞篷甲壳虫400元/天）→Day4洗马潭索道登顶→Day5双廊日落→Day6周城扎染→Day7返程。",
+        "also_mentions": [
+          "S弯",
+          "海东",
+          "洗马潭索道",
+          "双廊",
+          "周城"
+        ],
+        "conflict": false,
+        "source": "corpus/18.txt",
+        "source_sent_idx": 86
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "环湖全长117公里，纯电动车骑行需6-7小时，但建议分2天：海西段（古城-喜洲）半天，海东段（喜洲-双廊）半天。",
+        "also_mentions": [
+          "喜洲",
+          "海东段",
+          "喜洲",
+          "双廊"
+        ],
+        "conflict": false,
+        "source": "corpus/18.txt",
+        "source_sent_idx": 106
+      }
+    ]
+  },
+  "poi:B0GKTCP5ID": {
+    "name": "大理博物馆",
+    "poi_id": "B0GKTCP5ID",
+    "poi_name": "大理石空国石博物馆",
+    "type": "景点",
+    "degree": 1,
+    "aliases": [
+      "大理博物馆"
+    ],
+    "n_hard": 4,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "closed_notice",
+        "hard": true,
+        "value": {},
+        "evidence": "大理博物馆开放时间9:00-17:00，周一闭馆，16:00停止入馆",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 15
+      },
+      {
+        "field": "closed_notice",
+        "hard": true,
+        "value": {},
+        "evidence": "大理博物馆：免费参观，周一闭馆，开放时间9:00-17:00，下午4点停止入馆。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 34
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "09:00",
+          "close": "17:00"
+        },
+        "evidence": "大理博物馆开放时间9:00-17:00，周一闭馆，16:00停止入馆",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 15
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "09:00",
+          "close": "17:00"
+        },
+        "evidence": "大理博物馆：免费参观，周一闭馆，开放时间9:00-17:00，下午4点停止入馆。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 34
+      }
+    ]
+  },
+  "poi:B0M6YUROA8": {
+    "name": "野苏朵火锅",
+    "poi_id": "B0M6YUROA8",
+    "poi_name": "野苏朵云南特色火锅(大理古城店)",
+    "type": "餐饮",
+    "degree": 2,
+    "aliases": [
+      "野苏朵·云南特色火锅",
+      "野苏朵云南特色火锅",
+      "野苏朵火锅"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "野苏朵火锅：本地人常去的火锅店，建议点野生菌+野果酸汤鸳鸯锅，菌汤鲜甜，性价比高。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 27
+      }
+    ]
+  },
+  "poi:B0L0ZMDVIU": {
+    "name": "洱海生态廊道",
+    "poi_id": "B0L0ZMDVIU",
+    "poi_name": "洱海生态廊道(入口)",
+    "type": "景点",
+    "degree": 72,
+    "aliases": [
+      "洱海生态廊道",
+      "生态廊道"
+    ],
+    "n_hard": 6,
+    "n_soft": 3,
+    "constraints": [
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "洱海生态廊道：门票免费，全天开放，适合骑行吹风拍照。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 35
+      },
+      {
+        "field": "opening_hours",
+        "hard": true,
+        "value": {
+          "open": "00:00",
+          "close": "24:00",
+          "all_day": true
+        },
+        "evidence": "洱海生态廊道全程129公里，全年全天候免费开放，步行和骑行路段24小时可进，人均每天花费100-130元就能把节奏压下来，这是2026年11月大理最舒服的打开方式。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/15.txt",
+        "source_sent_idx": 50
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "大理躺平7天，洱海生态廊道需要门票和预约吗？",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/15.txt",
+        "source_sent_idx": 128
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "free": true
+        },
+        "evidence": "洱海生态廊道：门票免费，全天开放，适合骑行吹风拍照。",
+        "also_mentions": [],
+        "conflict": true,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 35
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "态廊道才村段观光车票单站",
+              "price": 10.0
+            }
+          ]
+        },
+        "evidence": "洱海生态廊道才村段观光车票单站10元",
+        "also_mentions": [
+          "才村"
+        ],
+        "conflict": true,
+        "source": "corpus/12.txt",
+        "source_sent_idx": 10
+      },
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "约15-",
+              "price": 20.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "进入洱海生态廊道后，机动车辆进不去，古城租的电驴会在卡口被拦下，唯一合规的代步工具是廊道内的共享电动车，约15-20元/小时，再加上分季节运营的观光车。",
+        "also_mentions": [
+          "卡口"
+        ],
+        "conflict": true,
+        "source": "corpus/15.txt",
+        "source_sent_idx": 56
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "带娃在大理移动，首选租电动车或包车（环洱海随走随停），生态廊道内则推荐租带遮阳棚的四轮亲子车（淡季40元/半小时，旺季60元/半小时）——这种车推娃不累，孩子还能在棚里躲太阳。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/10.txt",
+        "source_sent_idx": 79
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "共享电动车15元/半小时——生态廊道内骑行利器，建议分段租用，从龙龛码头骑到古生村约1小时30元。",
+        "also_mentions": [
+          "龙龛码头",
+          "古生村"
+        ],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 58
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "鞋子建议穿防水运动鞋，因为生态廊道雨后泥泞，喜洲古镇石板路遇水湿滑。",
+        "also_mentions": [
+          "喜洲古镇"
+        ],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 76
+      }
+    ]
+  },
+  "poi:BV09505938": {
+    "name": "下关",
+    "poi_id": "BV09505938",
+    "poi_name": "下关(火车站)(公交站)",
+    "type": "地点",
+    "degree": 10,
+    "aliases": [
+      "下关",
+      "下关城区"
+    ],
+    "n_hard": 1,
+    "n_soft": 3,
+    "constraints": [
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "：古城及下关公交票价2-",
+              "price": 3.0
+            },
+            {
+              "label": "普通5座车一日约300-",
+              "price": 500.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "本地出行：古城及下关公交票价2-3元；租电动车一日约50-80元，适合短途游览；环洱海远途建议包车/租车，普通5座车一日约300-500元。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 42
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "本地出行：古城及下关公交票价2-3元；租电动车一日约50-80元，适合短途游览；环洱海远途建议包车/租车，普通5座车一日约300-500元。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 42
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "下关落地+海东日落",
+        "also_mentions": [
+          "海东"
+        ],
+        "conflict": false,
+        "source": "corpus/17.txt",
+        "source_sent_idx": 20
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "高铁站→下关city walk→兴盛大桥→海东理想邦看日落，宿海东或双廊",
+        "also_mentions": [
+          "兴盛大桥",
+          "海东",
+          "理想邦",
+          "海东",
+          "双廊"
+        ],
+        "conflict": false,
+        "source": "corpus/17.txt",
+        "source_sent_idx": 21
+      }
+    ]
+  },
+  "poi:B0368007O4": {
+    "name": "古城主街",
+    "poi_id": "B0368007O4",
+    "poi_name": "大理古城步行街",
+    "type": "地点",
+    "degree": 2,
+    "aliases": [
+      "古城主街"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "古城主街高分网红餐厅谨慎选择，建议去巷子找本地餐馆，性价比更高。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 52
+      }
+    ]
+  },
+  "ent:玻璃球": {
+    "name": "玻璃球",
+    "poi_id": null,
+    "poi_name": "玻璃球",
+    "type": "景点",
+    "degree": 2,
+    "aliases": [
+      "玻璃球"
+    ],
+    "n_hard": 1,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "free": true
+        },
+        "evidence": "洱海边收费的“天空之镜”“玻璃球”拍照没必要去，海边找礁石就能免费出片。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 57
+      }
+    ]
+  },
+  "poi:B036815DC0": {
+    "name": "天龙八部影视城",
+    "poi_id": "B036815DC0",
+    "poi_name": "天龙八部影视城",
+    "type": "景点",
+    "degree": 3,
+    "aliases": [
+      "天龙八部影视城"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "天龙八部影视城商业化过度，非武侠迷不建议前往。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/07.txt",
+        "source_sent_idx": 62
+      }
+    ]
+  },
+  "poi:B0368006Y0": {
+    "name": "苍山洱海",
+    "poi_id": "B0368006Y0",
+    "poi_name": "洱海公园",
+    "type": "地点",
+    "degree": 5,
+    "aliases": [
+      "洱海环线",
+      "苍山洱海"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "这份7天行程主打松弛漫游，不赶早、不暴走，每天预留午休时间，兼顾自然研学、非遗体验、海边放空，低龄宝宝和学龄孩子都适配，避开网红打卡流水线，把更多时间留给孩子慢慢感受苍山洱海。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/08.txt",
+        "source_sent_idx": 12
+      }
+    ]
+  },
+  "ent:白族菜": {
+    "name": "白族菜",
+    "poi_id": null,
+    "poi_name": "白族菜",
+    "type": "餐饮",
+    "degree": 5,
+    "aliases": [
+      "白族菜"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "傍晚在海边等一场温柔日落，之后回村子吃清淡白族菜，早点休息。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/08.txt",
+        "source_sent_idx": 31
+      }
+    ]
+  },
+  "ent:红豆杉农场": {
+    "name": "红豆杉农场",
+    "poi_id": null,
+    "poi_name": "红豆杉农场",
+    "type": "景点",
+    "degree": 15,
+    "aliases": [
+      "红豆杉农场"
+    ],
+    "n_hard": 1,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "红豆杉农场空间开阔，有小动物、菜园、手工体验，提前预约采摘、自制披萨、植物拓印等项目。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/08.txt",
+        "source_sent_idx": 50
+      }
+    ]
+  },
+  "poi:B0FFKU7A0W": {
+    "name": "太阳宫观景平台",
+    "poi_id": "B0FFKU7A0W",
+    "poi_name": "太阳宫观景台",
+    "type": "景点",
+    "degree": 5,
+    "aliases": [
+      "太阳宫",
+      "太阳宫观景平台"
+    ],
+    "n_hard": 1,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "太阳宫、月亮宫外部免费打卡，不强制预约入内。",
+        "also_mentions": [
+          "月亮宫"
+        ],
+        "conflict": false,
+        "source": "corpus/08.txt",
+        "source_sent_idx": 59
+      }
+    ]
+  },
+  "ent:鲜花饼": {
+    "name": "鲜花饼",
+    "poi_id": null,
+    "poi_name": "鲜花饼",
+    "type": "餐饮",
+    "degree": 4,
+    "aliases": [
+      "鲜花饼"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "采购伴手礼，鲜花饼、雕梅、核桃，优先选本地人常去的商超，避开景区溢价店铺。",
+        "also_mentions": [
+          "雕梅"
+        ],
+        "conflict": false,
+        "source": "corpus/08.txt",
+        "source_sent_idx": 73
+      }
+    ]
+  },
+  "ent:同程旅行": {
+    "name": "同程旅行",
+    "poi_id": null,
+    "poi_name": "同程旅行",
+    "type": "住宿",
+    "degree": 1,
+    "aliases": [
+      "同程旅行"
+    ],
+    "n_hard": 3,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "capacity_limit",
+        "hard": true,
+        "value": {
+          "daily_cap": null
+        },
+        "evidence": "扎染项目旺季容易约满，建议提前在同程旅行 APP 上查询开放状态、预约购票，减少现场排队等待，留出更多游玩时间。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/08.txt",
+        "source_sent_idx": 82
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "扎染项目旺季容易约满，建议提前在同程旅行 APP 上查询开放状态、预约购票，减少现场排队等待，留出更多游玩时间。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/08.txt",
+        "source_sent_idx": 82
+      },
+      {
+        "field": "reservation",
+        "hard": true,
+        "value": {},
+        "evidence": "预订的时候，可以打开同程旅行筛选带空调、电热毯的房型，秋冬大理白天暖和，夜里降温明显，保暖很关键。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/09.txt",
+        "source_sent_idx": 101
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "扎染项目旺季容易约满，建议提前在同程旅行 APP 上查询开放状态、预约购票，减少现场排队等待，留出更多游玩时间。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/08.txt",
+        "source_sent_idx": 82
+      }
+    ]
+  },
+  "ent:双廊海景民宿": {
+    "name": "双廊海景民宿",
+    "poi_id": null,
+    "poi_name": "双廊海景民宿",
+    "type": "住宿",
+    "degree": 2,
+    "aliases": [
+      "双廊海景民宿"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "双廊海景民宿风景好，但价格偏高，湖边风大，不建议连续多天住在这里。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/09.txt",
+        "source_sent_idx": 102
+      }
+    ]
+  },
+  "ent:农场": {
+    "name": "农场",
+    "poi_id": null,
+    "poi_name": "农场",
+    "type": "景点",
+    "degree": 12,
+    "aliases": [
+      "农场"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "优势看日落·白族扎染·柴米多农场",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/10.txt",
+        "source_sent_idx": 33
+      }
+    ]
+  },
+  "poi:B0368159U4": {
+    "name": "玉几岛",
+    "poi_id": "B0368159U4",
+    "poi_name": "玉几岛",
+    "type": "景点",
+    "degree": 7,
+    "aliases": [
+      "玉几岛"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "逛主街吃小吃 → 亲子白族扎染（蓝白织物）→ 傍晚玉几岛看日落",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/10.txt",
+        "source_sent_idx": 63
+      }
+    ]
+  },
+  "poi:B0FFGATUMX": {
+    "name": "双鸳溪",
+    "poi_id": "B0FFGATUMX",
+    "poi_name": "双鸳溪",
+    "type": "景点",
+    "degree": 4,
+    "aliases": [
+      "双鸳溪"
+    ],
+    "n_hard": 0,
+    "n_soft": 2,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "唯一需注意：双鸳溪溯溪建议孩子至少2岁以上能站稳，1岁宝宝可以只在溪边玩水。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/10.txt",
+        "source_sent_idx": 96
+      },
+      {
+        "field": "warning",
+        "hard": false,
+        "value": {},
+        "evidence": "唯一需注意：双鸳溪溯溪建议孩子至少2岁以上能站稳，1岁宝宝可以只在溪边玩水。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/10.txt",
+        "source_sent_idx": 96
+      }
+    ]
+  },
+  "ent:大理苍山植物园": {
+    "name": "大理苍山植物园",
+    "poi_id": null,
+    "poi_name": "大理苍山植物园",
+    "type": "景点",
+    "degree": 1,
+    "aliases": [
+      "大理苍山植物园"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "建议增加一天去大理苍山植物园（非本文路线，自选）。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/10.txt",
+        "source_sent_idx": 114
+      }
+    ]
+  },
+  "ent:大草坪": {
+    "name": "大草坪",
+    "poi_id": null,
+    "poi_name": "大草坪",
+    "type": "地点",
+    "degree": 3,
+    "aliases": [
+      "大草坪"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "• 大草坪肆意奔跑、露营野餐、轻休闲遛娃，配套完善、人少景静，轻松享受城市里的自然氧吧。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/11.txt",
+        "source_sent_idx": 55
+      }
+    ]
+  },
+  "ent:悬崖观景台": {
+    "name": "悬崖观景台",
+    "poi_id": null,
+    "poi_name": "悬崖观景台",
+    "type": "景点",
+    "degree": 3,
+    "aliases": [
+      "悬崖观景台"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "• 俯瞰全城与洱海全景，悬崖观景台看橘子海日落，云海晚霞氛围感拉满，亲子拍照超出片。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/11.txt",
+        "source_sent_idx": 107
+      }
+    ]
+  },
+  "poi:B0FFFFPANT": {
+    "name": "严家大院",
+    "poi_id": "B0FFFFPANT",
+    "poi_name": "严家大院博物馆",
+    "type": "景点",
+    "degree": 3,
+    "aliases": [
+      "严家大院"
+    ],
+    "n_hard": 1,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "严家大院门票成人票约",
+              "price": 22.0
+            }
+          ]
+        },
+        "evidence": "严家大院门票成人票约22元，1.2m以下免",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/12.txt",
+        "source_sent_idx": 14
+      }
+    ]
+  },
+  "poi:B03680IDZY": {
+    "name": "海东",
+    "poi_id": "B03680IDZY",
+    "poi_name": "海东镇人民政府",
+    "type": "地点",
+    "degree": 17,
+    "aliases": [
+      "海东"
+    ],
+    "n_hard": 1,
+    "n_soft": 2,
+    "constraints": [
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "花",
+              "price": 5.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "08:30-10:30​ 包车顺时针走海东（停车最友好的点是小普陀旁边停车区，路边划线的别违停），小普陀门票成人约30-50元/1.2m以下通常免，花5元买包鸟粮喂鸥娃尖叫三分钟值了，环海东路崖壁段风景开阔但牵紧手千万别靠近无护栏边缘。",
+        "also_mentions": [
+          "小普陀",
+          "停车区",
+          "小普陀",
+          "环海东路"
+        ],
+        "conflict": false,
+        "source": "corpus/12.txt",
+        "source_sent_idx": 42
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "海东环湖+双廊日落",
+        "also_mentions": [
+          "双廊"
+        ],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 46
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "大理景点绕洱海分布，海东看日落苍山，海西看日出爬苍山。",
+        "also_mentions": [
+          "苍山",
+          "海西",
+          "苍山"
+        ],
+        "conflict": false,
+        "source": "corpus/17.txt",
+        "source_sent_idx": 15
+      }
+    ]
+  },
+  "poi:BZ8LMA004E": {
+    "name": "环海东路",
+    "poi_id": "BZ8LMA004E",
+    "poi_name": "环海东路",
+    "type": "地点",
+    "degree": 12,
+    "aliases": [
+      "环海东路"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "上午沿环海东路到双廊古镇，打卡玉几岛、南诏风情岛；下午在双廊喝咖啡看日落。",
+        "also_mentions": [
+          "双廊古镇",
+          "玉几岛",
+          "南诏风情岛",
+          "双廊"
+        ],
+        "conflict": false,
+        "source": "corpus/14.txt",
+        "source_sent_idx": 31
+      }
+    ]
+  },
+  "poi:BV10466159": {
+    "name": "大理古城人民路",
+    "poi_id": "BV10466159",
+    "poi_name": "人民路(公交站)",
+    "type": "景点",
+    "degree": 5,
+    "aliases": [
+      "古城人民路",
+      "大理古城人民路"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "小吃防坑：古城人民路路边摊的烤乳扇价格虚高（15元/个），建议去喜洲古镇买（5元/个）且味道更地道。",
+        "also_mentions": [
+          "乳扇",
+          "喜洲古镇"
+        ],
+        "conflict": false,
+        "source": "corpus/14.txt",
+        "source_sent_idx": 60
+      }
+    ]
+  },
+  "ent:咖啡馆": {
+    "name": "咖啡馆",
+    "poi_id": null,
+    "poi_name": "咖啡馆",
+    "type": "餐饮",
+    "degree": 4,
+    "aliases": [
+      "咖啡馆"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "💡编辑部结论：躺平不等于不出门，而是把每天的活动半径锁在廊道一段内——睡到自然醒，出门骑20分钟车，找家海边咖啡馆坐一下午，傍晚看苍山日落，7天刚好把龙龛码头、磻溪S湾、海舌公园这几个核心点位走完。",
+        "also_mentions": [
+          "苍山",
+          "龙龛码头",
+          "磻溪S湾",
+          "海舌公园"
+        ],
+        "conflict": false,
+        "source": "corpus/15.txt",
+        "source_sent_idx": 52
+      }
+    ]
+  },
+  "poi:B0FFG9ZF78": {
+    "name": "洱海廊桥",
+    "poi_id": "B0FFG9ZF78",
+    "poi_name": "廊桥",
+    "type": "景点",
+    "degree": 5,
+    "aliases": [
+      "廊桥",
+      "洱海廊桥"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "去洱海廊桥拍照，把前几天没逛够的路段补上，或者干脆在民宿躺一天，傍晚看日落。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/15.txt",
+        "source_sent_idx": 101
+      }
+    ]
+  },
+  "ent:卡口": {
+    "name": "卡口",
+    "poi_id": null,
+    "poi_name": "卡口",
+    "type": "地点",
+    "degree": 2,
+    "aliases": [
+      "卡口"
+    ],
+    "n_hard": 1,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "vehicle_restriction",
+        "hard": true,
+        "value": {},
+        "evidence": "廊道内机动车禁行，古城租的电驴会被卡口拦下，别白花钱。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/15.txt",
+        "source_sent_idx": 115
+      }
+    ]
+  },
+  "ent:东岸": {
+    "name": "东岸",
+    "poi_id": null,
+    "poi_name": "东岸",
+    "type": "地点",
+    "degree": 4,
+    "aliases": [
+      "东岸"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "如果计划看日落，东岸视角更好，但躺平党住西岸的话，在廊道西侧看苍山日落也足够。",
+        "also_mentions": [
+          "西岸",
+          "苍山"
+        ],
+        "conflict": false,
+        "source": "corpus/15.txt",
+        "source_sent_idx": 118
+      }
+    ]
+  },
+  "poi:B0LRFM6QH7": {
+    "name": "绿桃村",
+    "poi_id": "B0LRFM6QH7",
+    "poi_name": "绿桃村8号",
+    "type": "村落",
+    "degree": 7,
+    "aliases": [
+      "绿桃村"
+    ],
+    "n_hard": 0,
+    "n_soft": 2,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "不自驾游客优先选环洱海观光巴士3日通票（98元），住宿推荐选绿桃村、三文笔村等本地村落，打车十几元到热门景点，旺季价格比洱海边民宿便宜一半。",
+        "also_mentions": [
+          "三文笔村",
+          "村落"
+        ],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 27
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "住宿选择：推荐住绿桃村、三文笔村等本地村落，交通不拥堵、打车十几元可达崇圣寺三塔和古城，旺季价格也更实惠——相比双廊海景民宿动辄800元+/晚，村落客栈普遍200-400元/晚。",
+        "also_mentions": [
+          "三文笔村",
+          "村落",
+          "崇圣寺三塔",
+          "双廊海景民宿",
+          "村落客栈"
+        ],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 54
+      }
+    ]
+  },
+  "poi:BV09381691": {
+    "name": "州儿童医院",
+    "poi_id": "BV09381691",
+    "poi_name": "州儿童医院(公交站)",
+    "type": "地点",
+    "degree": 1,
+    "aliases": [
+      "州儿童医院"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "廊道禁止机动车进入，建议从州儿童医院附近的廊道起点出发，沿途人少景美。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 39
+      }
+    ]
+  },
+  "poi:BV11205472": {
+    "name": "海东段",
+    "poi_id": "BV11205472",
+    "poi_name": "海东镇(公交站)",
+    "type": "地点",
+    "degree": 3,
+    "aliases": [
+      "海东段"
+    ],
+    "n_hard": 0,
+    "n_soft": 2,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "唯一短板：海东段文笔村爬坡较多，建议打车跳过。",
+        "also_mentions": [
+          "文笔村"
+        ],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 80
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "唯一短板：海东段一人打车贵，建议拼车或跟巴士。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 88
+      }
+    ]
+  },
+  "poi:B0FFL4IZZT": {
+    "name": "村落",
+    "poi_id": "B0FFL4IZZT",
+    "poi_name": "古村落遗址",
+    "type": "村落",
+    "degree": 1,
+    "aliases": [
+      "村落"
+    ],
+    "n_hard": 1,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "人计：住宿（村落实惠型）",
+              "price": 200.0
+            },
+            {
+              "label": "型）200元/晚×3晚=",
+              "price": 600.0
+            },
+            {
+              "label": "总计约",
+              "price": 1626.0
+            },
+            {
+              "label": "人均",
+              "price": 813.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "按2人计：住宿（村落实惠型）200元/晚×3晚=600元，交通（巴士通票98元/人×2+打车100元=296元），餐饮（30元/顿×8顿=480元），门票（崇圣寺三塔75元/人×2+扎染体验50元/人×2=250元），总计约1626元，人均813元。",
+        "also_mentions": [
+          "餐饮",
+          "崇圣寺三塔"
+        ],
+        "conflict": false,
+        "source": "corpus/16.txt",
+        "source_sent_idx": 97
+      }
+    ]
+  },
+  "ent:才村/龙龛民宿": {
+    "name": "才村/龙龛民宿",
+    "poi_id": null,
+    "poi_name": "才村/龙龛民宿",
+    "type": "住宿",
+    "degree": 2,
+    "aliases": [
+      "才村/龙龛民宿"
+    ],
+    "n_hard": 1,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "民宿+电瓶车——4晚住宿",
+              "price": 1200.0
+            },
+            {
+              "label": "电瓶车",
+              "price": 80.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "才村/龙龛民宿+电瓶车——4晚住宿1200元，电瓶车80元/天跑100公里，含菌子火锅和门票体验",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/17.txt",
+        "source_sent_idx": 55
+      }
+    ]
+  },
+  "ent:餐饮": {
+    "name": "餐饮",
+    "poi_id": null,
+    "poi_name": "餐饮",
+    "type": "餐饮",
+    "degree": 7,
+    "aliases": [
+      "餐饮"
+    ],
+    "n_hard": 1,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "5天4晚人均预算可控制在",
+              "price": 2000.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "2026年实测数据显示，5天4晚人均预算可控制在2000元左右，含住宿、交通、餐饮和门票。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/17.txt",
+        "source_sent_idx": 61
+      }
+    ]
+  },
+  "ent:磻溪村": {
+    "name": "磻溪村",
+    "poi_id": null,
+    "poi_name": "磻溪村",
+    "type": "村落",
+    "degree": 5,
+    "aliases": [
+      "磻溪村"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "环洱海骑行建议租电瓶车，普通自行车20-30元/天，电瓶车50-80元/天可跑100公里，磻溪村、才村码头都有租车点。",
+        "also_mentions": [
+          "才村码头"
+        ],
+        "conflict": false,
+        "source": "corpus/17.txt",
+        "source_sent_idx": 62
+      }
+    ]
+  },
+  "poi:B03680ICRP": {
+    "name": "巍山古城",
+    "poi_id": "B03680ICRP",
+    "poi_name": "巍山古城",
+    "type": "景点",
+    "degree": 15,
+    "aliases": [
+      "巍山",
+      "巍山古城"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "背包客建议巍山古城一日往返，从大理站乘动车20分钟直达，更能感受南诏发源地的原味，游客密度远低于大理古城。",
+        "also_mentions": [
+          "大理站",
+          "南诏",
+          "大理古城"
+        ],
+        "conflict": false,
+        "source": "corpus/17.txt",
+        "source_sent_idx": 88
+      }
+    ]
+  },
+  "poi:B036815O42": {
+    "name": "洗马潭",
+    "poi_id": "B036815O42",
+    "poi_name": "洗马潭索道",
+    "type": "景点",
+    "degree": 2,
+    "aliases": [
+      "洗马潭"
+    ],
+    "n_hard": 0,
+    "n_soft": 2,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "重点对比感通索道（95元）与洗马潭大索道（旺季335元）的取舍，拆解洱海环湖避坑点，并附亲子/情侣/银发族专属方案。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/18.txt",
+        "source_sent_idx": 16
+      },
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "洗马潭大索道旺季335元，直达海拔3920米，风景更壮观但有高反风险，且天气影响开放。",
+        "also_mentions": [],
+        "conflict": false,
+        "source": "corpus/18.txt",
+        "source_sent_idx": 102
+      }
+    ]
+  },
+  "ent:古城民宿": {
+    "name": "古城民宿",
+    "poi_id": null,
+    "poi_name": "古城民宿",
+    "type": "住宿",
+    "degree": 1,
+    "aliases": [
+      "古城民宿"
+    ],
+    "n_hard": 0,
+    "n_soft": 1,
+    "constraints": [
+      {
+        "field": "best_time",
+        "hard": false,
+        "value": {},
+        "evidence": "高铁/飞机抵达→入住古城民宿→傍晚逛人民路、洋人街→登五华楼（门票5元）看日落→晚餐吃白族酸辣鱼（人均50元）",
+        "also_mentions": [
+          "人民路",
+          "洋人街",
+          "五华楼",
+          "白族酸辣鱼"
+        ],
+        "conflict": false,
+        "source": "corpus/18.txt",
+        "source_sent_idx": 42
+      }
+    ]
+  },
+  "ent:双廊民宿": {
+    "name": "双廊民宿",
+    "poi_id": null,
+    "poi_name": "双廊民宿",
+    "type": "住宿",
+    "degree": 6,
+    "aliases": [
+      "双廊民宿"
+    ],
+    "n_hard": 1,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "其中住宿占大头（600-",
+              "price": 1200.0
+            },
+            {
+              "label": "城/双廊民宿均价150-",
+              "price": 300.0
+            },
+            {
+              "label": "门票+索道约500-",
+              "price": 700.0
+            },
+            {
+              "label": "交通300-",
+              "price": 500.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "非决胜点，但直接算账： 7天6晚人均总预算约2500-3200元，其中住宿占大头（600-1200元，古城/双廊民宿均价150-300元/晚），门票+索道约500-700元，交通300-500元，餐饮500-800元。",
+        "also_mentions": [
+          "餐饮"
+        ],
+        "conflict": false,
+        "source": "corpus/18.txt",
+        "source_sent_idx": 73
+      }
+    ]
+  },
+  "poi:B0FFG2BUZP": {
+    "name": "珍珑棋局",
+    "poi_id": "B0FFG2BUZP",
+    "poi_name": "珍珑棋局",
+    "type": "景点",
+    "degree": 3,
+    "aliases": [
+      "珍珑棋局"
+    ],
+    "n_hard": 1,
+    "n_soft": 0,
+    "constraints": [
+      {
+        "field": "ticket",
+        "hard": true,
+        "value": {
+          "items": [
+            {
+              "label": "感通索道",
+              "price": 95.0
+            }
+          ],
+          "weak_attribution": true
+        },
+        "evidence": "感通索道95元（含门票），从山脚到半山腰，适合带老人孩子、时间紧张的人，可游览珍珑棋局、清碧溪。",
+        "also_mentions": [
+          "清碧溪"
+        ],
+        "conflict": false,
+        "source": "corpus/18.txt",
+        "source_sent_idx": 101
+      }
+    ]
+  }
+}

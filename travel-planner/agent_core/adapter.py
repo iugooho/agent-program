@@ -226,6 +226,62 @@ def _hotel_options(days: list[dict[str, Any]]) -> list[dict[str, Any]]:
     return out
 
 
+def _selected_hotel(days: list[dict[str, Any]]) -> str:
+    """多晚可能换宿：只报第一家会误导，按夜数拼成「古城店 2 晚 / 喜洲店 1 晚」。"""
+    order: list[str] = []
+    counts: dict[str, int] = {}
+    for day in days:
+        name = str((day.get("hotel") or {}).get("name") or "").strip()
+        if not name:
+            continue
+        if name not in counts:
+            order.append(name)
+            counts[name] = 0
+        counts[name] += 1
+    if not order:
+        return ""
+    if len(order) == 1:
+        return order[0]
+    return " / ".join(f"{name} {counts[name]} 晚" for name in order)
+
+
+def session_name(requirements: dict[str, Any] | None,
+                 destinations: list[Any] | None = None) -> str:
+    """拼会话名：出发地_目的地_天数_人数_预算_风格，缺项跳过。
+
+    例：成都_西安_4天_2人_5000_美食。
+    为什么在 agent 侧拼：出发地、预算口径、风格这三样只有 requirements 里有，
+    Java 侧拿到的成稿只到"目的地/天数/人数"，拼不全。
+    """
+    req = requirements or {}
+    origin = str(req.get("origin") or "").strip().removesuffix("市")
+    dests = [str(x).strip().removesuffix("市") for x in (destinations or req.get("destinations") or [])
+             if str(x).strip()]
+    # 出发地不算目的地，避免"成都-成都"
+    dests = [d for d in dict.fromkeys(dests) if d != origin]
+    parts: list[str] = []
+    if origin:
+        parts.append(origin)
+    if dests:
+        parts.append("-".join(dests))
+    days = int(_num(req.get("days")))
+    if days > 0:
+        parts.append(f"{days}天")
+    people = int(_num(req.get("people")))
+    if people > 0:
+        parts.append(f"{people}人")
+    budget = int(_num(req.get("budget")))
+    if budget > 0:
+        parts.append(str(budget))
+    # 风格：travel_type 是具体玩法（亲子/美食/摄影…）才用，默认的"自由行"这类空词退回节奏
+    style = str(req.get("travel_type") or "").strip()
+    if style in ("", "自由行", "跟团", "其他", "未知"):
+        style = str(req.get("pace") or "").strip()
+    if style:
+        parts.append(style)
+    return "_".join(parts)[:60]
+
+
 def to_itinerary(draft: dict[str, Any] | None, review: dict[str, Any] | None = None,
                  requirements: dict[str, Any] | None = None) -> dict[str, Any]:
     """v2 的 draft(+requirements/review) → 前端 Itinerary。空稿返回 {}。"""
@@ -242,6 +298,9 @@ def to_itinerary(draft: dict[str, Any] | None, review: dict[str, Any] | None = N
 
     return {
         "title": str(draft.get("title") or ""),
+        # 会话列表要的名字：出发地_目的地_天数_人数_预算_风格（Java 落库后回写 conversations.title）
+        "session_name": session_name(requirements, destinations),
+        "origin": str(requirements.get("origin") or ""),
         "destination": "、".join(str(x) for x in destinations),
         "days_count": int(requirements.get("days") or len(days)),
         "people": int(requirements.get("people") or 1),
@@ -265,7 +324,7 @@ def to_itinerary(draft: dict[str, Any] | None, review: dict[str, Any] | None = N
         "legs": legs,
         "route_cities": [str(x) for x in destinations],
         "hotel_options": _hotel_options(draft.get("days") or []),
-        "selected_hotel": str((((draft.get("days") or [{}])[0].get("hotel") or {}).get("name")) or ""),
+        "selected_hotel": _selected_hotel(draft.get("days") or []),
         "hotel_note": "住宿价格为查询日参考价，节假日可能上浮，请以可免费取消的房型为准。",
         "sources": [{"text": str(x)} for x in (draft.get("sources") or [])],
         "total_cost": _num(draft.get("total_cost")),

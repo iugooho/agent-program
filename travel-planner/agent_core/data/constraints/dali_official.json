@@ -1,0 +1,308 @@
+{
+  "generated_at": "2026-12-03T12:39:02",
+  "sources": {
+    "dali-fgw-sentong-2025": {
+      "url": "https://www.yndali.gov.cn/dlsrmzf/c106727/pc/content/1983766513792946176/content_1983766513792946176.html",
+      "title": "大理市发展和改革局关于大理苍山感通索道票价调整的批复",
+      "issuer": "大理市发展和改革局",
+      "site": "大理市人民政府",
+      "tier": "gov",
+      "doc_no": "市发改发〔2025〕6号",
+      "publish": "2025-07-25",
+      "note": "价格主管部门的正式批复，索道票价以此为准；执行日期为公示满一个月后"
+    },
+    "dali-santa-price-table-2019": {
+      "url": "https://www.dalisanta.com/content/read/95.html",
+      "title": "2019年大理旅游集团景区价格表",
+      "issuer": "大理旅游集团（景区官网发布）",
+      "site": "崇圣寺三塔文化旅游区官网",
+      "tier": "operator_archive",
+      "doc_no": "",
+      "publish": "2019-08-20",
+      "note": "运营方挂牌价表，但发布于 2019 年且为图片表格，只作历史参照；与政府批复冲突时以政府为准"
+    },
+    "dali-airport-shuttle-2026": {
+      "url": "http://news.qq.com/rain/a/20261003A0A25C00",
+      "title": "公共交通游大理，超全攻略（机场巴士线路/票价/时刻）",
+      "issuer": "大理市融媒体中心（综合大理机场、大理公交等官方信息）",
+      "site": "腾讯新闻·大理市融媒体中心官方账号",
+      "tier": "official_media",
+      "doc_no": "",
+      "publish": "2026-10-03",
+      "note": "官方账号汇总的机场巴士信息，含 2026-10 当期优惠；优惠期与班次可能调整，行前需电话核实"
+    },
+    "ynairport-dali-service": {
+      "url": "https://www.ynairport.com/cndali/index.jhtml",
+      "title": "大理机场基本服务承诺书",
+      "issuer": "云南机场集团有限责任公司",
+      "site": "云南机场集团",
+      "tier": "operator",
+      "doc_no": "",
+      "publish": "",
+      "note": "机场方服务承诺，用于办票截止时间这类硬时限"
+    }
+  },
+  "items": [
+    {
+      "target": "苍山感通索道",
+      "aliases": [
+        "感通索道",
+        "苍山感通索道"
+      ],
+      "field": "cable_fare",
+      "value": {
+        "one_way": 65,
+        "round_trip": 100,
+        "currency": "CNY",
+        "unit": "人次",
+        "child_policy": "1.2 米以下免费；1.2-1.4 米单程 35、往返 50",
+        "concession": "现役军人、残疾人、70 周岁及以上八折"
+      },
+      "hard": true,
+      "source_id": "dali-fgw-sentong-2025",
+      "source_url": "https://www.yndali.gov.cn/dlsrmzf/c106727/pc/content/1983766513792946176/content_1983766513792946176.html",
+      "issuer": "大理市发展和改革局",
+      "site": "大理市人民政府",
+      "tier": "gov",
+      "doc_no": "市发改发〔2025〕6号",
+      "publish": "2025-07-25",
+      "quote": "单程票价65元/人次，全程（往返）票价100元/人次",
+      "verified": "auto",
+      "stale": false,
+      "superseded_by": "",
+      "needs_review": false
+    },
+    {
+      "target": "苍山洗马潭索道",
+      "aliases": [
+        "洗马潭索道"
+      ],
+      "field": "cable_fare",
+      "value": {
+        "round_trip": 335,
+        "includes": [
+          "天龙八部城",
+          "苍山地质公园",
+          "往返电瓶车"
+        ],
+        "currency": "CNY",
+        "unit": "人次"
+      },
+      "hard": true,
+      "source_id": "dali-santa-price-table-2019",
+      "source_url": "https://www.dalisanta.com/content/read/95.html",
+      "issuer": "大理旅游集团（景区官网发布）",
+      "site": "崇圣寺三塔文化旅游区官网",
+      "tier": "operator_archive",
+      "doc_no": "",
+      "publish": "2019-08-20",
+      "quote": "2019年大理旅游集团景区价格表",
+      "verified": "manual_table",
+      "stale": true,
+      "superseded_by": "",
+      "needs_review": true
+    },
+    {
+      "target": "苍山感通索道",
+      "aliases": [
+        "感通索道"
+      ],
+      "field": "cable_fare",
+      "value": {
+        "round_trip": 115,
+        "includes": [
+          "苍山地质公园门票"
+        ],
+        "currency": "CNY",
+        "unit": "人次",
+        "note": "2019 挂牌价，含地质公园门票；2025 年批复调整为单索道单程 65、往返 100，地质公园门票另计"
+      },
+      "hard": true,
+      "source_id": "dali-santa-price-table-2019",
+      "source_url": "https://www.dalisanta.com/content/read/95.html",
+      "issuer": "大理旅游集团（景区官网发布）",
+      "site": "崇圣寺三塔文化旅游区官网",
+      "tier": "operator_archive",
+      "doc_no": "",
+      "publish": "2019-08-20",
+      "quote": "2019年大理旅游集团景区价格表",
+      "verified": "manual_table",
+      "stale": true,
+      "superseded_by": "dali-fgw-sentong-2025",
+      "needs_review": true
+    },
+    {
+      "target": "崇圣寺三塔文化旅游区",
+      "aliases": [
+        "崇圣寺三塔",
+        "三塔"
+      ],
+      "field": "ticket",
+      "value": {
+        "items": [
+          {
+            "label": "门票",
+            "price": 75
+          },
+          {
+            "label": "门票+往返景区电瓶车",
+            "price": 110
+          }
+        ],
+        "currency": "CNY",
+        "unit": "人"
+      },
+      "hard": true,
+      "source_id": "dali-santa-price-table-2019",
+      "source_url": "https://www.dalisanta.com/content/read/95.html",
+      "issuer": "大理旅游集团（景区官网发布）",
+      "site": "崇圣寺三塔文化旅游区官网",
+      "tier": "operator_archive",
+      "doc_no": "",
+      "publish": "2019-08-20",
+      "quote": "2019年大理旅游集团景区价格表",
+      "verified": "manual_table",
+      "stale": true,
+      "superseded_by": "",
+      "needs_review": true
+    },
+    {
+      "target": "洱海大游船",
+      "aliases": [
+        "洱海游船",
+        "洱海大游船"
+      ],
+      "field": "ticket",
+      "value": {
+        "items": [
+          {
+            "label": "船票",
+            "price": 142
+          }
+        ],
+        "currency": "CNY",
+        "unit": "人"
+      },
+      "hard": true,
+      "source_id": "dali-santa-price-table-2019",
+      "source_url": "https://www.dalisanta.com/content/read/95.html",
+      "issuer": "大理旅游集团（景区官网发布）",
+      "site": "崇圣寺三塔文化旅游区官网",
+      "tier": "operator_archive",
+      "doc_no": "",
+      "publish": "2019-08-20",
+      "quote": "2019年大理旅游集团景区价格表",
+      "verified": "manual_table",
+      "stale": true,
+      "superseded_by": "",
+      "needs_review": true
+    },
+    {
+      "target": "大理机场",
+      "aliases": [
+        "大理机场",
+        "凤仪机场"
+      ],
+      "field": "shuttle_schedule",
+      "value": {
+        "routes": [
+          {
+            "from": "风花雪月酒店候机楼（古城东门）",
+            "to": "大理机场",
+            "price": 20,
+            "list_price": 25,
+            "discount": "8 折（2026-10 公告口径）",
+            "minutes": 90,
+            "departures": [
+              "07:00",
+              "08:00",
+              "09:00",
+              "10:00",
+              "12:00",
+              "14:00",
+              "16:00",
+              "18:00"
+            ],
+            "departures_verified": "manual_image"
+          },
+          {
+            "from": "大理港候机楼（下关）",
+            "to": "大理机场",
+            "price": 12,
+            "list_price": 15,
+            "discount": "8 折（2026-10 公告口径）",
+            "minutes": 40
+          },
+          {
+            "from": "大理机场",
+            "to": "大理站",
+            "price": 15,
+            "note": "航班落地后发车，末班随最后一班航班结束"
+          },
+          {
+            "from": "大理机场",
+            "to": "大理古城南门",
+            "price": 25
+          }
+        ],
+        "note": "古城线发车时刻与下关线班次在公告附图中，正文未列出，已标 departures_verified=manual_image，需人工核对图片"
+      },
+      "hard": true,
+      "source_id": "dali-airport-shuttle-2026",
+      "source_url": "http://news.qq.com/rain/a/20261003A0A25C00",
+      "issuer": "大理市融媒体中心（综合大理机场、大理公交等官方信息）",
+      "site": "腾讯新闻·大理市融媒体中心官方账号",
+      "tier": "official_media",
+      "doc_no": "",
+      "publish": "2026-10-03",
+      "quote": "大理机场➜大理古城南门：25元/人。",
+      "verified": "auto",
+      "stale": false,
+      "superseded_by": "",
+      "needs_review": false
+    },
+    {
+      "target": "大理机场",
+      "aliases": [
+        "大理机场",
+        "凤仪机场"
+      ],
+      "field": "checkin_deadline",
+      "value": {
+        "open_minutes_before": 90,
+        "close_minutes_before": 30
+      },
+      "hard": true,
+      "source_id": "ynairport-dali-service",
+      "source_url": "https://www.ynairport.com/cndali/index.jhtml",
+      "issuer": "云南机场集团有限责任公司",
+      "site": "云南机场集团",
+      "tier": "operator",
+      "doc_no": "",
+      "publish": "",
+      "quote": "前 90 分钟开始办理",
+      "verified": "auto",
+      "stale": false,
+      "superseded_by": "",
+      "needs_review": false
+    }
+  ],
+  "dropped": [],
+  "stats": {
+    "items": 7,
+    "dropped": 0,
+    "by_field": {
+      "cable_fare": 3,
+      "ticket": 2,
+      "shuttle_schedule": 1,
+      "checkin_deadline": 1
+    },
+    "by_tier": {
+      "gov": 1,
+      "operator_archive": 4,
+      "official_media": 1,
+      "operator": 1
+    },
+    "needs_review": 4
+  }
+}

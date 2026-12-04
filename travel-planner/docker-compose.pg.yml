@@ -1,0 +1,42 @@
+# TripStar 的 PostgreSQL（知识图谱 + LangGraph 存档）容器版。
+#
+# 端口刻意对齐原来的本地安装（5434），所以代码和 .env 一行都不用改：
+#   agent  -> postgresql://postgres@127.0.0.1:5434/tripstar_checkpoint
+#   java   -> jdbc:postgresql://127.0.0.1:5434/tripstar_kg
+#
+# 用法（在 travel-planner 目录下）：
+#   docker compose -f docker-compose.pg.yml up -d      # 起
+#   docker compose -f docker-compose.pg.yml logs -f    # 看日志
+#   docker compose -f docker-compose.pg.yml down       # 停（保留数据卷）
+#   docker compose -f docker-compose.pg.yml down -v    # 停并删数据（慎用）
+#
+# 注意：宿主机上原来的本地 PG 必须先停掉，否则 5434 端口冲突。
+
+services:
+  postgres:
+    image: postgres:${PG_IMAGE_TAG:-19}
+    container_name: tripstar-pg
+    environment:
+      POSTGRES_USER: ${PG_USER:-postgres}
+      # 与本地安装保持一致：trust 认证、无密码，所以原连接串不用改。
+      # 端口只绑 127.0.0.1，不接受外部访问；上线请改回 scram-sha-256 并设密码。
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: ${PG_DB:-tripstar_kg}
+      TZ: Asia/Shanghai
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "127.0.0.1:${PG_PORT:-5434}:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      # 只有数据目录为空（首次启动）时才会执行这里的建库脚本
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+volumes:
+  pg-data:
+    name: tripstar-pg-data

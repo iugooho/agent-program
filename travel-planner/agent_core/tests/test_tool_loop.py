@@ -66,7 +66,7 @@ def test_tool_loop_executes_tool_then_answers(monkeypatch):
     monkeypatch.setattr(
         tool_loop_module,
         "execute_tool",
-        lambda name, args: seen.append((name, args)) or json.dumps({"best": {"duration_min": 41}}),
+        lambda name, args, budget=None: seen.append((name, args)) or json.dumps({"best": {"duration_min": 41}}),
     )
 
     answer, trace, _calls = tool_loop_module.run_tool_loop("sys", "从宽窄巷子怎么去春熙路")
@@ -88,7 +88,7 @@ def test_tool_loop_stops_at_round_limit(monkeypatch):
         tool_calls=[{"name": "geocode_place", "args": {"name": "春熙路"}, "id": "c"}],
     )
     _patch_llm(monkeypatch, [loop_call, loop_call, loop_call])
-    monkeypatch.setattr(tool_loop_module, "execute_tool", lambda name, args: "{}")
+    monkeypatch.setattr(tool_loop_module, "execute_tool", lambda name, args, budget=None: "{}")
     monkeypatch.setattr(
         tool_loop_module, "chat_text", lambda system, user, **_: "已按已有数据作答。"
     )
@@ -148,10 +148,12 @@ def fake_amap_ready(monkeypatch):
 def test_prime_writes_measured_leg_and_local_leg_uses_it(fake_amap_ready):
     hotel = (104.0556, 30.6634)
     first = {"location": (104.0812, 30.6578)}
-    traces = local_route.prime_local_legs([hotel, first["location"]], "成都", people=2)
+    traces = local_route.prime_local_legs(
+        [hotel, first["location"]], "成都", people=2, travel_type="公共交通"
+    )
 
     assert traces and "地铁2号线" in traces[0]
-    leg = local_leg(hotel, first, 2, "自由行")
+    leg = local_leg(hotel, first, 2, "公共交通")
     assert leg["minutes"] == 28
     assert leg["cost"] == 4.0  # 票价 2 元 × 2 人
     assert "高德实测" in leg["text"]
@@ -163,14 +165,16 @@ def test_prime_skips_when_disabled(monkeypatch):
     monkeypatch.setattr(local_route, "settings", SimpleNamespace(precise_route_enabled=False, has_amap=True))
     local_route._CACHE.clear()
 
-    traces = local_route.prime_local_legs([(104.0556, 30.6634), (104.0812, 30.6578)], "成都")
+    traces = local_route.prime_local_legs(
+        [(104.0556, 30.6634), (104.0812, 30.6578)], "成都", travel_type="公共交通"
+    )
     assert traces == []
     assert client.transit_calls == 0
 
 
 def test_prime_skips_short_distance(fake_amap_ready):
     a, b = (104.0556, 30.6634), (104.0558, 30.6636)  # 约 30 m，走路就到
-    assert local_route.prime_local_legs([a, b], "成都") == []
+    assert local_route.prime_local_legs([a, b], "成都", travel_type="公共交通") == []
     assert fake_amap_ready.transit_calls == 0
 
 
@@ -179,3 +183,21 @@ def test_local_leg_falls_back_to_estimate():
     leg = local_leg(a, {"location": b}, 2, "自由行")
     assert "高德实测" not in leg["text"]
     assert leg["minutes"] > 0
+
+
+def test_lookup_ignores_measured_leg_of_another_mode():
+    """公交实测不能套到自驾上——不然 10 公里自驾会被写成「步行 136 分钟」。"""
+    local_route._CACHE.clear()
+    a, b = (104.0, 30.6), (104.05, 30.65)
+    local_route._CACHE[("104.0000,30.6000", "104.0500,30.6500")] = {
+        "km": 7.0,
+        "minutes": 136,
+        "cost": 0.0,
+        "mode": "transit",
+        "text": "地铁/公交，约 136 分钟（高德实测）",
+    }
+    assert local_route.lookup(a, b, "自驾") is None
+    assert local_route.lookup(a, b, "包车") is None
+    assert local_route.lookup(a, b, "公共交通")["minutes"] == 136
+    # 出行方式未知时也别乱用，交给几何估算
+    assert local_route.lookup(a, b, "")["minutes"] == 136

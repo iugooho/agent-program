@@ -120,6 +120,9 @@ def render_markdown(itinerary: dict[str, Any], review: dict[str, Any] | None = N
         else:
             lines.append(f"- **天气**：{weather or '天气预报未获取'}")
         lines.append("")
+        if itinerary.get("framework") and not d.get("activities"):
+            lines.append("- 待补充：境外景点、开放时间与餐厅需接入当地数据源后自动排点，当前仅确定城市与日期。")
+            lines.append("")
         for period in ("上午", "下午", "晚上"):
             acts = [a for a in d.get("activities", []) if a.get("period") == period]
             if not acts:
@@ -142,6 +145,8 @@ def render_markdown(itinerary: dict[str, Any], review: dict[str, Any] | None = N
                 lines.append(f"  - 门票：{fee_text}" + (f"　|　{'；'.join(extra)}" if extra else ""))
                 if act.get("tips"):
                     lines.append(f"  - 提示：{act['tips']}")
+                for warning in act.get("schedule_warnings") or []:
+                    lines.append(f"  - 排期提醒：{warning}")
             lines.append("")
         meals = d.get("meals") or []
         if meals:
@@ -238,6 +243,15 @@ def render_markdown(itinerary: dict[str, Any], review: dict[str, Any] | None = N
         lines.append("")
         for item in itinerary["packing"]:
             lines.append(f"- {item}")
+        lines.append("")
+    cross_border = itinerary.get("cross_border") or {}
+    if cross_border.get("countries"):
+        lines.append("### 跨境提示")
+        lines.append("")
+        lines.append(f"- **目的地**：{'、'.join(cross_border['countries'])}")
+        for fact in cross_border.get("facts") or []:
+            lines.append(f"- {fact}")
+        lines.append("- 签证、入境与检疫政策请以该国驻华使领馆或移民局官网为准，本行程不作签证结论。")
         lines.append("")
     if itinerary.get("pitfalls"):
         lines.append("### 避坑提示")

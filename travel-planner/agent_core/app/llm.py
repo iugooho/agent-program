@@ -32,9 +32,49 @@ def get_llm(temperature: float = 0.3, max_tokens: int = 4096) -> ChatOpenAI:
             temperature=temperature,
             max_tokens=max_tokens,
             timeout=settings.request_timeout,
-            max_retries=2,
+            # 重试只在这一层做：SDK 自己再重试 2 次，叠上下面 3 次尝试就是最多 9 次请求，
+            # 余额不足/鉴权失败时会把一次失败放大成十几秒的等待。
+            max_retries=0,
         )
     return _llm_cache[key]
+
+
+# 这些状态码重试没有意义：余额不足、鉴权失败、参数错，重试只烧时间和配额。
+_NO_RETRY_STATUS = {400, 401, 402, 403, 404, 422}
+_NO_RETRY_HINTS = (
+    "insufficient balance",
+    "invalid_api_key",
+    "incorrect api key",
+    "authentication",
+    "no credit",
+)
+
+
+def _status_of(exc: Exception) -> int | None:
+    """从 SDK 异常里挖 HTTP 状态码，拿不到就返回 None（按可重试处理）。"""
+    for holder in (exc, getattr(exc, "response", None), getattr(exc, "body", None)):
+        code = getattr(holder, "status_code", None)
+        if isinstance(code, int):
+            return code
+    return None
+
+
+def retryable(exc: Exception) -> bool:
+    """判断这次失败值不值得再试一次。
+
+    真实事故：DeepSeek 余额耗尽（402）时，旧实现每个节点都要撞 9 次请求 + 退避，
+    一次规划从 40s 拖到 86s，而且最终仍然是降级结果——重试纯属给自己加延迟。
+    """
+    code = _status_of(exc)
+    if code in _NO_RETRY_STATUS:
+        return False
+    text = str(exc).lower()
+    if any(hint in text for hint in _NO_RETRY_HINTS):
+        return False
+    if isinstance(exc, LLMError) and "返回空内容" in str(exc):
+        # 空内容多半是偶发截断，值得再要一次
+        return True
+    return True
 
 
 def _content_to_text(content: Any) -> str:
@@ -68,6 +108,10 @@ def chat_text(
             return text
         except Exception as exc:  # noqa: BLE001
             last_error = exc
+            if not retryable(exc):
+                # 不可重试的失败立刻抛出：调用方本来就有一条"降级到规则"的路，
+                # 让它早点走，比在这里陪着退避更快也更诚实。
+                raise LLMError(f"大模型调用失败（不可重试）：{exc}") from exc
             if attempt < 2:
                 time.sleep(1.5 * (attempt + 1) + 1)
     raise LLMError(f"大模型调用失败（已重试 3 次）：{last_error}") from last_error

@@ -1,0 +1,28 @@
+[project]
+name = "triplanner-agent-core"
+version = "0.1.0"
+description = "TripStar 智能体服务：LangGraph 编排 + 高德/12306 工具 + 事件流外壳"
+requires-python = ">=3.11"
+# 运行依赖以 requirements.txt 为准（含版本上下限），这里只声明元信息，
+# 避免两处版本约束打架；镜像与 CI 都按 requirements*.txt 安装。
+dependencies = []
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+# data/ 是运行时数据（含 json 与本地 sqlite），outputs/ 是产物，都不该被 lint 拖慢
+extend-exclude = ["data", "outputs", ".cache", ".venv"]
+
+[tool.ruff.lint]
+# 只卡"真错误"这一层：语法/未定义名/未使用导入/导入顺序。
+# 不启用 E501 等风格规则——存量代码行长口径不统一，一次性改会淹掉真正的 diff。
+select = ["E9", "F", "I"]
+
+[tool.ruff.lint.isort]
+# 与既有代码习惯一致：标准库、第三方、本项目
+known-first-party = ["app"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+# 用例全部离线（monkeypatch 回放固定报文），不依赖 DEEPSEEK_API_KEY / AMAP_API_KEY
+addopts = "-q"

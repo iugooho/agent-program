@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import math
 import re
 from datetime import date as date_cls
 from typing import Any
@@ -11,7 +10,7 @@ import httpx
 
 from app.config import ESTIMATE, settings
 from app.tools.train import best_train
-from app.utils.geo import haversine_km, parse_location
+from app.utils.geo import haversine_km
 
 
 def _price_range(center: float, spread: float = 0.18) -> tuple[float, float]:

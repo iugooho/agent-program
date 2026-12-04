@@ -1,0 +1,74 @@
+# 数据库编排：MySQL（业务库）+ PostgreSQL（知识图谱 / LangGraph 存档）。
+#
+# 目标是把原来装在宿主机上的两个数据库都搬到容器里，代码和连接串基本不用改：
+#   MySQL  127.0.0.1:3307  ->  容器内 3306（宿主机原有 3306 实例可保留做对照，互不抢占）
+#   PG     127.0.0.1:5434  ->  容器内 5432（端口沿用原本地安装，agent/后端零改动）
+#
+# 用法（在 travel-planner 目录下）：
+#   docker compose -f docker-compose.db.yml up -d            # 起两个库
+#   docker compose -f docker-compose.db.yml up -d mysql      # 只起 MySQL
+#   docker compose -f docker-compose.db.yml ps               # 看状态
+#   docker compose -f docker-compose.db.yml logs -f mysql    # 看日志
+#   docker compose -f docker-compose.db.yml stop             # 停（保留数据卷）
+#   docker compose -f docker-compose.db.yml down -v          # 停并删数据（慎用）
+#
+# 库与账号（与宿主机旧实例保持一致，方便直接切换）：
+#   MySQL : user=travel / password=1234，库 travel（TripStar）、travel_tp（TripPlanner）
+#   PG    : user=postgres / trust 无密码，库 tripstar_kg、tripstar_checkpoint、tp_checkpoint
+#
+# 数据卷：mysql-data / pg-data（pg-data 沿用已有卷名 tripstar-pg-data，升级不会丢知识图谱）
+
+services:
+  mysql:
+    image: mysql:${MYSQL_IMAGE_TAG:-8.0}
+    container_name: tripstar-mysql
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-travelplanner-root}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-travel}
+      MYSQL_USER: ${MYSQL_USER:-travel}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-1234}
+      TZ: Asia/Shanghai
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+      - --default-time-zone=+08:00
+    ports:
+      # 只绑回环，避免局域网直连数据库
+      - "127.0.0.1:${MYSQL_PORT:-3307}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      # 仅首次初始化（数据目录为空）执行：建 travel_tp 库并授权给 travel 用户
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:${PG_IMAGE_TAG:-19}
+    container_name: tripstar-pg
+    environment:
+      POSTGRES_USER: ${PG_USER:-postgres}
+      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_DB: ${PG_DB:-tripstar_kg}
+      TZ: Asia/Shanghai
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "127.0.0.1:${PG_PORT:-5434}:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    restart: unless-stopped
+
+volumes:
+  mysql-data:
+    name: tripstar-mysql-data
+  pg-data:
+    name: tripstar-pg-data

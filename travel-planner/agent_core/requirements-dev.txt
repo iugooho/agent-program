@@ -3,3 +3,5 @@
 -r requirements.txt
 
 pytest>=8.0.0
+# 静态检查：规则集在 pyproject.toml 的 [tool.ruff.lint] 里，只卡真错误那一层
+ruff>=0.6.0

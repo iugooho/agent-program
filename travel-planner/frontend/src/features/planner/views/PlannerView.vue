@@ -16,6 +16,7 @@ import type { EditItem, PlanningSession } from '../api'
 import { copyText, downloadText, safeName, toMarkdown, toPlainText } from '../export'
 import { openRunEvents, type RunEventStream } from '../events'
 import { track } from '@/telemetry/track'
+import MarkdownText from '@/components/common/MarkdownText.vue'
 import {
   agentTitle,
   type ClarifyQuestion,
@@ -201,18 +202,26 @@ async function openSession(session: PlanningSession) {
   activeThreadId.value = session.threadId
   draft.value = ''
 
+  let history: Awaited<ReturnType<typeof fetchPlanningHistory>> | null = null
   try {
-    const history = await fetchPlanningHistory(session.tripId)
-    if (history.conversationId !== 0) {
-      for (const item of history.messages) {
-        const role: MessageRole = item.role === 'USER' ? 'user' : 'assistant'
-        const message = pushMessage(role, 'text', item.content)
-        if (item.status === 'FAILED') {
-          message.kind = 'error'
-        }
+    history = await fetchPlanningHistory(session.tripId)
+  } catch (error) {
+    sessionError.value = describeError(error)
+  }
+
+  if (history && history.conversationId !== 0) {
+    for (const item of history.messages) {
+      const role: MessageRole = item.role === 'USER' ? 'user' : 'assistant'
+      const message = pushMessage(role, 'text', item.content)
+      if (item.status === 'FAILED') {
+        message.kind = 'error'
       }
-      if (history.latestRunId) {
-        runId.value = history.latestRunId
+    }
+    // 成稿是一次性附加物：agent 侧 run 已随服务重启失效（404）时只丢成稿，
+    // 聊天记录照常展示，不能因为拉不到成稿就把整条会话判成错误。
+    if (history.latestRunId) {
+      runId.value = history.latestRunId
+      try {
         const result = await fetchItinerary(session.tripId, history.latestRunId)
         if (result.itinerary) {
           const card = pushMessage('assistant', 'itinerary')
@@ -220,10 +229,11 @@ async function openSession(session: PlanningSession) {
           itineraryMessageId.value = card.id
           phase.value = 'completed'
         }
+      } catch {
+        runId.value = ''
+        pushMessage('assistant', 'text', '这条会话的成稿已经过期（agent 服务重启后旧 run 不再保留），只能看聊天记录。')
       }
     }
-  } catch (error) {
-    sessionError.value = describeError(error)
   }
 
   if (messages.value.length === 0) {
@@ -977,7 +987,7 @@ onBeforeUnmount(closeStream)
         <button type="button" class="link" @click="resetChat">＋ 新对话</button>
       </div>
       <p v-if="sessionError" class="sessions-error">{{ sessionError }}</p>
-      <p v-else-if="sessionsLoading && sessions.length === 0" class="sessions-empty">加载中…</p>
+      <p v-if="sessionsLoading && sessions.length === 0" class="sessions-empty">加载中…</p>
       <p v-else-if="sessions.length === 0" class="sessions-empty">
         还没有历史会话，问一句就有一条。
       </p>
@@ -1025,7 +1035,7 @@ onBeforeUnmount(closeStream)
         >
           <span class="avatar">{{ message.role === 'user' ? '我' : 'AI' }}</span>
           <div class="bubble" :class="{ 'bubble--error': message.kind === 'error' }">
-            <p v-if="message.text" class="text">{{ message.text }}</p>
+            <MarkdownText v-if="message.text" class="text" :content="message.text" />
 
             <!-- 进度：一条消息持续更新，历史轮次读快照 -->
             <div v-if="message.kind === 'progress'" class="progress" data-testid="progress">
@@ -1770,7 +1780,8 @@ onBeforeUnmount(closeStream)
   margin: 0;
   font-size: 14px;
   line-height: 1.75;
-  white-space: pre-wrap;
+  /* 换行由 renderMarkdown 生成的 <p>/<br> 表达，这里保留 pre-wrap 会多出空行 */
+  white-space: normal;
 }
 
 .bubble .text + .clarify,

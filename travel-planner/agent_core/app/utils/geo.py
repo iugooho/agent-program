@@ -93,7 +93,6 @@ def two_opt(order: list[dict[str, Any]], start: Point | None) -> list[dict[str, 
     """2-opt 局部优化，消除明显交叉路线。"""
     if len(order) < 4:
         return order
-    points = [start] + [it.get("location") for it in order] if start else [it.get("location") for it in order]
 
     def total(seq: list[dict[str, Any]]) -> float:
         pts = ([start] if start else []) + [it.get("location") for it in seq]

@@ -19,6 +19,7 @@ def digest(draft: dict[str, Any], with_requirements: bool = True) -> dict[str, A
     if not draft:
         return {}
     days = []
+    total_days = len(draft.get("days") or [])
     for d in draft.get("days", []):
         days.append(
             {
@@ -35,20 +36,46 @@ def digest(draft: dict[str, Any], with_requirements: bool = True) -> dict[str, A
                         "period": a.get("period"),
                         "cost": a.get("cost"),
                         "address": a.get("address"),
+                        # 给坐标：质检看不到坐标时只能凭店名/路名猜片区，
+                        # 会把"小宁邑1号"的客栈判成在古城，凭空生成一条"折返 20 公里"的 P0
+                        "location": a.get("location"),
                     }
                     for a in d.get("activities", [])
                 ],
                 "meals": [
-                    {"slot": m.get("slot"), "name": m.get("name"), "cost": m.get("avg_cost")}
+                    {
+                        "slot": m.get("slot"),
+                        "name": m.get("name"),
+                        # 口径必须写清：cost 是这一顿全桌合计，人均另给。
+                        # 原来只给合并后的数，质检就把「2 人共 120」读成「人均 120 偏高」。
+                        "人均": m.get("unit_cost"),
+                        "小计": m.get("avg_cost"),
+                    }
                     for m in d.get("meals", [])
                 ],
-                "hotel": (d.get("hotel") or {}).get("name"),
+                # 住宿要给到地址与坐标：只给店名，质检会拿店名猜位置
+                # （"北风摩旅驿站"被当成古城店，判"当天折返 20 公里回古城"）
+                "hotel": (
+                    {
+                        "name": (d.get("hotel") or {}).get("name"),
+                        "address": (d.get("hotel") or {}).get("address"),
+                        "location": (d.get("hotel") or {}).get("location"),
+                        "reason": (d.get("hotel") or {}).get("reason"),
+                    }
+                    if (d.get("hotel") or {}).get("name")
+                    else ("返程日不住宿" if d.get("day") == total_days else "")
+                ),
                 "day_cost": d.get("day_cost"),
             }
         )
     payload = {
         "title": draft.get("title"),
         "summary": draft.get("summary"),
+        # 金额口径写在最前面，避免质检把全队合计读成人均再判「偏高」
+        "party": {
+            "people": (draft.get("requirements") or {}).get("people") or 1,
+            "note": "activities.cost、meals.小计、day_cost、total_cost 都是全队合计；人均看 meals.人均",
+        },
         "days": days,
         "total_cost": draft.get("total_cost"),
         "budget": draft.get("budget"),
@@ -87,6 +114,8 @@ def day_span_minutes(day: dict[str, Any]) -> int:
     starts: list[int] = []
     ends: list[int] = []
     for act in day.get("activities", []):
+        if act.get("kind") == "meal":
+            continue  # 吃饭不算行程强度，否则一顿 19:30 的晚饭会把全天判成「10 小时偏紧」
         text = str(act.get("time") or "")
         if "-" not in text:
             continue

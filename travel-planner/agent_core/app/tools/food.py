@@ -6,7 +6,6 @@ from typing import Any
 
 from app.utils.geo import haversine_km
 
-
 SPICY_MARKERS = ("川菜", "湘菜", "火锅", "麻辣", "串串", "烧烤", "干锅", "江湖菜", "辛")
 VEG_MARKERS = ("素", "斋", "蔬", "轻食", "沙拉")
 HALAL_MARKERS = ("清真", "回民", "兰州拉面", "牛肉面")

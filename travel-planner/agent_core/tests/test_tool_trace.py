@@ -18,8 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
 import app.agents.tool_loop as tool_loop_module  # noqa: E402
-from app import trace_channel  # noqa: E402
 from app import engine as engine_module  # noqa: E402
+from app import trace_channel  # noqa: E402
 from app.engine import TripPlannerEngine  # noqa: E402
 
 
@@ -73,7 +73,7 @@ def test_tool_loop_returns_call_payloads(monkeypatch):
     monkeypatch.setattr(
         tool_loop_module, "get_llm", lambda **_: _FakeLLM([weather, route, weather, AIMessage(content="好了")])
     )
-    monkeypatch.setattr(tool_loop_module, "execute_tool", lambda name, args: "{}")
+    monkeypatch.setattr(tool_loop_module, "execute_tool", lambda name, args, budget=None: "{}")
 
     answer, trace, calls = tool_loop_module.run_tool_loop("sys", "问两遍天气再走路", max_rounds=4)
 

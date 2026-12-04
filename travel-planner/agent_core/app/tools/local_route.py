@@ -39,12 +39,38 @@ def _key(point: Any) -> str:
     return f"{loc[0]:.4f},{loc[1]:.4f}"
 
 
-def lookup(origin: Any, destination: Any) -> dict[str, Any] | None:
-    """查实测段（origin/destination 可为 'lng,lat' 字符串或 (lng, lat) 元组）。"""
+def _mode_of(travel_type: str) -> str:
+    """把用户的出行方式归成能查哪条高德接口。
+
+    之前不分方式，一律先查公交、查不到再查步行，于是「自驾 10 公里」被写成
+    「步行约 136 分钟」、「包车去海东」被写成「地铁/公交 144 分钟」，
+    时间轴被撑成一天 11 小时，交通费还只算了 5 块钱。
+    """
+    text = str(travel_type or "")
+    if any(k in text for k in ("公交", "地铁", "巴士", "公共交通")):
+        return "transit"
+    if any(k in text for k in ("步行", "徒步", "骑行", "自行车")):
+        return "walking"
+    if any(k in text for k in ("自驾", "包车", "租车", "打车", "出租")):
+        return "driving"
+    return ""
+
+
+def lookup(origin: Any, destination: Any, travel_type: str = "") -> dict[str, Any] | None:
+    """查实测段（origin/destination 可为 'lng,lat' 字符串或 (lng, lat) 元组）。
+
+    方式对不上就不复用：同一段坐标可能先被公交行程查过，直接套到自驾行程上会算错时间与费用。
+    """
     a, b = _key(origin), _key(destination)
     if not a or not b:
         return None
-    return _CACHE.get((a, b))
+    cached = _CACHE.get((a, b))
+    if not cached:
+        return None
+    mode = _mode_of(travel_type)
+    if mode and cached.get("mode") and mode != cached["mode"]:
+        return None
+    return cached
 
 
 def _transit_text(route: dict[str, Any]) -> tuple[str, int, float]:
@@ -66,10 +92,34 @@ def _walk_text(route: dict[str, Any]) -> tuple[str, int, float]:
     return f"步行约 {minutes} 分钟（{km:.1f} km）", minutes, 0.0
 
 
-def prime_local_legs(points: list[Any], city_name: str, people: int = 2) -> list[str]:
-    """为相邻两点预取实测交通，写入缓存。返回可供 trace 展示的说明行。"""
+def _drive_text(route: dict[str, Any], travel_type: str) -> tuple[str, int, float]:
+    best = route.get("best") or {}
+    minutes = int(best.get("duration_min") or 0)
+    km = float(best.get("distance_km") or 0)
+    text = str(travel_type or "")
+    if "包车" in text:
+        cost = 2.2 * km
+    elif "自驾" in text or "租车" in text:
+        cost = 0.75 * km
+    else:
+        cost = 10 + 2.6 * km
+    return f"驾车约 {minutes} 分钟（{km:.1f} km，约 ¥{cost:.0f}）", minutes, round(cost, 0)
+
+
+def prime_local_legs(
+    points: list[Any], city_name: str, people: int = 2, travel_type: str = ""
+) -> list[str]:
+    """为相邻两点预取实测交通，写入缓存。返回可供 trace 展示的说明行。
+
+    按出行方式查对应接口：自驾/包车查驾车、公共交通查公交、步行/骑行查步行。
+    方式不明（跟团、空值）时干脆不查——用几何估算比用错方式的数据更接近真相。
+    """
     traces: list[str] = []
     if not settings.precise_route_enabled or not settings.has_amap:
+        return traces
+
+    mode = _mode_of(travel_type)
+    if not mode:
         return traces
 
     reset_budget()
@@ -91,30 +141,34 @@ def prime_local_legs(points: list[Any], city_name: str, people: int = 2) -> list
             continue
         try:
             amap = amap or get_amap()
-            city_code = city_code or amap.citycode(city_name)
-            if not city_code:
-                break
             origin, destination = format_location(start), format_location(end)
-            transit = amap.transit_v5(origin, destination, city_code)
-            if transit:
+            if mode == "transit":
+                city_code = city_code or amap.citycode(city_name)
+                if not city_code:
+                    break
+                transit = amap.transit_v5(origin, destination, city_code)
+                if not transit:
+                    continue
                 text, minutes, fare = _transit_text(transit)
-                _CACHE[key] = {
-                    "km": km,
-                    "minutes": minutes,
-                    "cost": round(fare * max(1, people), 0),
-                    "text": f"{text}（高德实测）",
-                }
-            else:
+                cost = round(fare * max(1, people), 0)
+            elif mode == "walking":
                 walking = amap.walking_v5(origin, destination)
                 if not walking:
                     continue
                 text, minutes, _ = _walk_text(walking)
-                _CACHE[key] = {
-                    "km": km,
-                    "minutes": minutes,
-                    "cost": 0.0,
-                    "text": f"{text}（高德实测）",
-                }
+                cost = 0.0
+            else:
+                driving = amap.driving_v5(origin, destination)
+                if not driving:
+                    continue
+                text, minutes, cost = _drive_text(driving, travel_type)
+            _CACHE[key] = {
+                "km": km,
+                "minutes": minutes,
+                "cost": cost,
+                "mode": mode,
+                "text": f"{text}（高德实测）",
+            }
             _state["calls"] += 1
             per_day += 1
             traces.append(f"[route] 实测一段：{_CACHE[key]['text']}")

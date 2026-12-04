@@ -163,7 +163,15 @@ public class AgentGatewayClient {
                 throw new BusinessException(ErrorCode.AGENT_SERVICE_UNREACHABLE, "智能体服务返回空响应");
             }
             return payload;
-        } catch (RestClientResponseException | ResourceAccessException exception) {
+        } catch (RestClientResponseException response) {
+            // run 还在澄清/编排中时 agent 用 404 + code=no_itinerary 表示"这份 run 还没有成稿"，
+            // 这不是接口错误：上层拿到 itinerary=null 就只展示聊天记录，不该报"run 不存在"。
+            if (response.getStatusCode().value() == HttpStatus.NOT_FOUND.value()
+                    && response.getResponseBodyAsString().contains("no_itinerary")) {
+                return new ItineraryPayload(runId, "no_itinerary", null, "", null);
+            }
+            throw translate(response);
+        } catch (ResourceAccessException exception) {
             throw translate(exception);
         }
     }

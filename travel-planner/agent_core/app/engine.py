@@ -12,10 +12,11 @@ from pathlib import Path
 from typing import Any
 
 from langchain_core.messages import HumanMessage
-from langgraph.checkpoint.memory import InMemorySaver
 from rich.console import Console
 from rich.text import Text
 
+from app import memory
+from app.checkpoint import get_checkpointer
 from app.config import settings
 from app.graph import build_graph
 from app.llm import chat_text
@@ -23,12 +24,15 @@ from app.prompts import SMALLTALK_SYSTEM, smalltalk_prompt
 from app.storage.db import db
 from app.tools.export import export_all, safe_filename
 
-
 ADJUST_HINTS = (
     "改", "换", "加", "减", "删", "去掉", "不要", "别", "调整", "重新", "安排", "优化",
     "预算", "住", "吃", "多住", "少", "便宜", "贵", "省", "轻松", "慢", "紧凑", "一天", "两天",
 )
-QUESTION_HINTS = ("吗", "?", "？", "怎么", "如何", "多少", "几点", "能不能", "可以", "有没有", "推荐", "值得", "需要", "要不要", "在哪")
+QUESTION_HINTS = (
+    "吗", "?", "？", "怎么", "如何", "多少", "几点", "能不能", "可以", "有没有", "推荐", "值得",
+    "需要", "要不要", "在哪", "什么时候", "什么季节", "几月", "哪个月", "为什么", "哪里", "哪家",
+    "哪些", "咋",
+)
 
 # ---------------------------------------------------------------- 闲聊识别
 # 天数/晚数（含中文数字，覆盖"加一天丽江"这类调整指令）
@@ -58,14 +62,14 @@ _THANKS_RE = re.compile(r"谢谢|感谢|多谢|辛苦了")
 _BYE_RE = re.compile(r"再见|拜拜|\bbye\b", re.I)
 
 _GREETING_REPLY = (
-    "你好，我是小风，这个终端里的旅行规划助手。\n"
-    "想去哪、几天、几个人、预算多少，一句话告诉我，我就把行程排出来。"
+    "在的，我是小风，智旅的行程助手。\n"
+    "想聊哪儿、什么时候去、想省心还是想玩透，随便说；等你要真排一版行程了，再给我出发地、天数和预算就行。"
 )
 _THANKS_REPLY = "不客气，随时喊我。行程想改就直接说，比如「加一天丽江」或「换一家近景区的酒店」。"
 _BYE_REPLY = "路上注意安全。行程单可以随时 /export 导出，要重新规划就 /new 开一段新的。"
 _FALLBACK_REPLY = (
-    "我是小风，你的旅行规划助手，负责把「去哪、几天、几人、预算」变成可以直接出发的行程。\n"
-    "把出发地和目的地告诉我，配上天数、人数、预算，我就能开始排。"
+    "我在，智旅的行程助手小风。可以问我某个城市值不值得去、什么时候去合适、大概几天够用；\n"
+    "想直接要一版行程，就把出发地、目的地、天数、人数和预算告诉我。"
 )
 
 
@@ -85,8 +89,36 @@ def _place_names() -> tuple[str, ...]:
     return tuple(n for n in names if n)
 
 
+# 纯知识问句：问某地"有什么景点/值不值得去"，不带行程参数（天数、预算、出发地），
+# 这类问题直接查知识库作答，不该进规划去追问"玩几天"。
+_PLACE_LOOKUP_WORDS = (
+    "有什么景点", "有哪些景点", "什么景点", "哪些景点", "有什么好玩", "有哪些好玩",
+    "好玩的地方", "有什么地方", "哪些地方", "值得去", "必去", "著名景点", "标志性景点",
+    "景点推荐", "5a", "五a",
+)
+# 带这些词就是规划/改稿需求，哪怕句子里夹着"有什么景点"也按规划走
+_PLAN_SIGNALS = (
+    "行程", "攻略", "规划", "安排", "帮我排", "预算", "出发", "机票", "高铁", "动车",
+    "酒店", "民宿", "住宿", "住", "人均", "多少钱", "几天",
+)
+# 说了人数就是在排行程（"北京有什么景点，2个人"），不是单纯问清单
+_PEOPLE_SPAN = re.compile(r"\d+\s*个?\s*人|[一二两三四五六七八九十]\s*(?:个)?\s*人")
+
+
+def looks_like_place_lookup(text: str) -> bool:
+    """识别"北京有什么景点"这类纯知识问句（没有天数/预算等行程参数）。"""
+    t = (text or "").strip()
+    if not t or len(t) > 40:
+        return False
+    low = t.lower()
+    if not any(word in low for word in _PLACE_LOOKUP_WORDS):
+        return False
+    if _DAY_SPAN.search(t) or _PEOPLE_SPAN.search(t) or any(word in t for word in _PLAN_SIGNALS):
+        return False
+    return any(name in t for name in _place_names())
+
+
 def has_travel_signal(text: str) -> bool:
-    """判断这句话是否在讲旅行需求（而不是闲聊）。"""
     t = (text or "").strip()
     if not t:
         return False
@@ -107,7 +139,34 @@ def looks_like_smalltalk(text: str) -> bool:
         return False
     if _SMALLTALK_RE.search(t):
         return True
-    return len(t) <= 8
+    # 极短句才算闲聊，而且得"不带问题"：否则"成都天气怎么样"这种短问题
+    # 会被当成闲聊，回一句"报天数人数"就答非所问了
+    if len(t) <= 8:
+        if any(word in t for word in QUESTION_HINTS):
+            return False
+        if any(name in t for name in _place_names()):
+            return False
+        return True
+    return False
+
+
+def looks_like_consult(text: str) -> bool:
+    """
+    咨询类问句：有疑问词，但没给"天数/人数/预算"这些硬参数。
+
+    典型：「成都天气怎么样」「故宫门票多少钱」「西安值得去吗」。
+    这类应该直接答，不该进规划去追问"玩几天"。
+    """
+    t = (text or "").strip()
+    if not t or len(t) > 60:
+        return False
+    if not any(word in t for word in QUESTION_HINTS):
+        return False
+    if _DAY_SPAN.search(t) or _PEOPLE_SPAN.search(t):
+        return False
+    if "预算" in t or "人均" in t:
+        return False
+    return True
 
 
 def _static_reply(text: str) -> str:
@@ -122,13 +181,22 @@ def _static_reply(text: str) -> str:
 
 
 class TripPlannerEngine:
-    def __init__(self, thread_id: str | None = None, echo: bool = True) -> None:
-        self.checkpointer = InMemorySaver()
+    def __init__(
+        self,
+        thread_id: str | None = None,
+        echo: bool = True,
+        checkpointer: Any | None = None,
+        user_id: str = "",
+    ) -> None:
+        # 默认取进程级单例（PG 或内存），保证同一 thread 换引擎也读到同一份存档；
+        # 测试/终端模式下可以直接注入一个 InMemorySaver
+        self.checkpointer = checkpointer if checkpointer is not None else get_checkpointer()
         self.graph = build_graph(self.checkpointer)
         stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
         self.base_thread = thread_id or f"trip-{stamp}"
         self.thread_id = self.base_thread
         self.echo = echo
+        self.user_id = user_id
         self.console = Console()
         self._trip_seq = 1
         # 给 HTTP 外壳挂事件回调：每进出一个节点就吐一条；终端模式下留空
@@ -149,9 +217,10 @@ class TripPlannerEngine:
         return self.thread_id
 
     # ------------------------------------------------------------------ 执行
-    def _run(self, payload: dict[str, Any]) -> dict[str, Any]:
+    def _run(self, payload: Any) -> dict[str, Any]:
         nodes: list[str] = []
         rounds: dict[str, int] = {}
+        interrupted: Any = None
         # stream_mode="updates" 每吐一个 chunk 就代表一个节点跑完了，
         # 所以"这个节点的耗时"= 本 chunk 到达 - 上一个 chunk 到达（首个节点从上一次开始算）
         last_arrived = time.perf_counter()
@@ -159,6 +228,11 @@ class TripPlannerEngine:
             for chunk in self.graph.stream(payload, self._config(), stream_mode="updates"):
                 arrived = time.perf_counter()
                 for node, update in chunk.items():
+                    # interrupt() 不是节点产出，而是一个特殊 chunk：
+                    # 图停在这里等 Command(resume=...)，不能当成"节点跑完了"去发事件
+                    if node == "__interrupt__":
+                        interrupted = update
+                        continue
                     nodes.append(node)
                     rounds[node] = rounds.get(node, 0) + 1
                     if self.on_event:
@@ -191,13 +265,31 @@ class TripPlannerEngine:
             raise
 
         state = self.snapshot()
-        if "finalize" in nodes:
+        if interrupted:
+            # 挂起信息回给外壳：server 据此报 awaiting，前端弹追问卡；
+            # 答案回来后走 resume()，图从 interrupt 那一行继续，不用重跑 intake 之前的东西
+            pending = [
+                getattr(item, "value", None) if not isinstance(item, dict) else item
+                for item in (interrupted if isinstance(interrupted, (list, tuple)) else [interrupted])
+            ]
+            state = dict(state)
+            state["interrupted"] = True
+            state["pending"] = [p for p in pending if p]
+        elif "finalize" in nodes:
             state = self._persist(state)
+        query = payload.get("query") if isinstance(payload, dict) else ""
+        intent = payload.get("intent") if isinstance(payload, dict) else "resume"
         try:
-            db.log_inquiry(self.thread_id, str(payload.get("intent") or ""), str(payload.get("query") or ""))
+            db.log_inquiry(self.thread_id, str(intent or ""), str(query or ""))
         except Exception:
             pass
         return state
+
+    def resume(self, answers: Any) -> dict[str, Any]:
+        """从 interrupt 处继续：答案直接交回 clarify 节点，不重跑整条流水线。"""
+        from langgraph.types import Command
+
+        return self._run(Command(resume=answers))
 
     def _result_of(self, update: Any, round_no: int, seconds: float) -> dict[str, Any]:
         """把一个节点的产出压成轨迹字段：状态、耗时、输出指纹和可读摘要。"""
@@ -236,6 +328,14 @@ class TripPlannerEngine:
                 self.console.print(Text(f"[export] 导出失败：{exc}", style="yellow"))
         saved_path = exports.get("md", "")
         try:
+            learned = memory.learn(
+                self.user_id, self.thread_id, state.get("requirements") or {}
+            )
+        except Exception:  # noqa: BLE001 - 记忆学习失败不影响交付
+            learned = []
+        if learned and self.echo:
+            self.console.print(Text(f"[memory] 记住：{'、'.join(learned)}", style="dim"))
+        try:
             db.save_itinerary(
                 state.get("draft") or {},
                 state.get("requirements") or {},
@@ -267,8 +367,13 @@ class TripPlannerEngine:
         state = self.snapshot()
 
         if intent == "auto":
-            if not state.get("draft"):
-                intent = "plan"
+            if looks_like_place_lookup(text):
+                # "北京有什么景点"：查知识库直接答，进规划只会被追问天数/人数
+                intent = "ask"
+            elif not state.get("draft"):
+                # 还没有底稿也不能一律当规划：一句"成都天气怎么样"会被逼着报天数人数，
+                # 所以先看是不是一个"只要答案"的问题
+                intent = "ask" if looks_like_consult(text) else "plan"
             elif self._looks_like_adjust(text):
                 intent = "adjust"
             elif self._looks_like_question(text):
@@ -281,9 +386,18 @@ class TripPlannerEngine:
             "messages": [HumanMessage(content=text)],
             "intent": intent,
             "trace": [],
+            # 每轮开始清掉上一轮的失败标记：否则 supervisor 一进图就看到旧 error，
+            # 会把用户这次的正常指令也当成"上次挂了"直接终止
+            "error": "",
+            "error_agent": "",
         }
 
         if intent == "plan":
+            # 首轮规划才读长期记忆：调整类指令是在改底稿，套历史偏好会把用户的改动盖掉
+            try:
+                memories = memory.load(self.user_id) if self.user_id else []
+            except Exception:  # noqa: BLE001 - 记忆读不到就当没有，不影响出稿
+                memories = []
             payload.update(
                 {
                     "requirements": None,
@@ -297,6 +411,7 @@ class TripPlannerEngine:
                     "saved_path": "",
                     "exports": [],
                     "adjust_done": False,
+                    "memory_items": memories,
                 }
             )
         elif intent == "ask":
@@ -328,9 +443,10 @@ class TripPlannerEngine:
         return "还没有生成行程"
 
     def _smalltalk(self, text: str) -> dict[str, Any]:
-        static = _static_reply(text)
-        if static:
-            return {"intent": "smalltalk", "answer": static, "trace": ["[小风] 闲聊（预置话术）"]}
+        # 感谢、告别这种一句话就能回的，用预置话术，省一次调用也不容易跑偏
+        if _THANKS_RE.search(text) or _BYE_RE.search(text):
+            return {"intent": "smalltalk", "answer": _static_reply(text), "trace": ["[小风] 闲聊（预置话术）"]}
+        # 问候交给模型：固定成"报天数人数"的开场白太像表单说明
         try:
             reply = chat_text(
                 SMALLTALK_SYSTEM,
@@ -340,9 +456,10 @@ class TripPlannerEngine:
             )
             return {"intent": "smalltalk", "answer": reply, "trace": ["[小风] 闲聊回复"]}
         except Exception as exc:  # noqa: BLE001
+            static = _static_reply(text) or _FALLBACK_REPLY
             return {
                 "intent": "smalltalk",
-                "answer": _FALLBACK_REPLY,
+                "answer": static,
                 "trace": [f"[小风] 大模型不可用，用预置话术：{exc}"],
             }
 

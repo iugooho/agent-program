@@ -38,10 +38,18 @@ class Settings:
     # 内网令牌：Java 后端用 X-Internal-Token 调本服务，两边必须一致
     # 变量名与后端的 APP_AGENT_INTERNAL_TOKEN 对齐，部署时只配一处即可
     agent_internal_token: str = os.getenv("APP_AGENT_INTERNAL_TOKEN", "dev-internal-token")
+    # Java 后端地址：知识图谱命中回传走它的 /internal/v1/knowledge/hits。
+    # 关掉开关就不回传（离线跑评测时用），失败一律静默，不能影响出稿。
+    backend_base_url: str = os.getenv("APP_BACKEND_BASE_URL", "http://127.0.0.1:8080")
+    kg_report_enabled: bool = os.getenv("APP_KG_REPORT_ENABLED", "true").lower() in ("1", "true", "yes")
     # 运行
     default_origin: str = os.getenv("DEFAULT_ORIGIN", "成都")
     max_revisions: int = int(os.getenv("MAX_REVISIONS", "2"))
     request_timeout: float = float(os.getenv("REQUEST_TIMEOUT", "25"))
+    # 工具治理：一次工具循环最多调几次、单个结果回灌给模型前最多留多少字。
+    # 超预算不是报错，而是让模型"拿现有数据先答"，否则它会一直换参数重试。
+    max_tool_calls_per_run: int = int(os.getenv("MAX_TOOL_CALLS_PER_RUN", "40"))
+    max_tool_result_chars: int = int(os.getenv("MAX_TOOL_RESULT_CHARS", "6000"))
     # 市内交通是否用高德路径 2.0 实测覆盖估算（关掉则全部走纯几何估算）
     precise_route_enabled: bool = os.getenv("PRECISE_LOCAL_ROUTE", "1").strip().lower() not in (
         "0",
