@@ -15,6 +15,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /** 验证智能体在模型不可用时仍能完成完整规划闭环。 */
+@SuppressWarnings("deprecation")
 class TravelAgentServiceTest {
 
     @Test

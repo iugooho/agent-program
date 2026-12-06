@@ -1,10 +1,13 @@
 package com.travelagent.travelplanner.itinerary.api;
 
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.travelagent.travelplanner.auth.infrastructure.security.AuthenticatedUser;
+import com.travelagent.travelplanner.auth.infrastructure.security.AuthenticatedUserProvider;
 import com.travelagent.travelplanner.itinerary.application.TravelAgentService;
 import com.travelagent.travelplanner.itinerary.application.TravelAgentService.PlanningResult;
 import com.travelagent.travelplanner.itinerary.application.TravelPlanService;
@@ -12,18 +15,13 @@ import com.travelagent.travelplanner.itinerary.domain.BudgetSummary;
 import com.travelagent.travelplanner.itinerary.domain.DayPlan;
 import com.travelagent.travelplanner.itinerary.domain.Itinerary;
 import com.travelagent.travelplanner.itinerary.domain.ItineraryItem;
-import com.travelagent.travelplanner.itinerary.domain.TripRequest;
 import com.travelagent.travelplanner.itinerary.domain.SavedTravelPlan;
-import com.travelagent.travelplanner.auth.infrastructure.security.AuthenticatedUser;
-import com.travelagent.travelplanner.auth.infrastructure.security.AuthenticatedUserProvider;
+import com.travelagent.travelplanner.itinerary.domain.TripRequest;
 import com.travelagent.travelplanner.support.WebMvcSecurityTestSupport;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.context.SecurityContextHolder;
-import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,13 +29,17 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 /** 旅行规划接口的 MockMvc 测试。 */
 @WebMvcTest(TripController.class)
 @AutoConfigureMockMvc(addFilters = false)
 @Import(AuthenticatedUserProvider.class)
+@SuppressWarnings("deprecation")
 class TripControllerTest extends WebMvcSecurityTestSupport {
 
     @Autowired
@@ -50,8 +52,9 @@ class TripControllerTest extends WebMvcSecurityTestSupport {
     private TravelPlanService travelPlanService;
 
     @Test
-    @DisplayName("POST /api/v1/trips/plan 返回结构化行程")
-    void plansTrip() throws Exception {
+    @DisplayName("旧版 POST /api/v1/trips/plan 在兼容期内仍可用")
+    @SuppressWarnings("deprecation")
+    void supportsDeprecatedPlanningEndpoint() throws Exception {
         PlanningResult result = result();
         when(travelAgentService.plan("去杭州玩一天")).thenReturn(result);
         when(travelPlanService.save(7, result))
@@ -77,13 +80,15 @@ class TripControllerTest extends WebMvcSecurityTestSupport {
     }
 
     @Test
-    @DisplayName("空需求返回统一参数错误响应")
-    void rejectsBlankMessage() throws Exception {
-        mockMvc.perform(post("/api/v1/trips/plan")
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"message\":\"\"}"))
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(1000));
+    @DisplayName("GET /api/v1/trips 查询当前用户可见历史计划")
+    void listsVisiblePlans() throws Exception {
+        when(travelPlanService.findVisible(7L)).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/trips").with(authenticationPostProcessor()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data").isArray())
+                .andExpect(jsonPath("$.data").isEmpty());
     }
 
     private PlanningResult result() {

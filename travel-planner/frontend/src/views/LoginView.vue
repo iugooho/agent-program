@@ -66,7 +66,7 @@ async function submit(): Promise<void> {
       await auth.loginWithEmailCode(form.email, form.emailCode)
     }
     // 默认落点跟着权限走：没有行程查看权限就回首页，免得刚登录就被判 403。
-    const fallback = auth.can('trip.read') ? '/trips' : '/'
+    const fallback = auth.can('trip.read') ? '/planner' : '/'
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : fallback
     await router.replace(redirect)
   } catch (error: unknown) {

@@ -45,6 +45,43 @@ services:
       retries: 20
     restart: unless-stopped
 
+  # LangGraph 状态与 SSE 订阅在进程内，固定单实例、单 worker；不要 scale 这个服务。
+  agent-core:
+    build:
+      context: ./agent_core
+    environment:
+      TZ: Asia/Shanghai
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: ${APP_AGENT_DEEPSEEK_BASE_URL:-https://api.deepseek.com/v1}
+      DEEPSEEK_MODEL: ${APP_AGENT_DEEPSEEK_MODEL:-deepseek-chat}
+      AMAP_API_KEY: ${AMAP_API_KEY:-}
+      APP_AGENT_INTERNAL_TOKEN: ${APP_AGENT_INTERNAL_TOKEN:-dev-internal-token}
+      APP_AGENT_DB_PATH: /app/state/trip_planner.db
+      APP_AGENT_CACHE_DIR: /app/cache
+      APP_AGENT_OUTPUT_DIR: /app/outputs
+      APP_BACKEND_BASE_URL: http://backend:8080
+      DEFAULT_ORIGIN: ${APP_AGENT_DEFAULT_ORIGIN:-成都}
+      MAX_REVISIONS: ${APP_AGENT_MAX_REVISIONS:-2}
+      REQUEST_TIMEOUT: ${APP_AGENT_REQUEST_TIMEOUT:-25}
+      PRECISE_LOCAL_ROUTE: ${APP_AGENT_PRECISE_LOCAL_ROUTE:-1}
+    volumes:
+      - agent-state:/app/state
+      - agent-cache:/app/cache
+      - agent-outputs:/app/outputs
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/healthz', timeout=3)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+      start_period: 30s
+    restart: unless-stopped
+
   backend:
     build:
       context: ./backend
@@ -60,6 +97,13 @@ services:
       APP_REDIS_PASSWORD: ${REDIS_PASSWORD:-travelplanner-redis}
       APP_EMAIL_MODE: local
       APP_PROFILE_AVATAR_DIR: /app/uploads/avatars
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
+      DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-v4-flash}
+      SPRING_AI_MODEL_CHAT: ${SPRING_AI_MODEL_CHAT:-none}
+      AMAP_API_KEY: ${AMAP_API_KEY:-}
+      APP_AGENT_BASE_URL: http://agent-core:8100
+      APP_AGENT_INTERNAL_TOKEN: ${APP_AGENT_INTERNAL_TOKEN:-dev-internal-token}
       APP_BOOTSTRAP_ADMIN_ENABLED: "true"
       APP_BOOTSTRAP_ADMIN_USERNAME: ${APP_BOOTSTRAP_ADMIN_USERNAME:-admin}
       APP_BOOTSTRAP_ADMIN_PASSWORD: ${APP_BOOTSTRAP_ADMIN_PASSWORD:-Admin123456}
@@ -76,6 +120,8 @@ services:
       mysql:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      agent-core:
         condition: service_healthy
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/api/v1/health || exit 1"]
@@ -165,4 +211,7 @@ volumes:
   mysql-data:
   redis-data:
   avatar-data:
+  agent-state:
+  agent-cache:
+  agent-outputs:
   kafka-data:

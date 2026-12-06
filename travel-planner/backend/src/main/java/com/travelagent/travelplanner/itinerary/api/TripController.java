@@ -18,10 +18,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 旅行规划智能体接口。 */
+/** 历史旅行计划查询接口；新的行程生成统一走异步智能体接口。 */
 @RestController
 @RequestMapping("/api/v1/trips")
-@Tag(name = "旅行规划", description = "将自然语言旅行需求转换为经过规则校验的行程")
+@Tag(name = "历史旅行计划", description = "查询和删除旧版同步规划生成的历史计划")
+@SuppressWarnings("deprecation")
 public class TripController {
 
     private final TravelAgentService travelAgentService;
@@ -31,7 +32,7 @@ public class TripController {
     /**
      * 创建接口。
      *
-     * @param travelAgentService 旅行规划服务
+     * @param travelAgentService 旧版同步规划服务
      * @param travelPlanService 旅行计划服务
      * @param currentUserProvider 当前用户提供器
      */
@@ -44,10 +45,21 @@ public class TripController {
         this.currentUserProvider = currentUserProvider;
     }
 
-    /** 同步生成一份旅行计划。 */
+    /**
+     * 旧版同步生成接口。
+     *
+     * @param request 旅行需求
+     * @return 结构化旅行计划
+     * @deprecated 请改用 `/api/v1/trips/{tripId}/generate` 的异步智能体链路
+     */
+    @Deprecated(forRemoval = true)
     @PostMapping("/plan")
     @PreAuthorize("hasAuthority('trip.create')")
-    @Operation(summary = "生成旅行计划", description = "模型解析需求，工具补充实时事实，Java 校验预算和时间")
+    @Operation(
+            summary = "生成旅行计划（已废弃）",
+            description = "旧版同步链路，仅保留兼容；新前端统一使用 agent_core 异步规划",
+            deprecated = true)
+    @SuppressWarnings("deprecation")
     public ApiResponse<TripPlanResponse> plan(
             @Valid @RequestBody TripPlanRequest request) {
         var result = travelAgentService.plan(request.message());

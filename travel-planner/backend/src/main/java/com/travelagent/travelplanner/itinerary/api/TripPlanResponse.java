@@ -11,6 +11,7 @@ import io.swagger.v3.oas.annotations.media.Schema;
  * @param mode 生成模式
  * @param savedPlanId 保存后的计划主键
  */
+@SuppressWarnings("deprecation")
 public record TripPlanResponse(
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) TripRequestResponse request,
         @Schema(requiredMode = Schema.RequiredMode.REQUIRED) ItineraryResponse itinerary,

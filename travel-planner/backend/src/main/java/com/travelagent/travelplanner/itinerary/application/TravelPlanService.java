@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /** 持久化旅行计划并执行资源数据权限。 */
 @Service
+@SuppressWarnings("deprecation")
 public class TravelPlanService {
 
     private final TravelPlanRepository repository;
@@ -37,12 +38,14 @@ public class TravelPlanService {
     }
 
     /**
-     * 保存规划结果。
+     * 保存旧版同步规划结果。
      *
      * @param userId 当前用户主键
      * @param result 规划结果
      * @return 保存后的计划
+     * @deprecated 旧版同步入口仅保留兼容周期，新的规划结果由异步智能体链路写入。
      */
+    @Deprecated(forRemoval = true)
     @Transactional
     public SavedTravelPlan save(long userId, PlanningResult result) {
         try {

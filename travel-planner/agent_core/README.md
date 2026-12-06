@@ -32,8 +32,6 @@ python main.py
 
 Windows 也可以直接双击 `run.bat` 进入交互模式。
 
----
-
 ## 二、终端命令
 
 | 命令 | 作用 |
@@ -291,8 +289,8 @@ python main.py -q "成都出发，去云南5天4晚，两个人，预算8000，�
 
 ## 八、容器化
 
-镜像定义在 `Dockerfile`：`python:3.12-slim` + 只装 `requirements.txt`（pytest / ruff 这类开发依赖
-不进镜像）+ 非 root 用户（uid 10001）+ 内置 `HEALTHCHECK` 打 `/healthz`。
+镜像定义在 `Dockerfile`：`python:3.12-slim-bookworm` + 中文字体 + 只装 `requirements.txt`
+（pytest / ruff 这类开发依赖不进镜像）+ 非 root 用户（uid 10001）+ 内置 `HEALTHCHECK` 打 `/healthz`。
 
 ```powershell
 # 单独构建与运行（必须给内网令牌，否则只能本地开发用默认值）
@@ -300,13 +298,17 @@ docker build -t travel-planner-agent ./agent_core
 docker run --rm -p 8100:8100 -e APP_AGENT_INTERNAL_TOKEN=<与后端同值> travel-planner-agent
 ```
 
-完整栈用仓库根目录的 compose（`agent-service` 服务由 backend 通过
-`http://agent-service:8100` 访问，浏览器不直连）：
+完整栈用仓库根目录的 compose（`agent-core` 服务由 backend 通过
+`http://agent-core:8100` 访问，浏览器不直连）：
 
 ```powershell
 cd ..
-docker compose up -d --build agent-service backend
+docker compose up -d --build
 ```
+
+智能体只暴露在 Compose 内网，不映射宿主机端口。SQLite、缓存和导出文件分别持久化到
+`agent-state`、`agent-cache`、`agent-outputs` volume。LangGraph 状态和 SSE 订阅保存在进程内，
+因此服务固定为单实例、单 worker，不能通过 `docker compose up --scale agent-core=2` 扩容。
 
 镜像里不含 `.env`、`tests/`、`outputs/` 与本地 sqlite（见 `.dockerignore`），配置全部由环境变量注入；
 没配 `DEEPSEEK_API_KEY` / `AMAP_API_KEY` 也能起，`/healthz` 会如实返回

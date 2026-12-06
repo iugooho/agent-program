@@ -15,6 +15,9 @@
     "name" : "行程生成",
     "description" : "LangGraph 多 Agent 行程生成"
   }, {
+    "name" : "历史旅行计划",
+    "description" : "查询和删除旧版同步规划生成的历史计划"
+  }, {
     "name" : "人机验证",
     "description" : "自托管图形验证码与一次性验证票据"
   }, {
@@ -68,9 +71,6 @@
   }, {
     "name" : "后台权限",
     "description" : "后台角色与功能权限校验"
-  }, {
-    "name" : "旅行规划",
-    "description" : "将自然语言旅行需求转换为经过规则校验的行程"
   }, {
     "name" : "运营后台",
     "description" : "运行统计与话术风格配置"
@@ -917,7 +917,7 @@
     },
     "/api/v1/trips" : {
       "get" : {
-        "tags" : [ "旅行规划" ],
+        "tags" : [ "历史旅行计划" ],
         "summary" : "查询旅行计划列表",
         "operationId" : "list",
         "responses" : {
@@ -1129,9 +1129,9 @@
     },
     "/api/v1/trips/plan" : {
       "post" : {
-        "tags" : [ "旅行规划" ],
-        "summary" : "生成旅行计划",
-        "description" : "模型解析需求，工具补充实时事实，Java 校验预算和时间",
+        "tags" : [ "历史旅行计划" ],
+        "summary" : "生成旅行计划（已废弃）",
+        "description" : "旧版同步链路，仅保留兼容；新前端统一使用 agent_core 异步规划",
         "operationId" : "plan",
         "requestBody" : {
           "content" : {
@@ -1154,7 +1154,8 @@
               }
             }
           }
-        }
+        },
+        "deprecated" : true
       }
     },
     "/api/v1/trips/export" : {
@@ -2780,7 +2781,7 @@
     },
     "/api/v1/trips/{planId}" : {
       "get" : {
-        "tags" : [ "旅行规划" ],
+        "tags" : [ "历史旅行计划" ],
         "summary" : "查询旅行计划详情",
         "operationId" : "detail",
         "parameters" : [ {
@@ -2806,7 +2807,7 @@
         }
       },
       "delete" : {
-        "tags" : [ "旅行规划" ],
+        "tags" : [ "历史旅行计划" ],
         "summary" : "删除旅行计划",
         "operationId" : "delete",
         "parameters" : [ {
@@ -5138,7 +5139,6 @@
         "properties" : {
           "message" : {
             "type" : "string",
-            "example" : "从北京去杭州玩 3 天，2 人，预算 6000，想轻松一点，不要购物",
             "minLength" : 1
           }
         },

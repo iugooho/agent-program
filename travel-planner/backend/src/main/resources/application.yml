@@ -142,10 +142,6 @@ app:
     amap:
       base-url: ${AMAP_BASE_URL:https://restapi.amap.com}
       api-key: ${AMAP_API_KEY:}
-    weather:
-      # 和风天气项目专属 API Host，例如 https://xxxx.re.qweatherapi.com
-      base-url: ${QWEATHER_API_HOST:}
-      api-key: ${QWEATHER_API_KEY:}
   cors:
     # 前端独立部署时把正式域名加进来，多个用逗号分隔
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174}

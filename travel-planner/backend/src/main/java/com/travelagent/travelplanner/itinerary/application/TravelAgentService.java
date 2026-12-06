@@ -8,7 +8,12 @@ import com.travelagent.travelplanner.itinerary.domain.TripRequest;
 import java.util.Optional;
 import org.springframework.stereotype.Service;
 
-/** 旅行规划智能体：模型负责理解，工具负责事实，Java 负责计算和校验。 */
+/**
+ * 旧版同步规划服务。
+ *
+ * @deprecated 新的行程生成统一由 agent_core 异步智能体处理，本服务仅暂时保留内部兼容代码。
+ */
+@Deprecated(forRemoval = true)
 @Service
 public class TravelAgentService {
 

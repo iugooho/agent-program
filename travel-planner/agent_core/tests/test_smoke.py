@@ -245,6 +245,25 @@ def test_train_client_without_appcode_is_silent():
     assert search_trains("成都", "西安", "") == []
 
 
+def test_agent_state_paths_use_runtime_env(monkeypatch, tmp_path: Path):
+    from app.config import Settings
+
+    db_path = tmp_path / "state" / "trip_planner.db"
+    cache_dir = tmp_path / "cache"
+    output_dir = tmp_path / "outputs"
+    monkeypatch.setenv("APP_AGENT_DB_PATH", str(db_path))
+    monkeypatch.setenv("APP_AGENT_CACHE_DIR", str(cache_dir))
+    monkeypatch.setenv("APP_AGENT_OUTPUT_DIR", str(output_dir))
+
+    config = Settings()
+
+    assert config.db_path == db_path
+    assert config.cache_dir == cache_dir
+    assert config.output_dir == output_dir
+    assert config.cache_dir.is_dir()
+    assert config.output_dir.is_dir()
+
+
 if __name__ == "__main__":
     import tempfile
 

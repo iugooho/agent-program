@@ -10,8 +10,8 @@ function evidence(overrides: Partial<EvidenceItemResponse> = {}): EvidenceItemRe
     refType: 'travel_plan',
     refId: 42,
     toolCallId: 7,
-    sourceName: '和风天气',
-    sourceUrl: 'https://devapi.qweather.com/v7/weather/3d',
+    sourceName: '高德地图',
+    sourceUrl: 'https://restapi.amap.com/v3/place/text',
     queryTime: '2025-01-01T02:00:00Z',
     expiresAt: '2999-01-01T02:00:00Z',
     degraded: false,
@@ -25,9 +25,9 @@ describe('EvidencePanel', () => {
     const wrapper = mount(EvidencePanel, { props: { items: [evidence()] } })
 
     expect(wrapper.text()).toContain('信息来源')
-    expect(wrapper.text()).toContain('和风天气')
+    expect(wrapper.text()).toContain('高德地图')
     expect(wrapper.text()).toContain('实际天气以出行当日为准')
-    expect(wrapper.get('a').attributes('href')).toBe('https://devapi.qweather.com/v7/weather/3d')
+    expect(wrapper.get('a').attributes('href')).toBe('https://restapi.amap.com/v3/place/text')
     expect(wrapper.get('a').attributes('rel')).toBe('noreferrer')
   })
 

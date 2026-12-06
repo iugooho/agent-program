@@ -9,7 +9,7 @@ import java.time.Instant;
  * 并且"外部数据源不可用时降级处理并标注来源与有效期"。所有工具返回值都必须带上本对象，
  * 前端据此渲染来源角标、有效期提示与降级提示。</p>
  *
- * @param sourceName 数据源名称，例如"高德地图""和风天气""本地演示数据"
+ * @param sourceName 数据源名称，例如"高德地图""DeepSeek""本地演示数据"
  * @param sourceUrl 数据源可点击的原始链接，可能为空
  * @param queryTime 本次查询时刻
  * @param expiresAt 该数据视为有效的截止时刻，可能为空

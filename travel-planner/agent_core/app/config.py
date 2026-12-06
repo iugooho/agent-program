@@ -14,6 +14,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env", override=False)
 
 
+def _path_from_env(name: str, default: Path) -> Path:
+    value = os.getenv(name)
+    return Path(value).expanduser() if value and value.strip() else default
+
+
 def _load_json(path: Path, default: Any) -> Any:
     try:
         return json.loads(path.read_text(encoding="utf-8"))
@@ -60,10 +65,18 @@ class Settings:
 
     # 路径
     base_dir: Path = BASE_DIR
-    output_dir: Path = field(default_factory=lambda: BASE_DIR / "outputs")
+    output_dir: Path = field(
+        default_factory=lambda: _path_from_env("APP_AGENT_OUTPUT_DIR", BASE_DIR / "outputs")
+    )
     data_dir: Path = field(default_factory=lambda: BASE_DIR / "data")
-    cache_dir: Path = field(default_factory=lambda: BASE_DIR / ".cache")
-    db_path: Path = field(default_factory=lambda: BASE_DIR / "data" / "trip_planner.db")
+    cache_dir: Path = field(
+        default_factory=lambda: _path_from_env("APP_AGENT_CACHE_DIR", BASE_DIR / ".cache")
+    )
+    db_path: Path = field(
+        default_factory=lambda: _path_from_env(
+            "APP_AGENT_DB_PATH", BASE_DIR / "data" / "trip_planner.db"
+        )
+    )
 
     # 行业数据（可被 data 目录覆盖）
     styles: dict[str, Any] = field(default_factory=dict)

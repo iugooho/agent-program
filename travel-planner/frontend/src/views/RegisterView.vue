@@ -34,7 +34,7 @@ async function submit(): Promise<void> {
   submitting.value = true
   try {
     await auth.register(form.username, form.password, form.email, form.emailCode)
-    await router.replace('/trips')
+    await router.replace('/planner')
   } catch (error: unknown) {
     errorMessage.value = error instanceof Error ? error.message : '注册失败'
   } finally {

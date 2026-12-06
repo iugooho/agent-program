@@ -231,7 +231,11 @@ async function openSession(session: PlanningSession) {
         }
       } catch {
         runId.value = ''
-        pushMessage('assistant', 'text', '这条会话的成稿已经过期（agent 服务重启后旧 run 不再保留），只能看聊天记录。')
+        pushMessage(
+          'assistant',
+          'text',
+          '这条会话的成稿已经过期（agent 服务重启后旧 run 不再保留），只能看聊天记录。'
+        )
       }
     }
   }

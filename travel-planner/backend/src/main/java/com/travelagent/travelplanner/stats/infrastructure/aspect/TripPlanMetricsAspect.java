@@ -20,6 +20,7 @@ import org.springframework.stereotype.Component;
  */
 @Aspect
 @Component
+@SuppressWarnings("deprecation")
 public class TripPlanMetricsAspect {
 
     private static final Logger log = LoggerFactory.getLogger(TripPlanMetricsAspect.class);

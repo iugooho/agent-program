@@ -1,25 +1,21 @@
-# 虚拟环境与缓存：镜像里要重新装依赖，本地这些没有任何价值
-.venv
-__pycache__
-*.pyc
-.pytest_cache
-.ruff_cache
-.cache
-
-# 产物与本地数据：outputs 是跑出来的 PDF/图片，sqlite 是本机历史
-outputs
+.env
+.env.*
+.git/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.cache/
+outputs/
 data/*.db
 data/*.db-journal
-
-# 密钥与日志：.env 里有真实 Key，绝不能进镜像
-.env
-*.log
-
-# 测试与文档：运行镜像不需要
-tests
+data/*.db-shm
+data/*.db-wal
+tests/
 README.md
 run.bat
-
-# 编辑器
-.idea
-.vscode
+tmp_multiturn_check.py
+.idea/
+.vscode/

@@ -2,7 +2,6 @@ package com.travelagent.travelplanner.itinerary.infrastructure.tool;
 
 import com.travelagent.travelplanner.itinerary.application.TravelDataGateway;
 import com.travelagent.travelplanner.itinerary.application.TravelDataGateway.AttractionFact;
-import com.travelagent.travelplanner.itinerary.application.TravelDataGateway.WeatherFact;
 import com.travelagent.travelplanner.itinerary.domain.ToolEvidence;
 import com.travelagent.travelplanner.itinerary.domain.TripRequest;
 import java.math.BigDecimal;
@@ -11,12 +10,11 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
-/** 组合高德与和风数据，并在第三方故障时提供可运行的降级事实。 */
+/** 从高德读取景点事实，并在第三方故障时提供可运行的降级数据。 */
 @Component
 public class ExternalTravelDataService implements TravelDataGateway {
 
@@ -24,12 +22,10 @@ public class ExternalTravelDataService implements TravelDataGateway {
     private static final Map<String, List<String>> DEMO_ATTRACTIONS = demoAttractions();
 
     private final AmapClient amapClient;
-    private final QWeatherClient weatherClient;
 
     /** 创建旅行数据服务。 */
-    public ExternalTravelDataService(AmapClient amapClient, QWeatherClient weatherClient) {
+    public ExternalTravelDataService(AmapClient amapClient) {
         this.amapClient = amapClient;
-        this.weatherClient = weatherClient;
     }
 
     @Override
@@ -37,12 +33,10 @@ public class ExternalTravelDataService implements TravelDataGateway {
         List<AttractionFact> attractions = new ArrayList<>();
         List<String> warnings = new ArrayList<>();
         List<ToolEvidence> evidences = new ArrayList<>();
-        Map<String, String> locations = new LinkedHashMap<>();
 
         for (String city : request.destinations()) {
             List<AttractionFact> cityAttractions = safelyFindAttractions(city, warnings);
             attractions.addAll(cityAttractions);
-            safelyLocate(city).ifPresent(location -> locations.put(city, location));
             if (!cityAttractions.isEmpty() && safelyUsesAmap(cityAttractions)) {
                 evidences.add(new ToolEvidence("高德地图", city + "景点 POI", Instant.now()));
             }
@@ -53,27 +47,7 @@ public class ExternalTravelDataService implements TravelDataGateway {
             warnings.add("未取得实时景点信息，已使用演示数据");
         }
 
-        List<WeatherFact> weather = List.of();
-        String firstCity = request.destinations().get(0);
-        Optional<String> location = Optional.ofNullable(locations.get(firstCity));
-        if (location.isPresent()) {
-            try {
-                weather = weatherClient.forecast(location.get());
-                if (!weather.isEmpty()) {
-                    evidences.add(new ToolEvidence("和风天气", firstCity + "未来七天预报", Instant.now()));
-                }
-            } catch (RuntimeException exception) {
-                log.warn("和风天气查询失败 city={} error={} message={}", firstCity,
-                        exception.getClass().getSimpleName(), exception.getMessage());
-            }
-        }
-        if (weather.isEmpty()) {
-            warnings.add("未取得实时天气，行程中的天气提醒暂不可用");
-        }
-        if (request.startDate().isAfter(java.time.LocalDate.now().plusDays(7))) {
-            warnings.add("出行日期超出未来七天天气预报范围，请在临近出行时复查天气");
-        }
-        return new TravelContext(List.copyOf(attractions), weather, List.copyOf(evidences), List.copyOf(warnings));
+        return new TravelContext(List.copyOf(attractions), List.of(), List.copyOf(evidences), List.copyOf(warnings));
     }
 
     private List<AttractionFact> safelyFindAttractions(String city, List<String> warnings) {
@@ -87,15 +61,6 @@ public class ExternalTravelDataService implements TravelDataGateway {
         }
         warnings.add(city + "实时景点查询不可用，已使用演示数据");
         return demoAttractions(city);
-    }
-
-    private Optional<String> safelyLocate(String city) {
-        try {
-            return amapClient.locate(city);
-        } catch (RuntimeException exception) {
-            log.warn("高德地理编码失败 city={} error={}", city, exception.getClass().getSimpleName());
-            return Optional.empty();
-        }
     }
 
     private boolean safelyUsesAmap(List<AttractionFact> attractions) {

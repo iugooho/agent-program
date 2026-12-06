@@ -96,7 +96,7 @@ APP_DEV_ADMIN_PASSWORD
 
 ### Docker Desktop 安装与 Docker Compose 启动
 
-项目提供 `docker-compose.yml`，一次启动 MySQL 8、Redis、Spring Boot 后端和 Vue 前端。
+项目提供 `docker-compose.yml`，一次启动 MySQL 8、Redis、Python 智能体、Spring Boot 后端和 Vue 前端。
 
 Windows 推荐安装 Docker Desktop，并在安装时启用 WSL 2。Docker Desktop 已包含 Docker Engine、
 `docker` CLI 和 `docker compose`，不需要再单独安装 CLI。安装后启动 Docker Desktop，确认 Engine 正常运行：
@@ -123,6 +123,8 @@ Compose 主要配置项：
 | `MYSQL_PASSWORD` | 必填占位符 | 后端数据库密码 |
 | `REDIS_PASSWORD` | 必填占位符 | Redis 密码 |
 | `APP_JWT_SECRET` | 必填占位符 | JWT 签名密钥，至少 32 字节 |
+| `APP_AGENT_INTERNAL_TOKEN` | 必填占位符 | Java 后端与 Python 智能体的内部调用令牌 |
+| `APP_AGENT_DEEPSEEK_MODEL` | `deepseek-chat` | Python 智能体使用的 DeepSeek 模型 |
 | `APP_BOOTSTRAP_ADMIN_USERNAME` | `admin` | 首次启动创建的管理员账号 |
 | `APP_BOOTSTRAP_ADMIN_PASSWORD` | 必填占位符 | 首次启动创建的管理员密码 |
 | `MYSQL_PORT` | `3307` | 宿主机 MySQL 端口，避免与本机 3306 冲突 |
@@ -136,6 +138,7 @@ Compose 主要配置项：
 
 - 前端：`http://localhost:5174`
 - 后端健康检查：`http://localhost:8080/api/v1/health`
+- 智能体健康检查：`docker compose exec agent-core python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8100/healthz')"`
 - MySQL：`localhost:3307`
 - Redis：`localhost:6381`
 
@@ -160,6 +163,7 @@ docker compose exec backend cat /app/target/local-email-outbox.log
 ```powershell
 docker compose ps
 docker compose logs -f backend
+docker compose logs -f agent-core
 ```
 
 停止服务：
@@ -168,7 +172,8 @@ docker compose logs -f backend
 docker compose down
 ```
 
-数据库和 Redis 数据保存在 Docker volume 中，`docker compose down` 不会删除数据；需要清空时才使用 `docker compose down -v`。
+MySQL、Redis、头像、智能体 SQLite、智能体缓存和导出文件都保存在 Docker volume 中，
+`docker compose down` 不会删除数据；需要清空时才使用 `docker compose down -v`。
 
 Docker Desktop 不可用时，仍可按前文的“快速开始”和“本机 Redis”方式运行，但需要自行保证
 MySQL、Redis、Java 和 Node.js 的版本与配置一致。
@@ -267,9 +272,9 @@ mvn -f backend/pom.xml spring-boot:run
 
 ## 旅行规划智能体
 
-第一版智能体入口：`POST /api/v1/trips/plan`。Spring AI 的 `ChatClient` 调用 DeepSeek，
-把自然语言解析为 `TripRequest`；高德补充城市与景点 POI，和风天气补充未来七天预报，
-最后由 Java 完成预算、时间和行程结构校验。外部服务不可用时自动降级到规则解析和演示景点。
+正式生成入口是前端 `/planner`，通过 Java 后端异步调用 `agent_core`。Python 智能体使用 DeepSeek
+解析需求，高德补充景点、餐饮、住宿、路径和未来四天天气，Java 后端负责落库、权限、校验和后续管理。
+旧的同步入口 `/api/v1/trips/plan` 已标记废弃，前端不再调用；`/trips` 只保留为 `/planner` 的兼容跳转。
 
 密钥只通过环境变量注入，参考 [`.env.example`](.env.example)，不要提交真实值：
 
@@ -278,8 +283,7 @@ $env:DEEPSEEK_API_KEY = "你的密钥"
 $env:DEEPSEEK_MODEL = "deepseek-v4-flash"
 $env:SPRING_AI_MODEL_CHAT = "deepseek"
 $env:AMAP_API_KEY = "你的高德 Web 服务 Key"
-$env:QWEATHER_API_HOST = "https://你的专属域名.re.qweatherapi.com"
-$env:QWEATHER_API_KEY = "你的和风 API Key"
+$env:APP_AGENT_INTERNAL_TOKEN = "随机内部令牌"
 
 mvn -f backend/pom.xml spring-boot:run
 ```
@@ -292,7 +296,7 @@ mvn -f backend/pom.xml spring-boot:run
 }
 ```
 
-前端页面位于 `/trips`（同步结构化生成）和 `/chat`（实时多轮对话）。生成接口会同步保存计划，页面可以按当前角色数据范围查看列表、打开详情和删除计划；对话修改的增量重算仍在迭代。
+前端页面位于 `/planner`（实时智能体规划）和 `/chat`（实时多轮对话）。
 
 ## 实时对话（SSE）
 
@@ -507,7 +511,7 @@ Docker Compose 使用独立 `avatar-data` volume。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| POST | `/api/v1/trips/plan` | 同步生成旅行计划 |
+| POST | `/api/v1/trips/plan` | 旧版同步生成接口，已废弃，仅保留兼容周期 |
 | GET | `/api/v1/trips` | 查询当前数据范围内可见计划 |
 | GET | `/api/v1/trips/{planId}` | 查询计划详情并校验资源归属 |
 | DELETE | `/api/v1/trips/{planId}` | 删除计划并校验资源归属 |

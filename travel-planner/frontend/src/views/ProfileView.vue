@@ -399,7 +399,7 @@ function errorMessage(error: unknown, fallback: string): string {
         <button class="secondary-button" type="button" @click="editDialogOpen = true">
           编辑资料
         </button>
-        <RouterLink class="primary-link" to="/trips">查看行程</RouterLink>
+        <RouterLink class="primary-link" to="/planner">查看行程</RouterLink>
       </div>
       <nav
         v-if="!loading && !pageError"
@@ -478,7 +478,7 @@ function errorMessage(error: unknown, fallback: string): string {
                   <p class="section-kicker">下一段行程</p>
                   <h2>{{ nextTrip ? nextTrip.title : '还没有即将出发的行程' }}</h2>
                 </div>
-                <RouterLink to="/trips">全部行程</RouterLink>
+                <RouterLink to="/planner">全部行程</RouterLink>
               </header>
               <template v-if="nextTrip">
                 <p class="trip-route">{{ nextTrip.destinations.join('、') }}</p>

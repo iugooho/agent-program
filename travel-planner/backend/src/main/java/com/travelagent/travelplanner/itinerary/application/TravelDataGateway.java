@@ -6,7 +6,7 @@ import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
 
-/** 旅行事实数据端口，第一版由高德和和风天气实现。 */
+/** 旅行事实数据端口，当前由高德地图实现。 */
 public interface TravelDataGateway {
 
     /** 收集景点、天气和数据来源。 */

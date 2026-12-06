@@ -55,8 +55,7 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/trips',
     name: 'trips',
-    component: () => import('@/views/TripPlannerView.vue'),
-    meta: { requiresAuth: true, module: 'trip', permission: 'trip.read' }
+    redirect: { name: 'planner' }
   },
   {
     path: '/profile',
@@ -129,7 +128,7 @@ router.beforeEach(async (to) => {
   if ((to.name === 'login' || to.name === 'register') && getAccessToken()) {
     // 登录后落到用户真能进的首页面：只有行程权限才去行程规划，否则回首页，
     // 避免一登录就被自己的权限守卫弹到 403。
-    return auth.can('trip.read') ? { name: 'trips' } : { name: 'home' }
+    return auth.can('trip.read') ? { name: 'planner' } : { name: 'home' }
   }
   return true
 })

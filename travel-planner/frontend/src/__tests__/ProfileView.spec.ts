@@ -120,7 +120,7 @@ describe('ProfileView', () => {
       history: createMemoryHistory(),
       routes: [
         { path: '/profile', component: ProfileView },
-        { path: '/trips', component: { template: '<div />' } }
+        { path: '/planner', component: { template: '<div />' } }
       ]
     })
     await router.push('/profile')

@@ -90,6 +90,9 @@ jobs:
       - name: 构建前端镜像
         run: docker build -t travel-planner-frontend:ci travel-planner/frontend
 
+      - name: 构建智能体镜像
+        run: docker build -t travel-planner-agent-core:ci travel-planner/agent_core
+
   scaffold-cli:
     name: 脚手架 · 测试 + Checkstyle
     runs-on: ubuntu-latest

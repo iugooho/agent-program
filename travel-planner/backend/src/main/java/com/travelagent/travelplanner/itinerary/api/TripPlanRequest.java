@@ -3,10 +3,15 @@ package com.travelagent.travelplanner.itinerary.api;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotBlank;
 
-/** 创建旅行规划任务的请求。 */
+/**
+ * 旧版同步旅行规划请求。
+ *
+ * @param message 自然语言旅行需求
+ * @deprecated 使用异步智能体生成接口
+ */
+@Deprecated(forRemoval = true)
 public record TripPlanRequest(
-        @NotBlank(message = "旅行需求不能为空")
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED,
-                example = "从北京去杭州玩 3 天，2 人，预算 6000，想轻松一点，不要购物")
+        @Schema(requiredMode = Schema.RequiredMode.REQUIRED)
+        @NotBlank(message = "请描述目的地、天数和旅行偏好")
         String message) {
 }

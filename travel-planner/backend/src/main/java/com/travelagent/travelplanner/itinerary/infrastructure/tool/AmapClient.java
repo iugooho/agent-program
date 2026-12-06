@@ -6,13 +6,12 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Optional;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-/** 高德 Web 服务适配器：地理编码与景点 POI 搜索。 */
+/** 高德 Web 服务适配器：景点 POI 搜索。 */
 @Component
 public class AmapClient {
 
@@ -31,25 +30,6 @@ public class AmapClient {
                 .requestFactory(requestFactory)
                 .build();
         this.apiKey = apiKey;
-    }
-
-    /** 查询城市中心经纬度，格式为 lng,lat。 */
-    public Optional<String> locate(String city) {
-        if (apiKey == null || apiKey.isBlank()) {
-            return Optional.empty();
-        }
-        JsonNode response = restClient.get()
-                .uri(uriBuilder -> uriBuilder.path("/v3/geocode/geo")
-                        .queryParam("key", apiKey)
-                        .queryParam("address", city)
-                        .build())
-                .retrieve()
-                .body(JsonNode.class);
-        if (response == null || !"1".equals(response.path("status").asText())) {
-            return Optional.empty();
-        }
-        String location = response.path("geocodes").path(0).path("location").asText("");
-        return location.isBlank() ? Optional.empty() : Optional.of(location);
     }
 
     /** 搜索城市内的主要景点。 */
