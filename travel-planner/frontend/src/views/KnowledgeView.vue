@@ -24,7 +24,13 @@ import KnowledgeGraph from '@/components/knowledge/KnowledgeGraph.vue'
 import KnowledgeTable from '@/components/knowledge/KnowledgeTable.vue'
 import { colorOf } from '@/features/knowledge/colors'
 
-const LIMITS = [200, 400, 800]
+/** 上限选择：'all' 表示全部，其余为按度降序的截断条数。 */
+const LIMITS: { label: string; value: number | 'all' }[] = [
+  { label: '全部', value: 'all' },
+  { label: '800', value: 800 },
+  { label: '400', value: 400 },
+  { label: '200', value: 200 }
+]
 
 const graph = ref<KgGraph>({ nodes: [], edges: [], totalNodes: 0, totalEdges: 0, types: {} })
 const auth = useAuthStore()
@@ -35,7 +41,7 @@ const errorText = ref('')
 const notice = ref('')
 
 const keyword = ref('')
-const limit = ref(400)
+const limit = ref<number | 'all'>('all')
 
 const selected = ref<KgNode | null>(null)
 const selectedEdge = ref<KgEdge | null>(null)
@@ -179,13 +185,18 @@ async function loadGraph(): Promise<void> {
         notice.value = `搜索「${kw}」没有命中节点`
         return
       }
-      const data = await fetchFocus(keys, Math.max(limit.value, 120))
+      // 搜索是"核心点 + 一跳邻居"，邻居数不可控，这里不做上限，避免切掉邻居显得断链
+      const data = await fetchFocus(keys)
       applyGraph(data)
       notice.value = `搜索「${kw}」命中 ${keys.length} 个核心节点，连同一跳邻居共 ${data.nodes.length} 个节点`
       return
     }
-    const data = await fetchGraph(limit.value)
+    const data = limit.value === 'all' ? await fetchGraph() : await fetchGraph(limit.value)
     applyGraph(data)
+    notice.value =
+      limit.value === 'all'
+        ? `全量加载：${data.nodes.length} 个节点、${data.edges.length} 条边`
+        : `按上限 ${limit.value} 截断：画布 ${data.nodes.length} 个节点（库内 ${data.totalNodes}）`
   } catch (error: unknown) {
     errorText.value = error instanceof Error ? error.message : '图谱加载失败'
   } finally {
@@ -248,11 +259,12 @@ onMounted(() => {
       <h1>知识库图谱</h1>
       <p>
         库内共 <b>{{ graph.totalNodes || '—' }}</b> 个节点、<b>{{ graph.totalEdges || '—' }}</b>
-        条边， 来自大理 GraphRAG 语料与全国 5A
-        级景区名单。点节点看详情与邻居，节点和关系都能在这里直接增删改。
+        条边，覆盖全国 34 个省级行政区、393 个市、3249 个区县，以及各市热门景点。
+        点节点看详情与邻居，节点和关系都能在这里直接增删改。
       </p>
       <p class="tip">
-        说明：图谱覆盖大理语料与全国 5A 景区；节点与关系改完立刻生效，规划时按最新图谱取数。
+        说明：节点上限可选「全部」，默认就一次画完；超过 2000 个节点时按真实经纬度铺位，
+        避免力导向布局把浏览器拖死。节点与关系改完立刻生效，规划时按最新图谱取数。
       </p>
     </header>
 
@@ -301,8 +313,10 @@ onMounted(() => {
 
       <label class="field">
         <span>节点上限</span>
-        <select v-model.number="limit" @change="search">
-          <option v-for="item in LIMITS" :key="item" :value="item">{{ item }}</option>
+        <select v-model="limit" @change="search">
+          <option v-for="item in LIMITS" :key="item.label" :value="item.value">
+            {{ item.label }}
+          </option>
         </select>
       </label>
     </div>

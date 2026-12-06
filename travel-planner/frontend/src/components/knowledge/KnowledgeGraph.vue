@@ -114,32 +114,93 @@ function edgeStyle(edge: KgEdge, lit: Set<string>, litNodes: Set<string>): Recor
   }
 }
 
+/** 全量图（省市区县 + 景点近一万点）的摆位：直接用真实经纬度。
+ *
+ *  力导向是 O(n²) 迭代，几千点以上浏览器直接卡死；按经纬度铺位是一次性计算，
+ *  形状也天然就是中国地图——缩放到某个市就能看到它下辖的区县和景点。
+ *  没有坐标的老语料节点先借有坐标的邻居，再借同城中心，保证不乱飞。
+ */
+function geoPositions(): Map<string, [number, number]> {
+  const pos = new Map<string, [number, number]>()
+  props.nodes.forEach((node) => {
+    if (node.lng != null && node.lat != null) {
+      pos.set(node.nodeKey, [node.lng, -node.lat])
+    }
+  })
+  const adj = new Map<string, string[]>()
+  props.edges.forEach((edge) => {
+    if (!adj.has(edge.sourceKey)) adj.set(edge.sourceKey, [])
+    if (!adj.has(edge.targetKey)) adj.set(edge.targetKey, [])
+    adj.get(edge.sourceKey)!.push(edge.targetKey)
+    adj.get(edge.targetKey)!.push(edge.sourceKey)
+  })
+  // 同城节点的平均坐标，给没有坐标的节点兜底
+  const sums = new Map<string, [number, number, number]>()
+  props.nodes.forEach((node) => {
+    if (!node.city || node.lng == null || node.lat == null) return
+    const acc = sums.get(node.city) ?? [0, 0, 0]
+    sums.set(node.city, [acc[0] + node.lng, acc[1] - node.lat, acc[2] + 1])
+  })
+  const centers = new Map<string, [number, number]>()
+  sums.forEach(([x, y, c], city) => centers.set(city, [x / c, y / c]))
+
+  const missing = props.nodes.filter((node) => !pos.has(node.nodeKey))
+  missing.forEach((node, i) => {
+    const near = (adj.get(node.nodeKey) ?? [])
+      .map((key) => pos.get(key))
+      .filter((p): p is [number, number] => Boolean(p))
+    if (near.length) {
+      const x = near.reduce((s, p) => s + p[0], 0) / near.length
+      const y = near.reduce((s, p) => s + p[1], 0) / near.length
+      // 确定的微小偏移，避免同父兄弟点完全重合，又不至于每次重绘乱跳
+      const a = (i * 137.508 * Math.PI) / 180
+      pos.set(node.nodeKey, [x + Math.cos(a) * 0.04, y + Math.sin(a) * 0.04])
+      return
+    }
+    const center = (node.city ? centers.get(node.city) : undefined) ?? [104, -35]
+    const a = (i * 137.508 * Math.PI) / 180
+    const r = 0.2 + (i % 13) * 0.05
+    pos.set(node.nodeKey, [center[0] + Math.cos(a) * r, center[1] + Math.sin(a) * r])
+  })
+  return pos
+}
+
 function buildSeries(scale = 1): Record<string, unknown> {
   const litNodes = new Set(props.litNodes)
   const litEdges = new Set(props.litEdges)
+  const huge = props.nodes.length > 2000
+  const positions = huge ? geoPositions() : null
+  const shrink = huge ? 0.5 : 1
   return {
     type: 'graph',
-    layout: 'force',
+    layout: huge ? 'none' : 'force',
     roam: true,
     draggable: true,
-    animationDurationUpdate: 380,
-    force: {
-      // 先按环形铺开再解力，比纯随机初值收敛快得多，也不会出现大片空洞
-      initLayout: 'circular',
-      repulsion: 180,
-      edgeLength: [45, 110],
-      gravity: 0.12,
-      friction: 0.22
-    },
+    animation: !huge,
+    animationDurationUpdate: huge ? 0 : 380,
+    force: huge
+      ? undefined
+      : {
+          // 先按环形铺开再解力，比纯随机初值收敛快得多，也不会出现大片空洞
+          initLayout: 'circular',
+          repulsion: 180,
+          edgeLength: [45, 110],
+          gravity: 0.12,
+          friction: 0.22
+        },
     categories: categories(),
     emphasis: { focus: 'adjacency', scale: 1.1 },
-    data: props.nodes.map((node) => ({
-      id: node.nodeKey,
-      name: node.name,
-      value: node.degree,
-      category: node.type || '未归类',
-      ...nodeStyle(node, litNodes, scale)
-    })),
+    data: props.nodes.map((node) => {
+      const p = positions?.get(node.nodeKey)
+      return {
+        id: node.nodeKey,
+        name: node.name,
+        value: node.degree,
+        category: node.type || '未归类',
+        ...(p ? { x: p[0], y: p[1] } : {}),
+        ...nodeStyle(node, litNodes, scale * shrink)
+      }
+    }),
     links: props.edges.map((edge) => ({
       source: edge.sourceKey,
       target: edge.targetKey,

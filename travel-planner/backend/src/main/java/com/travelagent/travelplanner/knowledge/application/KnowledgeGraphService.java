@@ -32,8 +32,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class KnowledgeGraphService {
 
-    private static final int DEFAULT_GRAPH_LIMIT = 600;
-    private static final int MAX_GRAPH_LIMIT = 2000;
+    private static final int DEFAULT_FOCUS_LIMIT = 150;
+    private static final int MAX_GRAPH_LIMIT = 20000;
 
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
@@ -54,11 +54,12 @@ public class KnowledgeGraphService {
      * 取一张可画的图：节点按 q 过滤（空则全量），边只保留两端都在结果里的。
      *
      * @param q 名称模糊搜索
-     * @param limit 节点上限，按度降序截断
+     * @param limit 节点上限；不传（null 或 ≤0）表示"全部"，不截断
      * @return 图数据
      */
     public KgGraphPayload graph(String q, Integer limit) {
-        int cap = limit == null ? DEFAULT_GRAPH_LIMIT : Math.min(Math.max(limit, 1), MAX_GRAPH_LIMIT);
+        boolean unlimited = limit == null || limit <= 0;
+        int cap = unlimited ? MAX_GRAPH_LIMIT : Math.min(limit, MAX_GRAPH_LIMIT);
         String keyword = q == null ? "" : q.trim();
         String like = "%" + keyword + "%";
 
@@ -93,6 +94,23 @@ public class KnowledgeGraphService {
         List<KgEdgeView> edges;
         if (keys.isEmpty()) {
             edges = List.of();
+        } else if (unlimited && keyword.isEmpty()) {
+            // "全部"取图时不再拼几千个 IN 占位符：两端本来就在结果里，整表扫边更快
+            edges = jdbc.query(
+                    """
+                    SELECT edge_key, source_key, target_key, relation, weight, km, description, source
+                    FROM kg_edge
+                    ORDER BY weight DESC
+                    """,
+                    (rs, i) -> new KgEdgeView(
+                            rs.getString("edge_key"),
+                            rs.getString("source_key"),
+                            rs.getString("target_key"),
+                            rs.getString("relation"),
+                            (Double) rs.getObject("weight", Double.class),
+                            (Double) rs.getObject("km", Double.class),
+                            rs.getString("description"),
+                            rs.getString("source")));
         } else {
             // 不用 = ANY(?):JDBC 传 String[] 到 PG 要 createArrayOf，占位符写法更直白
             String in = String.join(",", java.util.Collections.nCopies(keys.size(), "?"));
@@ -134,15 +152,15 @@ public class KnowledgeGraphService {
      * {@link #graph} 根本画不到它们，只有按 key 精确取图才能保证"发光的点一定在画面里"。</p>
      *
      * @param keys 核心节点键
-     * @param limit 总节点上限（邻居按度降序补）
+     * @param limit 总节点上限（邻居按度降序补）；不传表示不限
      * @return 图数据
      */
     public KgGraphPayload focus(List<String> keys, Integer limit) {
         List<String> seeds = keys == null ? List.of()
                 : keys.stream().filter(this::hasText).map(String::trim).distinct().toList();
-        int cap = limit == null ? 150 : Math.min(Math.max(limit, 1), MAX_GRAPH_LIMIT);
+        int cap = limit == null ? MAX_GRAPH_LIMIT : Math.min(Math.max(limit, 1), MAX_GRAPH_LIMIT);
         if (seeds.isEmpty()) {
-            return graph(null, cap);
+            return graph(null, DEFAULT_FOCUS_LIMIT);
         }
         String in = String.join(",", java.util.Collections.nCopies(seeds.size(), "?"));
         List<KgNodeView> nodes = jdbc.query(

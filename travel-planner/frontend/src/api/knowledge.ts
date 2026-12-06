@@ -104,16 +104,16 @@ export class KnowledgeError extends Error {
   }
 }
 
-/** 取一张可画的图，limit 是节点上限（按度降序截断）。 */
-export async function fetchGraph(limit = 300, q = ''): Promise<KgGraph> {
+/** 取一张可画的图；不传 limit 表示"全部"，后端不做截断。 */
+export async function fetchGraph(limit?: number, q = ''): Promise<KgGraph> {
   return requestData<KgGraph>(
     http.get('/v1/admin/knowledge/graph', { params: { limit, q: q || undefined } }),
     '图谱加载失败'
   )
 }
 
-/** 按节点键取子图（含一跳邻居），回放时用。 */
-export async function fetchFocus(keys: string[], limit = 150): Promise<KgGraph> {
+/** 按节点键取子图（含一跳邻居），回放时用；不传 limit 表示不截断。 */
+export async function fetchFocus(keys: string[], limit?: number): Promise<KgGraph> {
   return requestData<KgGraph>(
     http.get('/v1/admin/knowledge/focus', { params: { keys: keys.join(','), limit } }),
     '子图加载失败'
