@@ -178,6 +178,40 @@ MySQL、Redis、头像、智能体 SQLite、智能体缓存和导出文件都保
 Docker Desktop 不可用时，仍可按前文的“快速开始”和“本机 Redis”方式运行，但需要自行保证
 MySQL、Redis、Java 和 Node.js 的版本与配置一致。
 
+### 知识图谱与 PostgreSQL
+
+知识图谱不放在 MySQL，单独跑一个 PostgreSQL 容器（`docker-compose.pg.yml`），
+端口绑 `127.0.0.1:5434`，与代码里的连接串一致：
+
+```powershell
+docker compose -f docker-compose.pg.yml up -d
+```
+
+首次初始化（数据卷为空）时，容器会按文件名顺序执行 `docker/postgres/init/` 下的脚本：
+
+| 脚本 | 作用 |
+| --- | --- |
+| `01-create-databases.sql` | 补建 `tripstar_checkpoint`、`tp_checkpoint` 两个存档库 |
+| `02-knowledge-graph.sql` | 建 `kg_node` / `kg_edge` / `kg_run_hit` 表结构与索引，可重复执行 |
+| `03-knowledge-seed.sql` | 灌入图谱数据：1414 个节点、2674 条边、89 条命中记录 |
+
+也就是说 clone 下来直接起容器就有完整的图谱数据，不需要再跑 `agent_core/experiments/graphrag/`
+里的导入脚本。种子约 1 MB，是纯数据脚本：先 COPY 到临时表，再 `INSERT ... ON CONFLICT DO NOTHING`
+写入正式表，所以在已有数据的库上重复执行也不会报错，缺的行会补上、已有的行跳过。
+
+注意两点：
+
+- 初始化脚本**只在数据卷为空时执行一次**。要重跑只能
+  `docker compose -f docker-compose.pg.yml down -v` 重建（会删掉本地图谱改动）；
+  但 `02`、`03` 两个脚本本身可以手工 `psql -f` 重复执行，适合给别人的空库补数据和补结构。
+- 如果只是想导出自己库里的最新图谱覆盖种子，在 PG 容器内执行
+  `pg_dump -U postgres -d tripstar_kg --data-only --no-owner --no-privileges -f /tmp/kg_data.sql`，
+  按 `03-knowledge-seed.sql` 的结构（staging 表 + `ON CONFLICT`）重新包一层即可，
+  不要直接整份覆盖，否则会把表结构也带进去和 `02` 打架。
+
+`tripstar_kg` 的库名由 `POSTGRES_DB` 决定（默认 `tripstar_kg`），初始化脚本就执行在这个库上；
+换了库名要同步改后端 `app.knowledge.pg.url`。
+
 ### 本机 Redis
 
 `local` profile 默认启用本机 Redis，用于邮箱验证码和登录会话撤销。Redis 若设置了
