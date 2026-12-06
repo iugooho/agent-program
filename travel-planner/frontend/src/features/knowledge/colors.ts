@@ -10,6 +10,7 @@ export const TYPE_COLORS: Record<string, string> = {
   住宿: '#8b5cf6',
   地点: '#3b82f6',
   城市: '#0ea5e9',
+  区县: '#38bdf8',
   村落: '#14b8a6',
   活动: '#ec4899',
   交通方式: '#64748b',

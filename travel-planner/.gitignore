@@ -25,3 +25,6 @@ agent_core/data/*.db-journal
 .vscode/
 .DS_Store
 *.log
+# 图谱抓取缓存（体积大，可重生成）
+agent_core/experiments/graphrag/poi_city_cache.json
+agent_core/experiments/graphrag/admin_tree.json
