@@ -37,6 +37,7 @@ import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -103,6 +104,7 @@ public class AgentController {
      * @param servletRequest 用于取当前用户，未登录时为空
      * @return 202 受理结果
      */
+    @PreAuthorize("hasAuthority('trip.create')")
     @PostMapping("/{tripId}/generate")
     @Operation(summary = "触发行程生成", description = "异步：返回 runId，进度由事件流推送")
     public ResponseEntity<ApiResponse<AgentRunAcceptedResponse>> generate(
@@ -126,6 +128,7 @@ public class AgentController {
      * @param size 每页条数
      * @return 会话摘要
      */
+    @PreAuthorize("hasAuthority('trip.read')")
     @GetMapping("/planning-sessions")
     @Operation(summary = "规划会话列表", description = "规划页左侧历史，最近活跃在前")
     public ApiResponse<List<PlanningSessionView>> planningSessions(
@@ -157,6 +160,7 @@ public class AgentController {
      * @param tripId 行程 ID
      * @return 会话 id + 消息 + 最近 run
      */
+    @PreAuthorize("hasAuthority('trip.read')")
     @GetMapping("/{tripId}/history")
     @Operation(summary = "规划会话历史", description = "重进会话时恢复对话；latestRunId 用于取成稿")
     public ApiResponse<PlanningHistoryView> history(
@@ -182,6 +186,7 @@ public class AgentController {
      * @param tripId 行程 ID
      * @return 无内容
      */
+    @PreAuthorize("hasAuthority('trip.delete')")
     @DeleteMapping("/{tripId}/history")
     @Operation(summary = "删除规划会话", description = "软删除，消息随会话一起隐藏")
     public ApiResponse<Void> deleteHistory(@PathVariable @NotBlank @Size(max = 64) String tripId) {
@@ -198,6 +203,7 @@ public class AgentController {
      * @param request 补参请求
      * @return 202 受理结果
      */
+    @PreAuthorize("hasAuthority('trip.create')")
     @PostMapping("/{tripId}/runs/{runId}/resume")
     @Operation(summary = "补参续跑", description = "用于缺参追问后的断点续跑")
     public ResponseEntity<ApiResponse<AgentRunAcceptedResponse>> resume(
@@ -216,6 +222,7 @@ public class AgentController {
      * @param runId run 标识
      * @return 202 受理结果
      */
+    @PreAuthorize("hasAuthority('trip.create')")
     @PostMapping("/{tripId}/runs/{runId}/cancel")
     @Operation(summary = "取消生成", description = "用户主动中止，已产出的事件仍可回放")
     public ResponseEntity<ApiResponse<AgentRunAcceptedResponse>> cancel(
@@ -232,6 +239,7 @@ public class AgentController {
      * @param runId run 标识
      * @return run 状态
      */
+    @PreAuthorize("hasAuthority('trip.read')")
     @GetMapping("/{tripId}/runs/{runId}")
     @Operation(summary = "查询 run 状态", description = "SSE 不可用时的兜底轮询")
     public ApiResponse<AgentRunStatusResponse> status(
@@ -247,6 +255,7 @@ public class AgentController {
      * @param runId run 标识
      * @return 状态 + itinerary（未完成时 itinerary 为 null）
      */
+    @PreAuthorize("hasAuthority('trip.read')")
     @GetMapping("/{tripId}/runs/{runId}/itinerary")
     @Operation(summary = "查询行程成稿", description = "run 结束后取完整 itinerary；未完成时 itinerary 为空")
     public ApiResponse<AgentItineraryResponse> itinerary(
@@ -265,6 +274,7 @@ public class AgentController {
      * @param request 改完之后的每日安排与目标酒店
      * @return 重排后的成稿
      */
+    @PreAuthorize("hasAuthority('trip.update')")
     @PutMapping("/{tripId}/runs/{runId}/itinerary")
     @Operation(summary = "手动改稿后重排", description = "增删景点、调序、换酒店，时间与费用由 agent 重算")
     public ApiResponse<AgentItineraryResponse> rework(
@@ -285,6 +295,7 @@ public class AgentController {
      * @param lastSeq 已收到的最大 seq，0 表示从头
      * @return SSE 连接
      */
+    @PreAuthorize("hasAuthority('trip.read')")
     @GetMapping(value = "/{tripId}/runs/{runId}/events", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     @Operation(summary = "订阅生成进度", description = "SSE；断线用 lastSeq 续传，run 结束自动关闭")
     public SseEmitter events(

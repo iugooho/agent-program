@@ -39,7 +39,9 @@ const ADMIN_PERMISSIONS = [
   'admin.console.access',
   'admin.user.read',
   'admin.audit.read',
-  'admin.rbac.manage'
+  'admin.rbac.manage',
+  'knowledge.node.read',
+  'knowledge.node.write'
 ]
 
 describe('导航按权限隐藏', () => {
@@ -53,7 +55,7 @@ describe('导航按权限隐藏', () => {
       (item) => item.label
     )
     expect(labels).toContain('行程规划')
-    expect(labels).toContain('实时对话')
+    expect(labels).not.toContain('实时对话')
     expect(labels).toContain('个人中心')
     expect(labels).not.toContain('智能规划')
     expect(labels).not.toContain('数据大屏')
@@ -77,15 +79,22 @@ describe('导航按权限隐藏', () => {
     expect(labels).toEqual([
       '行程规划',
       '首页',
-      '实时对话',
       '个人中心',
       '我的画像',
       '数据大屏',
       '运营配置',
       '权限验证',
       '权限分配',
-      '智能体调试'
+      '智能体调试',
+      '知识库'
     ])
+  })
+
+  it('只有后台入口、没有图谱权限时知识库入口隐藏', () => {
+    const codes = ADMIN_PERMISSIONS.filter((code) => !code.startsWith('knowledge.'))
+    const labels = visibleNavigation(NAVIGATION_ITEMS, guardOf(codes)).map((item) => item.label)
+    expect(labels).toContain('运营配置')
+    expect(labels).not.toContain('知识库')
   })
 
   it('有后台入口但没权限管理权限时，权限分配仍然隐藏', () => {

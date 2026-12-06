@@ -20,6 +20,7 @@ import com.travelagent.travelplanner.common.error.BusinessException;
 import com.travelagent.travelplanner.common.error.ErrorCode;
 import com.travelagent.travelplanner.itinerary.application.TravelDataGateway;
 import com.travelagent.travelplanner.itinerary.application.TravelPlanService;
+import com.travelagent.travelplanner.rbac.application.AuditTrail;
 import com.travelagent.travelplanner.itinerary.domain.DayPlan;
 import com.travelagent.travelplanner.itinerary.domain.Itinerary;
 import com.travelagent.travelplanner.itinerary.domain.SavedTravelPlan;
@@ -88,6 +89,8 @@ class ItineraryApplicationServiceTest {
     private ExportFileStorage exportFileStorage;
     @Mock
     private TravelPlanService travelPlanService;
+    @Mock
+    private AuditTrail auditTrail;
 
     private ItineraryEngineSettings settings;
     private ItineraryScheduler scheduler;
@@ -114,7 +117,8 @@ class ItineraryApplicationServiceTest {
                 travelDataGateway,
                 exportTaskDispatcher,
                 exportFileStorage,
-                travelPlanService);
+                travelPlanService,
+                auditTrail);
     }
 
     @Test

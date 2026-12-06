@@ -6,9 +6,12 @@ import com.travelagent.travelplanner.common.error.BusinessException;
 import com.travelagent.travelplanner.common.error.ErrorCode;
 import com.travelagent.travelplanner.itinerary.application.TravelAgentService.PlanningResult;
 import com.travelagent.travelplanner.itinerary.domain.SavedTravelPlan;
+import com.travelagent.travelplanner.rbac.application.AuditTrail;
 import com.travelagent.travelplanner.rbac.application.RbacDataScopeService;
 import com.travelagent.travelplanner.rbac.domain.RbacDataScope;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -20,6 +23,7 @@ public class TravelPlanService {
     private final TravelPlanRepository repository;
     private final RbacDataScopeService dataScopeService;
     private final ObjectMapper objectMapper;
+    private final AuditTrail auditTrail;
 
     /**
      * 创建旅行计划服务。
@@ -27,14 +31,17 @@ public class TravelPlanService {
      * @param repository 计划仓储
      * @param dataScopeService 数据范围服务
      * @param objectMapper JSON 工具
+     * @param auditTrail 业务操作审计
      */
     public TravelPlanService(
             TravelPlanRepository repository,
             RbacDataScopeService dataScopeService,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            AuditTrail auditTrail) {
         this.repository = repository;
         this.dataScopeService = dataScopeService;
         this.objectMapper = objectMapper;
+        this.auditTrail = auditTrail;
     }
 
     /**
@@ -114,7 +121,12 @@ public class TravelPlanService {
      */
     @Transactional
     public void delete(long userId, long planId) {
-        requireVisible(userId, planId);
+        SavedTravelPlan plan = requireVisible(userId, planId);
         repository.delete(planId);
+        Map<String, Object> before = new LinkedHashMap<>();
+        before.put("title", plan.itinerary() == null ? null : plan.itinerary().title());
+        before.put("ownerId", plan.ownerId());
+        before.put("departmentId", plan.departmentId());
+        auditTrail.record("TRAVEL_PLAN", planId, "TRAVEL_PLAN_DELETE", before, null);
     }
 }

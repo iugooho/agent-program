@@ -59,10 +59,27 @@ public class RbacAdminController {
      * @return 审计记录
      */
     @GetMapping("/audit")
-    @Operation(summary = "查询授权变更记录")
+    @Operation(summary = "查询审计记录", description = "授权变更与业务操作同表，可按 scope 区分")
     public ApiResponse<List<RbacAuditLogResponse>> audit(
-            @RequestParam(defaultValue = "50") int limit) {
-        return ApiResponse.ok(rbacService.auditLogs(limit));
+            @RequestParam(defaultValue = "50") int limit,
+            @RequestParam(required = false) String scope) {
+        return ApiResponse.ok(rbacService.auditLogs(limit, auditScopeOf(scope)));
+    }
+
+    /**
+     * 把 scope 参数翻译成 target_type 白名单。
+     *
+     * @param scope rbac / business / 空
+     * @return 目标类型列表，空表示不过滤
+     */
+    private static List<String> auditScopeOf(String scope) {
+        if ("rbac".equalsIgnoreCase(scope)) {
+            return List.of("ROLE", "PERMISSION", "USER", "DEPARTMENT");
+        }
+        if ("business".equalsIgnoreCase(scope)) {
+            return List.of("ITINERARY", "TRAVEL_PLAN", "PLANNING_SESSION");
+        }
+        return List.of();
     }
 
     /**
@@ -324,6 +341,29 @@ public class RbacAdminController {
                 Boolean.TRUE.equals(request.confirmHighRisk()),
                 operator(authentication, httpRequest));
         return ApiResponse.ok(null);
+    }
+
+    /**
+     * 把权限包合并进角色权限。
+     *
+     * @param roleId 角色主键
+     * @param packageCode 权限包编码
+     * @param request 高风险确认开关，可为空
+     * @return 更新后的角色
+     */
+    @PostMapping("/roles/{roleId}/packages/{packageCode}/apply")
+    @Operation(summary = "套用权限包", description = "并集合并，保留角色已有权限")
+    public ApiResponse<RbacRoleResponse> applyPermissionPackage(
+            @PathVariable long roleId,
+            @PathVariable String packageCode,
+            @RequestBody(required = false) RbacPackageApplyRequest request,
+            Authentication authentication,
+            HttpServletRequest httpRequest) {
+        return ApiResponse.ok(rbacService.applyPermissionPackage(
+                roleId,
+                packageCode,
+                request != null && Boolean.TRUE.equals(request.confirmHighRisk()),
+                operator(authentication, httpRequest)));
     }
 
     /**

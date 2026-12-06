@@ -234,9 +234,10 @@ public interface RbacRepository {
      * 查询最近的授权审计记录。
      *
      * @param limit 数量上限
+     * @param targetTypes 目标类型白名单，为空时返回全部
      * @return 审计记录
      */
-    List<RbacAuditLog> findAuditLogs(int limit);
+    List<RbacAuditLog> findAuditLogs(int limit, List<String> targetTypes);
 
     /**
      * 替换用户所属部门。
