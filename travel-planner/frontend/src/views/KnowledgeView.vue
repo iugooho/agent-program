@@ -45,6 +45,8 @@ const limit = ref<number>(1000)
 
 const selected = ref<KgNode | null>(null)
 const selectedEdge = ref<KgEdge | null>(null)
+/** 搜索命中的核心节点：画布上做成发光高亮，邻居只做陪衬 */
+const hitKeys = ref<string[]>([])
 
 const nodeMap = computed(() => {
   const map = new Map<string, KgNode>()
@@ -182,17 +184,20 @@ async function loadGraph(): Promise<void> {
       const keys = page.items.map((node) => node.nodeKey)
       if (keys.length === 0) {
         applyGraph({ nodes: [], edges: [], totalNodes: 0, totalEdges: 0, types: {} })
+        hitKeys.value = []
         notice.value = `搜索「${kw}」没有命中节点`
         return
       }
       // 搜索是"核心点 + 一跳邻居"，邻居数不可控，这里不做上限，避免切掉邻居显得断链
       const data = await fetchFocus(keys)
       applyGraph(data)
+      hitKeys.value = keys
       notice.value = `搜索「${kw}」命中 ${keys.length} 个核心节点，连同一跳邻居共 ${data.nodes.length} 个节点`
       return
     }
     const data = await fetchGraph(limit.value)
     applyGraph(data)
+    hitKeys.value = []
     notice.value = `按上限 ${limit.value} 截断：画布 ${data.nodes.length} 个节点（库内 ${data.totalNodes}）`
   } catch (error: unknown) {
     errorText.value = error instanceof Error ? error.message : '图谱加载失败'
@@ -328,6 +333,7 @@ onMounted(() => {
           v-else
           :nodes="graph.nodes"
           :edges="graph.edges"
+          :lit-nodes="hitKeys"
           :selected-key="selected?.nodeKey ?? ''"
           height="calc(100vh - 340px)"
           @node-click="pick"

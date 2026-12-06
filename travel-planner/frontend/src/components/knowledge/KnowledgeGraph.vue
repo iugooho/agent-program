@@ -80,7 +80,7 @@ function nodeStyle(node: KgNode, lit: Set<string>, scale: number): Record<string
     symbolSize: sizeOf(node, scale * (isLit ? 1.45 : 1) * (isSelected ? 1.15 : 1)),
     itemStyle: {
       color: base,
-      opacity: muted ? 0.16 : 1,
+      opacity: muted ? 0.32 : 1,
       borderColor: isLit ? '#fff7ed' : isSelected ? '#0f172a' : 'rgba(255,255,255,0.75)',
       borderWidth: isLit ? 2.4 : isSelected ? 2.4 : 1,
       shadowBlur: isLit ? 26 : isSelected ? 14 : 0,
@@ -105,7 +105,7 @@ function edgeStyle(edge: KgEdge, lit: Set<string>, litNodes: Set<string>): Recor
     lineStyle: {
       color: glow ? LIT_COLOR : '#cbd5e1',
       width: glow ? 3 : 1,
-      opacity: muted ? 0.14 : glow ? 0.95 : 0.45,
+      opacity: muted ? 0.22 : glow ? 0.95 : 0.45,
       curveness: 0.12,
       shadowBlur: glow ? 12 : 0,
       shadowColor: 'rgba(245,158,11,0.85)'
