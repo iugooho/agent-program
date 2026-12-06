@@ -24,10 +24,9 @@ import KnowledgeGraph from '@/components/knowledge/KnowledgeGraph.vue'
 import KnowledgeTable from '@/components/knowledge/KnowledgeTable.vue'
 import { colorOf } from '@/features/knowledge/colors'
 
-/** 上限选择：'all' 表示全部，其余为按度降序的截断条数。 */
-const LIMITS: { label: string; value: number | 'all' }[] = [
+/** 上限选项：按节点度数降序截断的条数。 */
+const LIMITS: { label: string; value: number }[] = [
   { label: '1000', value: 1000 },
-  { label: '全部', value: 'all' },
   { label: '800', value: 800 },
   { label: '400', value: 400 },
   { label: '200', value: 200 }
@@ -42,7 +41,7 @@ const errorText = ref('')
 const notice = ref('')
 
 const keyword = ref('')
-const limit = ref<number | 'all'>(1000)
+const limit = ref<number>(1000)
 
 const selected = ref<KgNode | null>(null)
 const selectedEdge = ref<KgEdge | null>(null)
@@ -192,12 +191,9 @@ async function loadGraph(): Promise<void> {
       notice.value = `搜索「${kw}」命中 ${keys.length} 个核心节点，连同一跳邻居共 ${data.nodes.length} 个节点`
       return
     }
-    const data = limit.value === 'all' ? await fetchGraph() : await fetchGraph(limit.value)
+    const data = await fetchGraph(limit.value)
     applyGraph(data)
-    notice.value =
-      limit.value === 'all'
-        ? `全量加载：${data.nodes.length} 个节点、${data.edges.length} 条边`
-        : `按上限 ${limit.value} 截断：画布 ${data.nodes.length} 个节点（库内 ${data.totalNodes}）`
+    notice.value = `按上限 ${limit.value} 截断：画布 ${data.nodes.length} 个节点（库内 ${data.totalNodes}）`
   } catch (error: unknown) {
     errorText.value = error instanceof Error ? error.message : '图谱加载失败'
   } finally {
@@ -264,7 +260,7 @@ onMounted(() => {
         点节点看详情与邻居，节点和关系都能在这里直接增删改。
       </p>
       <p class="tip">
-        说明：节点上限默认 1000，需要看整张图时选「全部」；超过 2000 个节点时按真实经纬度铺位，
+        说明：节点上限默认 1000，可下拉切到 800/400/200；超过 2000 个节点时按真实经纬度铺位，
         避免力导向布局把浏览器拖死。节点与关系改完立刻生效，规划时按最新图谱取数。
       </p>
     </header>
