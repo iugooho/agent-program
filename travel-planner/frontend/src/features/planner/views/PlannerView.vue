@@ -568,7 +568,8 @@ function handleEvent(event: RunEvent) {
         break
       }
       knowledgeAvailable.value = true
-      const tool = asText(event.name) || 'query_knowledge'
+      // 智能体侧把工具名放在 agent 字段（server 的 on_step 签名是 kind/agent/extra）
+      const tool = asText(event.name) || asText(event.agent) || 'query_knowledge'
       const incoming = (knowledge.hits ?? []) as Record<string, unknown>[]
       const merged = [...knowledgeHits.value]
       for (const hit of incoming) {
@@ -1724,8 +1725,9 @@ onBeforeUnmount(closeStream)
     grid-template-columns: 220px minmax(0, 1fr);
   }
 
-  /* 右栏在窄屏收起：知识库内容属于"看得到更好"，不能挤掉聊天主区域 */
-  .kg {
+  /* 右栏在窄屏收起：知识库内容属于"看得到更好"，不能挤掉聊天主区域。
+     基础 .kg 样式写在媒体查询之后，同权重会盖掉 display:none，这里加一层父选择器提权 */
+  .planner-shell > .kg {
     display: none;
   }
 }

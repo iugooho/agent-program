@@ -48,6 +48,33 @@ def _plan_keywords(requirements: dict[str, Any]) -> tuple[dict[str, list[str]], 
     return keywords, trace, ""
 
 
+_CITY_SUFFIX = (
+    "白族自治州", "傣族自治州", "彝族自治州", "藏族自治州", "苗族自治州", "哈尼族彝族自治州",
+    "壮族自治州", "回族自治州", "朝鲜族自治州", "土家族苗族自治州", "布依族苗族自治州",
+    "侗族自治州", "瑶族自治州", "景颇族自治州", "傈僳族自治州", "拉祜族自治州",
+    "佤族自治州", "纳西族自治州", "羌族自治州", "自治州", "地区", "市", "盟",
+)
+
+
+def _city_variants(city_name: str) -> list[str]:
+    """同一个城市在图谱里可能存成"大理"和"大理白族自治州"两种口径。
+
+    只查一种会漏掉另一批节点（景点多挂俗称、补采的店多挂全称），所以两种都查再合并。
+    """
+    name = (city_name or "").strip()
+    if not name:
+        return []
+    out = [name]
+    for suffix in _CITY_SUFFIX:
+        if name.endswith(suffix) and len(name) > len(suffix):
+            short = name[: -len(suffix)]
+            if short not in out:
+                # 简称排在前面：头部景区多挂简称，先占名额才不会被补采的店挤掉
+                out.insert(0, short)
+            break
+    return out
+
+
 def _query_knowledge(city_name: str) -> tuple[list[dict[str, Any]], str]:
     """查该城的本地知识库条目；返回 (条目, trace)。
 
@@ -56,11 +83,21 @@ def _query_knowledge(city_name: str) -> tuple[list[dict[str, Any]], str]:
     """
     if not city_name or not kg.available():
         return [], ""
-    try:
-        payload = kg.search("", city=city_name, limit=12)
-    except Exception as exc:  # noqa: BLE001 - 知识库是增强，坏了不能拖垮 research
-        return [], f"[research] {city_name} 知识库查询异常：{exc}"
-    if not payload:
+    merged: dict[str, dict[str, Any]] = {}
+    total = 0
+    variants = _city_variants(city_name)
+    per_variant = max(1, 12 // max(1, len(variants)))
+    for variant in variants:
+        try:
+            payload = kg.search("", city=variant, limit=per_variant) or {}
+        except Exception as exc:  # noqa: BLE001 - 知识库是增强，坏了不能拖垮 research
+            return [], f"[research] {city_name} 知识库查询异常：{exc}"
+        total += int(payload.get("total") or 0)
+        for item in payload.get("items") or []:
+            key = str(item.get("nodeKey") or item.get("name") or "")
+            if key and key not in merged:
+                merged[key] = item
+    if not merged:
         return [], f"[research] {city_name} 知识库未返回结果（跳过）"
     # 进 state 的内容会被写进 checkpoint，字段按"够用"裁：描述只留前 160 字
     items = [
@@ -73,12 +110,12 @@ def _query_knowledge(city_name: str) -> tuple[list[dict[str, Any]], str]:
             "degree": item.get("degree"),
             "description": (item.get("description") or "")[:160],
         }
-        for item in payload.get("items") or []
+        for item in list(merged.values())[:12]
         if item.get("name")
     ]
     if not items:
         return [], f"[research] {city_name} 知识库无匹配条目"
-    return items, f"[research] {city_name} 知识库命中 {len(items)}/{payload.get('total', len(items))} 条"
+    return items, f"[research] {city_name} 知识库命中 {len(items)}/{total or len(items)} 条"
 
 
 def _enrich(city_bundle: dict[str, Any], requirements: dict[str, Any]) -> tuple[list[str], str]:
