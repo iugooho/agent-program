@@ -2,7 +2,7 @@
 #
 # 目标是把原来装在宿主机上的两个数据库都搬到容器里，代码和连接串基本不用改：
 #   MySQL  127.0.0.1:3307  ->  容器内 3306（宿主机原有 3306 实例可保留做对照，互不抢占）
-#   PG     127.0.0.1:5434  ->  容器内 5432（端口沿用原本地安装，agent/后端零改动）
+#   PG     127.0.0.1:5434  ->  容器内 5432（密码由 PG_PASSWORD 配置）
 #
 # 用法（在 travel-planner 目录下）：
 #   docker compose -f docker-compose.db.yml up -d            # 起两个库
@@ -14,7 +14,7 @@
 #
 # 库与账号（与宿主机旧实例保持一致，方便直接切换）：
 #   MySQL : user=travel / password=1234，库 travel（TripStar）、travel_tp（TripPlanner）
-#   PG    : user=postgres / trust 无密码，库 tripstar_kg、tripstar_checkpoint、tp_checkpoint
+#   PG    : user=postgres / password=${PG_PASSWORD}，库 tripstar_kg、tripstar_checkpoint、tp_checkpoint
 #
 # 数据卷：mysql-data / pg-data（pg-data 沿用已有卷名 tripstar-pg-data，升级不会丢知识图谱）
 
@@ -47,11 +47,11 @@ services:
     restart: unless-stopped
 
   postgres:
-    image: postgres:${PG_IMAGE_TAG:-19}
+    image: postgres:${PG_IMAGE_TAG:-16-alpine}
     container_name: tripstar-pg
     environment:
       POSTGRES_USER: ${PG_USER:-postgres}
-      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-travelplanner-pg}
       POSTGRES_DB: ${PG_DB:-tripstar_kg}
       TZ: Asia/Shanghai
       PGDATA: /var/lib/postgresql/data/pgdata

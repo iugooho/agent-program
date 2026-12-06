@@ -1,7 +1,7 @@
 # TripStar 的 PostgreSQL（知识图谱 + LangGraph 存档）容器版。
 #
-# 端口刻意对齐原来的本地安装（5434），所以代码和 .env 一行都不用改：
-#   agent  -> postgresql://postgres@127.0.0.1:5434/tripstar_checkpoint
+# 端口刻意对齐原来的本地安装（5434）：
+#   agent  -> postgresql://postgres:<PG_PASSWORD>@127.0.0.1:5434/tp_checkpoint
 #   java   -> jdbc:postgresql://127.0.0.1:5434/tripstar_kg
 #
 # 用法（在 travel-planner 目录下）：
@@ -14,13 +14,11 @@
 
 services:
   postgres:
-    image: postgres:${PG_IMAGE_TAG:-19}
+    image: postgres:${PG_IMAGE_TAG:-16-alpine}
     container_name: tripstar-pg
     environment:
       POSTGRES_USER: ${PG_USER:-postgres}
-      # 与本地安装保持一致：trust 认证、无密码，所以原连接串不用改。
-      # 端口只绑 127.0.0.1，不接受外部访问；上线请改回 scram-sha-256 并设密码。
-      POSTGRES_HOST_AUTH_METHOD: trust
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-travelplanner-pg}
       POSTGRES_DB: ${PG_DB:-tripstar_kg}
       TZ: Asia/Shanghai
       PGDATA: /var/lib/postgresql/data/pgdata

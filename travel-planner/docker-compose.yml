@@ -14,7 +14,7 @@ services:
       - --character-set-server=utf8mb4
       - --collation-server=utf8mb4_0900_ai_ci
     ports:
-      - "${MYSQL_PORT:-3307}:3306"
+      - "127.0.0.1:${MYSQL_PORT:-3307}:3306"
     volumes:
       - mysql-data:/var/lib/mysql
     healthcheck:
@@ -35,7 +35,7 @@ services:
       - --requirepass
       - ${REDIS_PASSWORD:-travelplanner-redis}
     ports:
-      - "${REDIS_PORT:-6381}:6379"
+      - "127.0.0.1:${REDIS_PORT:-6381}:6379"
     volumes:
       - redis-data:/data
     healthcheck:
@@ -43,6 +43,25 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:${PG_IMAGE_TAG:-16-alpine}
+    environment:
+      POSTGRES_USER: ${PG_USER:-postgres}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-travelplanner-pg}
+      POSTGRES_DB: ${PG_DB:-tripstar_kg}
+      TZ: Asia/Shanghai
+    ports:
+      - "127.0.0.1:${PG_PORT:-5434}:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
     restart: unless-stopped
 
   # LangGraph 状态与 SSE 订阅在进程内，固定单实例、单 worker；不要 scale 这个服务。
@@ -55,11 +74,19 @@ services:
       DEEPSEEK_BASE_URL: ${APP_AGENT_DEEPSEEK_BASE_URL:-https://api.deepseek.com/v1}
       DEEPSEEK_MODEL: ${APP_AGENT_DEEPSEEK_MODEL:-deepseek-chat}
       AMAP_API_KEY: ${AMAP_API_KEY:-}
+      FEIZHU_API_KEY: ${FEIZHU_API_KEY:-}
+      FEIZHU_BASE_URL: ${FEIZHU_BASE_URL:-}
+      JISU_TRAIN_APPCODE: ${JISU_TRAIN_APPCODE:-}
       APP_AGENT_INTERNAL_TOKEN: ${APP_AGENT_INTERNAL_TOKEN:-dev-internal-token}
       APP_AGENT_DB_PATH: /app/state/trip_planner.db
       APP_AGENT_CACHE_DIR: /app/cache
       APP_AGENT_OUTPUT_DIR: /app/outputs
       APP_BACKEND_BASE_URL: http://backend:8080
+      APP_AGENT_JAVA_BASE_URL: ${APP_AGENT_JAVA_BASE_URL:-http://backend:8080}
+      APP_AGENT_TOOL_BRIDGE: ${APP_AGENT_TOOL_BRIDGE:-on}
+      CHECKPOINT_DB_URL: postgresql://${PG_USER:-postgres}:${PG_PASSWORD:-travelplanner-pg}@postgres:5432/${PG_CHECKPOINT_DB:-tp_checkpoint}
+      CHECKPOINT_POOL_SIZE: ${CHECKPOINT_POOL_SIZE:-4}
+      BUSINESS_POOL_SIZE: ${BUSINESS_POOL_SIZE:-3}
       DEFAULT_ORIGIN: ${APP_AGENT_DEFAULT_ORIGIN:-成都}
       MAX_REVISIONS: ${APP_AGENT_MAX_REVISIONS:-2}
       REQUEST_TIMEOUT: ${APP_AGENT_REQUEST_TIMEOUT:-25}
@@ -68,6 +95,9 @@ services:
       - agent-state:/app/state
       - agent-cache:/app/cache
       - agent-outputs:/app/outputs
+    depends_on:
+      postgres:
+        condition: service_healthy
     healthcheck:
       test:
         [
@@ -95,7 +125,15 @@ services:
       APP_REDIS_HOST: redis
       APP_REDIS_PORT: "6379"
       APP_REDIS_PASSWORD: ${REDIS_PASSWORD:-travelplanner-redis}
-      APP_EMAIL_MODE: local
+      APP_EMAIL_MODE: ${APP_EMAIL_MODE:-local}
+      APP_EMAIL_HOST: ${APP_EMAIL_HOST:-smtp.163.com}
+      APP_EMAIL_PORT: ${APP_EMAIL_PORT:-465}
+      APP_EMAIL_USERNAME: ${APP_EMAIL_USERNAME:-}
+      APP_EMAIL_PASSWORD: ${APP_EMAIL_PASSWORD:-}
+      APP_EMAIL_FROM: ${APP_EMAIL_FROM:-}
+      APP_EMAIL_SSL_ENABLED: ${APP_EMAIL_SSL_ENABLED:-true}
+      APP_EMAIL_STARTTLS_ENABLED: ${APP_EMAIL_STARTTLS_ENABLED:-false}
+      APP_RATE_LIMIT_TRUST_FORWARDED: ${APP_RATE_LIMIT_TRUST_FORWARDED:-false}
       APP_PROFILE_AVATAR_DIR: /app/uploads/avatars
       DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:-}
       DEEPSEEK_BASE_URL: ${DEEPSEEK_BASE_URL:-https://api.deepseek.com}
@@ -104,22 +142,27 @@ services:
       AMAP_API_KEY: ${AMAP_API_KEY:-}
       APP_AGENT_BASE_URL: http://agent-core:8100
       APP_AGENT_INTERNAL_TOKEN: ${APP_AGENT_INTERNAL_TOKEN:-dev-internal-token}
+      APP_KNOWLEDGE_PG_URL: jdbc:postgresql://postgres:5432/${PG_DB:-tripstar_kg}
+      APP_KNOWLEDGE_PG_USERNAME: ${PG_USER:-postgres}
+      APP_KNOWLEDGE_PG_PASSWORD: ${PG_PASSWORD:-travelplanner-pg}
       APP_BOOTSTRAP_ADMIN_ENABLED: "true"
       APP_BOOTSTRAP_ADMIN_USERNAME: ${APP_BOOTSTRAP_ADMIN_USERNAME:-admin}
       APP_BOOTSTRAP_ADMIN_PASSWORD: ${APP_BOOTSTRAP_ADMIN_PASSWORD:-Admin123456}
       APP_BOOTSTRAP_ADMIN_EMAIL: ${APP_BOOTSTRAP_ADMIN_EMAIL:-admin@example.com}
       APP_BOOTSTRAP_ADMIN_NICKNAME: ${APP_BOOTSTRAP_ADMIN_NICKNAME:-Docker 管理员}
-      APP_CORS_ALLOWED_ORIGINS: http://localhost:${FRONTEND_PORT:-5174}
+      APP_CORS_ALLOWED_ORIGINS: ${APP_CORS_ALLOWED_ORIGINS:-http://localhost:${FRONTEND_PORT:-5174}}
       # STOMP 握手来源，默认 *；握手已校验 JWT，放开来源是为了让局域网 IP 访问也能收到实时帧
       APP_WS_ALLOWED_ORIGINS: ${APP_WS_ALLOWED_ORIGINS:-*}
     ports:
-      - "${BACKEND_PORT:-8080}:8080"
+      - "127.0.0.1:${BACKEND_PORT:-8080}:8080"
     volumes:
       - avatar-data:/app/uploads/avatars
     depends_on:
       mysql:
         condition: service_healthy
       redis:
+        condition: service_healthy
+      postgres:
         condition: service_healthy
       agent-core:
         condition: service_healthy
@@ -210,6 +253,7 @@ services:
 volumes:
   mysql-data:
   redis-data:
+  pg-data:
   avatar-data:
   agent-state:
   agent-cache:
