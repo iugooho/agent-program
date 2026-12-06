@@ -721,16 +721,27 @@ public interface RbacMapper {
      * 查询最近的授权审计记录。
      *
      * @param limit 数量上限
+     * @param targetTypes 目标类型白名单，为空或 null 时不过滤
      * @return 审计记录
      */
     @Select("""
+            <script>
             SELECT id, operator_id AS operatorId, operator_name AS operatorName,
                    target_type AS targetType, target_id AS targetId, action,
                    before_value AS beforeValue, after_value AS afterValue,
                    client_ip AS clientIp, request_id AS requestId, create_time AS createTime
             FROM sys_auth_audit_log
+            <if test="targetTypes != null and targetTypes.size() > 0">
+                WHERE target_type IN
+                <foreach collection="targetTypes" item="item" open="(" separator="," close=")">
+                    #{item}
+                </foreach>
+            </if>
             ORDER BY id DESC
             LIMIT #{limit}
+            </script>
             """)
-    List<RbacRows.AuditLogRow> findAuditLogs(@Param("limit") int limit);
+    List<RbacRows.AuditLogRow> findAuditLogs(
+            @Param("limit") int limit,
+            @Param("targetTypes") List<String> targetTypes);
 }

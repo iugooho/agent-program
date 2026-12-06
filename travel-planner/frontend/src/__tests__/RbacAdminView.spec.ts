@@ -367,8 +367,12 @@ describe('RbacAdminView', () => {
     await auditNav!.trigger('click')
     await flushPromises()
 
-    expect(wrapper.text()).toContain('授权变更记录')
+    expect(wrapper.text()).toContain('操作审计')
     expect(wrapper.text()).toContain('调整角色权限')
     expect(wrapper.text()).toContain('操作人：admin')
+
+    // 审计范围可在授权变更与业务操作之间切换，业务操作单独按钮。
+    const scopeButtons = wrapper.findAll('.audit-scope button')
+    expect(scopeButtons.map((b) => b.text())).toEqual(['全部', '授权变更', '业务操作'])
   })
 })

@@ -102,9 +102,9 @@ public class RbacService {
      * @return 审计记录
      */
     @Transactional(readOnly = true)
-    public List<RbacAuditLogResponse> auditLogs(int limit) {
+    public List<RbacAuditLogResponse> auditLogs(int limit, List<String> targetTypes) {
         int normalizedLimit = Math.max(1, Math.min(limit, 200));
-        return repository.findAuditLogs(normalizedLimit).stream()
+        return repository.findAuditLogs(normalizedLimit, targetTypes).stream()
                 .map(this::auditResponse)
                 .toList();
     }
@@ -684,6 +684,38 @@ public class RbacService {
                 Map.of("permissionIds", List.copyOf(normalizedIds)));
         markAuthorizationChanged();
         log.info("RBAC role permission updated role={} permissions={}", role.code(), normalizedIds);
+    }
+
+    /**
+     * 把权限包合并进角色权限（保留角色原有权限，只做并集）。
+     *
+     * <p>与前端"点一下把复选框勾上"不同，这里直接落库并写审计，套用结果对所有人一致。</p>
+     *
+     * @param roleId 角色主键
+     * @param packageCode 权限包编码
+     * @param confirmHighRisk 是否确认包内的高风险权限
+     * @param operator 操作人
+     * @return 更新后的角色
+     */
+    @Transactional
+    public RbacRoleResponse applyPermissionPackage(
+            long roleId,
+            String packageCode,
+            boolean confirmHighRisk,
+            RbacOperator operator) {
+        RbacSnapshot snapshot = repository.loadSnapshot();
+        findRole(snapshot.roles(), roleId);
+        var permissionPackage = snapshot.permissionPackages().stream()
+                .filter(item -> item.code().equals(packageCode))
+                .findFirst()
+                .orElseThrow(() -> new BusinessException(
+                        ErrorCode.RESOURCE_NOT_FOUND, "权限包不存在：" + packageCode));
+        Set<Long> merged = new LinkedHashSet<>(
+                snapshot.rolePermissionIds().getOrDefault(roleId, List.of()));
+        merged.addAll(snapshot.packagePermissionIds().getOrDefault(
+                permissionPackage.id(), List.of()));
+        updateRolePermissions(roleId, List.copyOf(merged), confirmHighRisk, operator);
+        return roleResponse(repository.loadSnapshot(), roleId);
     }
 
     /**

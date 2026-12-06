@@ -7,6 +7,7 @@ import {
   createPermission as createPermissionRequest,
   createRole as createRoleRequest,
   deleteDepartment as deleteDepartmentRequest,
+  applyPermissionPackage as applyPermissionPackageRequest,
   deletePermission as deletePermissionRequest,
   deleteRole as deleteRoleRequest,
   fetchEffectivePermissions,
@@ -22,6 +23,7 @@ import {
   updateUserDepartments as updateUserDepartmentsRequest,
   updateUserRoles
 } from '@/api/rbac'
+import type { RbacAuditScope } from '@/api/rbac'
 import type {
   RbacAuditLogResponse,
   RbacDepartmentResponse,
@@ -56,6 +58,13 @@ const message = ref('')
 const errorMessage = ref('')
 const auditLoading = ref(false)
 const auditLogs = ref<RbacAuditLogResponse[]>([])
+/** 审计范围：授权变更与业务操作同表，默认全部。 */
+const auditScope = ref<RbacAuditScope>('all')
+const auditScopeOptions: Array<{ value: RbacAuditScope; label: string }> = [
+  { value: 'all', label: '全部' },
+  { value: 'rbac', label: '授权变更' },
+  { value: 'business', label: '业务操作' }
+]
 const roleSearch = ref('')
 const departmentSearch = ref('')
 const userSearch = ref('')
@@ -463,12 +472,19 @@ async function loadAuditLogs(): Promise<void> {
   auditLoading.value = true
   clearMessages()
   try {
-    auditLogs.value = await fetchRbacAuditLogs(100)
+    auditLogs.value = await fetchRbacAuditLogs(100, auditScope.value)
   } catch (error: unknown) {
-    errorMessage.value = error instanceof Error ? error.message : '授权变更记录加载失败'
+    errorMessage.value = error instanceof Error ? error.message : '审计记录加载失败'
   } finally {
     auditLoading.value = false
   }
+}
+
+/** 切换审计范围：全部 / 授权变更 / 业务操作。 */
+async function switchAuditScope(scope: RbacAuditScope): Promise<void> {
+  if (auditScope.value === scope) return
+  auditScope.value = scope
+  await loadAuditLogs()
 }
 
 function selectRole(role: RbacRoleResponse): void {
@@ -594,17 +610,43 @@ function removePermissionAndDependents(target: Set<number>, permissionId: number
   }
 }
 
-function applyPermissionPackage(permissionPackage: RbacPermissionPackageResponse): void {
-  const next = new Set(draftPermissionIds.value)
-  permissionPackage.permissionIds.forEach((permissionId) => {
+async function applyPermissionPackage(permissionPackage: RbacPermissionPackageResponse): Promise<void> {
+  if (!selectedRole.value || isSuperAdminRole.value) {
+    return
+  }
+  const highRiskNames: string[] = []
+  for (const permissionId of permissionPackage.permissionIds) {
     const permission = allPermissions.value.find((item) => item.id === permissionId)
-    if (!permission || permissionDisabled(permission)) {
+    if (
+      permission &&
+      permission.riskLevel === 'HIGH' &&
+      !draftPermissionIds.value.includes(permission.id)
+    ) {
+      highRiskNames.push(permission.name)
+    }
+  }
+  let confirmHighRisk = false
+  if (highRiskNames.length > 0) {
+    if (!window.confirm(`权限包包含高风险权限：${highRiskNames.join('、')}。确认套用吗？`)) {
       return
     }
-    next.add(permissionId)
-    addRequiredPermissions(next, permissionId)
-  })
-  draftPermissionIds.value = [...next].sort((left, right) => left - right)
+    confirmHighRisk = true
+  }
+  saving.value = 'role'
+  clearMessages()
+  try {
+    await applyPermissionPackageRequest(
+      selectedRole.value.id,
+      permissionPackage.code,
+      confirmHighRisk
+    )
+    await loadOverview()
+    message.value = `已为“${selectedRole.value.name}”套用权限包：${permissionPackage.name}`
+  } catch (error: unknown) {
+    errorMessage.value = error instanceof Error ? error.message : '权限包套用失败'
+  } finally {
+    saving.value = ''
+  }
 }
 
 async function saveRolePermissions(): Promise<void> {
@@ -1230,7 +1272,14 @@ function auditActionLabel(action: string): string {
     DEPARTMENT_DELETE: '删除部门',
     DEPARTMENT_MEMBERS_UPDATE: '调整部门成员',
     USER_DEPARTMENTS_UPDATE: '调整用户部门',
-    USER_ROLES_UPDATE: '调整用户角色'
+    USER_ROLES_UPDATE: '调整用户角色',
+    ITINERARY_ADOPT: '采纳成稿为行程',
+    ITINERARY_EDIT: '编辑行程',
+    ITINERARY_OPTIMIZE: '增量重算行程',
+    ITINERARY_SHARE: '开启分享',
+    ITINERARY_DELETE: '删除行程',
+    TRAVEL_PLAN_DELETE: '删除旅行计划',
+    PLANNING_SESSION_DELETE: '删除规划会话'
   }
   return labels[action] ?? action
 }
@@ -1240,9 +1289,17 @@ function auditTargetLabel(log: RbacAuditLogResponse): string {
     PERMISSION: '权限',
     ROLE: '角色',
     DEPARTMENT: '部门',
-    USER: '用户'
+    USER: '用户',
+    ITINERARY: '行程',
+    TRAVEL_PLAN: '旅行计划',
+    PLANNING_SESSION: '规划会话'
   }
   return `${labels[log.targetType] ?? log.targetType} #${log.targetId ?? '—'}`
+}
+
+/** 业务操作类审计用不同色调，一眼能跟授权变更分开。 */
+function isBusinessAudit(action: string): boolean {
+  return action.startsWith('ITINERARY_') || action.startsWith('TRAVEL_PLAN_') || action.startsWith('PLANNING_SESSION_')
 }
 
 function formatAuditTime(value: string): string {
@@ -2270,8 +2327,8 @@ function formatAuditTime(value: string): string {
           <header class="content-heading">
             <div>
               <span>Authorization Audit</span>
-              <h2>授权变更记录</h2>
-              <p>记录角色、权限和成员授权操作，便于追踪权限变化。</p>
+              <h2>操作审计</h2>
+              <p>授权变更与业务操作（删行程、改稿、开分享）同表留痕，可按范围筛选。</p>
             </div>
             <button
               type="button"
@@ -2292,16 +2349,36 @@ function formatAuditTime(value: string): string {
               <b>{{ auditLogs.length }}</b>
             </header>
 
+            <div class="audit-scope" role="tablist" aria-label="审计范围">
+              <button
+                v-for="option in auditScopeOptions"
+                :key="option.value"
+                type="button"
+                role="tab"
+                :aria-selected="auditScope === option.value"
+                :class="{ active: auditScope === option.value }"
+                :disabled="auditLoading"
+                @click="switchAuditScope(option.value)"
+              >
+                {{ option.label }}
+              </button>
+            </div>
+
             <div v-if="auditLoading" class="state-card audit-state">
               <span class="spinner" />
               <div>
-                <strong>正在读取授权记录</strong>
-                <p>正在加载最近的权限和角色变更。</p>
+                <strong>正在读取审计记录</strong>
+                <p>正在加载最近的操作留痕。</p>
               </div>
             </div>
 
             <div v-else-if="auditLogs.length > 0" class="audit-list">
-              <article v-for="log in auditLogs" :key="log.id" class="audit-row">
+              <article
+                v-for="log in auditLogs"
+                :key="log.id"
+                class="audit-row"
+                :class="{ business: isBusinessAudit(log.action) }"
+              >
                 <span class="audit-action">{{ auditActionLabel(log.action) }}</span>
                 <div class="audit-main">
                   <div class="audit-heading">
@@ -2331,8 +2408,8 @@ function formatAuditTime(value: string): string {
             </div>
 
             <div v-else class="empty-state large">
-              <strong>暂无授权变更记录</strong>
-              <p>保存角色权限或成员角色后，记录会显示在这里。</p>
+              <strong>暂无审计记录</strong>
+              <p>保存角色权限、删除行程或开启分享后，记录会显示在这里。</p>
             </div>
           </section>
         </template>
@@ -4386,6 +4463,46 @@ button:disabled {
 
 .audit-panel {
   min-height: 640px;
+}
+
+.audit-scope {
+  display: flex;
+  gap: 6px;
+  padding: 0 18px 14px;
+}
+
+.audit-scope button {
+  padding: 6px 14px;
+  border: 1px solid #dfe4ec;
+  border-radius: 999px;
+  background: #fff;
+  color: #4d5666;
+  font-size: 12px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.audit-scope button:hover:not(:disabled) {
+  border-color: #83a3dc;
+  color: #2459c6;
+}
+
+.audit-scope button.active {
+  border-color: #2459c6;
+  background: #eef3ff;
+  color: #2459c6;
+  font-weight: 600;
+}
+
+.audit-scope button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.audit-row.business .audit-action {
+  border-color: #d3e6d8;
+  background: #f0f8f2;
+  color: #2f7d4a;
 }
 
 .audit-state {

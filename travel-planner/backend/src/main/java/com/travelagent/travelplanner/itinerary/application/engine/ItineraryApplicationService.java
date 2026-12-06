@@ -31,6 +31,7 @@ import com.travelagent.travelplanner.itinerary.domain.plan.SavedItinerary;
 import com.travelagent.travelplanner.itinerary.domain.plan.ToolEvidenceRef;
 import com.travelagent.travelplanner.itinerary.domain.plan.TripDayPlan;
 import com.travelagent.travelplanner.itinerary.domain.plan.TripItinerary;
+import com.travelagent.travelplanner.rbac.application.AuditTrail;
 import com.travelagent.travelplanner.rbac.application.RbacDataScopeService;
 import com.travelagent.travelplanner.rbac.domain.RbacDataScope;
 import java.math.BigDecimal;
@@ -40,8 +41,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.stereotype.Service;
@@ -71,6 +74,7 @@ public class ItineraryApplicationService {
     private final ExportTaskDispatcher exportTaskDispatcher;
     private final ExportFileStorage exportFileStorage;
     private final TravelPlanService travelPlanService;
+    private final AuditTrail auditTrail;
 
     /**
      * 创建行程应用服务。
@@ -87,6 +91,8 @@ public class ItineraryApplicationService {
      * @param travelDataGateway 旅行事实数据端口
      * @param exportTaskDispatcher 导出任务派发端口
      * @param exportFileStorage 导出文件存储端口
+     * @param travelPlanService 旅行计划服务
+     * @param auditTrail 业务操作审计
      */
     public ItineraryApplicationService(
             ItineraryRepository itineraryRepository,
@@ -101,7 +107,8 @@ public class ItineraryApplicationService {
             TravelDataGateway travelDataGateway,
             ExportTaskDispatcher exportTaskDispatcher,
             ExportFileStorage exportFileStorage,
-            TravelPlanService travelPlanService) {
+            TravelPlanService travelPlanService,
+            AuditTrail auditTrail) {
         this.itineraryRepository = itineraryRepository;
         this.planningTaskRepository = planningTaskRepository;
         this.exportFileRepository = exportFileRepository;
@@ -115,6 +122,7 @@ public class ItineraryApplicationService {
         this.exportTaskDispatcher = exportTaskDispatcher;
         this.exportFileStorage = exportFileStorage;
         this.travelPlanService = travelPlanService;
+        this.auditTrail = auditTrail;
     }
 
     /**
@@ -166,6 +174,12 @@ public class ItineraryApplicationService {
         if (itineraryRepository.deleteByRequest(current.tripRequestId()) == 0) {
             throw new BusinessException(ErrorCode.ITINERARY_NOT_FOUND);
         }
+        Map<String, Object> before = new LinkedHashMap<>();
+        before.put("title", current.itinerary() == null ? null : current.itinerary().title());
+        before.put("ownerId", current.ownerId());
+        before.put("departmentId", current.departmentId());
+        before.put("version", current.version());
+        auditTrail.record("ITINERARY", current.id(), "ITINERARY_DELETE", before, null);
     }
 
     /**
@@ -192,7 +206,14 @@ public class ItineraryApplicationService {
         IncrementalRecomputer.RecomputeResult result = recomputer.apply(
                 current.itinerary(), requirement, operations, candidates, List.of());
         TripItinerary validated = validateAndRecalculate(result.itinerary(), requirement);
-        return persistNewVersion(current, validated, expectedVersion);
+        SavedItinerary saved = persistNewVersion(current, validated, expectedVersion);
+        Map<String, Object> before = new LinkedHashMap<>();
+        before.put("version", current.version());
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("version", saved.version());
+        after.put("operations", operations.size());
+        auditTrail.record("ITINERARY", current.id(), "ITINERARY_EDIT", before, after);
+        return saved;
     }
 
     /**
@@ -224,7 +245,14 @@ public class ItineraryApplicationService {
             working = working.withDays(repaired);
         }
         TripItinerary validated = validateAndRecalculate(working, requirement);
-        return persistNewVersion(current, validated, expectedVersion);
+        SavedItinerary saved = persistNewVersion(current, validated, expectedVersion);
+        Map<String, Object> before = new LinkedHashMap<>();
+        before.put("version", current.version());
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("version", saved.version());
+        after.put("operations", operations == null ? 0 : operations.size());
+        auditTrail.record("ITINERARY", current.id(), "ITINERARY_OPTIMIZE", before, after);
+        return saved;
     }
 
     /**
@@ -368,6 +396,11 @@ public class ItineraryApplicationService {
         }
         String token = UUID.randomUUID().toString().replace("-", "");
         itineraryRepository.updateShareToken(itinerary.id(), token);
+        // 只记"打开了分享"，不把令牌本身写进审计——审计日志不该变成一条后门。
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("shareEnabled", true);
+        after.put("title", itinerary.itinerary() == null ? null : itinerary.itinerary().title());
+        auditTrail.record("ITINERARY", itinerary.id(), "ITINERARY_SHARE", null, after);
         return token;
     }
 
@@ -390,7 +423,7 @@ public class ItineraryApplicationService {
         SavedTravelPlan plan = travelPlanService.requireVisible(userId, planId);
         ItineraryRequirement requirement = requirementOfPlan(plan);
         TripItinerary validated = validateAndRecalculate(convertPlan(plan, requirement), requirement);
-        return itineraryRepository.insert(new SavedItinerary(
+        SavedItinerary saved = itineraryRepository.insert(new SavedItinerary(
                 0L,
                 planId,
                 plan.ownerId(),
@@ -404,6 +437,12 @@ public class ItineraryApplicationService {
                 null,
                 null,
                 null));
+        Map<String, Object> after = new LinkedHashMap<>();
+        after.put("title", validated.title());
+        after.put("planId", planId);
+        after.put("version", 1);
+        auditTrail.record("ITINERARY", saved.id(), "ITINERARY_ADOPT", null, after);
+        return saved;
     }
 
     private ItineraryRequirement requirementOfPlan(SavedTravelPlan plan) {
@@ -540,7 +579,9 @@ public class ItineraryApplicationService {
                 titled.budget().total(),
                 titled.title(),
                 titled,
-                current.shareToken(),
+                // 新版本不继承分享令牌：旧版本行仍持原令牌，两行同令牌会撞唯一索引（编辑必 500）。
+                // 语义上也更合理——改了稿，旧分享链接仍指向旧版本快照。
+                null,
                 null,
                 null);
         return itineraryRepository.insert(next);

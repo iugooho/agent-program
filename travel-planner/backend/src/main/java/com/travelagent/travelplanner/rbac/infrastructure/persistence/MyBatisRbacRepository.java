@@ -318,8 +318,8 @@ public class MyBatisRbacRepository implements RbacRepository {
     }
 
     @Override
-    public List<RbacAuditLog> findAuditLogs(int limit) {
-        return mapper.findAuditLogs(limit).stream()
+    public List<RbacAuditLog> findAuditLogs(int limit, List<String> targetTypes) {
+        return mapper.findAuditLogs(limit, targetTypes).stream()
                 .map(row -> new RbacAuditLog(
                         row.id(),
                         row.operatorId(),

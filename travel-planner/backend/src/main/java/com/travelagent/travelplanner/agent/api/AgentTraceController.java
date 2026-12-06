@@ -15,6 +15,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 import org.springframework.validation.annotation.Validated;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -31,6 +32,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/v1/agent")
 @Validated
 @Tag(name = "智能体调试", description = "轨迹查询与回放")
+@PreAuthorize("hasAuthority('trip.read')")
 public class AgentTraceController {
 
     private final AgentTraceService agentTraceService;

@@ -8,9 +8,12 @@ import com.travelagent.travelplanner.chat.domain.ChatMessageRepository;
 import com.travelagent.travelplanner.chat.domain.MessageRole;
 import com.travelagent.travelplanner.chat.domain.MessageStatus;
 import com.travelagent.travelplanner.chat.domain.MessageType;
+import com.travelagent.travelplanner.rbac.application.AuditTrail;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
@@ -38,15 +41,22 @@ public class PlanningSessionService {
 
     private final ChatMessageRepository messageRepository;
 
+    private final AuditTrail auditTrail;
+
     /**
      * 构造服务。
      *
      * @param mapper 规划会话 Mapper
      * @param messageRepository 消息仓储
+     * @param auditTrail 业务操作审计
      */
-    public PlanningSessionService(PlanningSessionMapper mapper, ChatMessageRepository messageRepository) {
+    public PlanningSessionService(
+            PlanningSessionMapper mapper,
+            ChatMessageRepository messageRepository,
+            AuditTrail auditTrail) {
         this.mapper = mapper;
         this.messageRepository = messageRepository;
+        this.auditTrail = auditTrail;
     }
 
     /**
@@ -230,7 +240,14 @@ public class PlanningSessionService {
         if (row == null) {
             return false;
         }
-        return mapper.softDelete(row.id(), userId) > 0;
+        boolean deleted = mapper.softDelete(row.id(), userId) > 0;
+        if (deleted) {
+            Map<String, Object> before = new LinkedHashMap<>();
+            before.put("title", row.title());
+            before.put("tripId", tripId);
+            auditTrail.record("PLANNING_SESSION", row.id(), "PLANNING_SESSION_DELETE", before, null);
+        }
+        return deleted;
     }
 
     private String titleOf(String firstMessage) {

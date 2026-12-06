@@ -28,7 +28,12 @@ public interface AdminMapper {
      */
     @Select("""
             <script>
-            SELECT id, username, nickname, email, role, status,
+            SELECT id, username, nickname, email,
+                   (SELECT GROUP_CONCAT(r.code ORDER BY r.code)
+                      FROM sys_user_role ur
+                      JOIN sys_role r ON r.id = ur.role_id
+                     WHERE ur.user_id = users.id) AS role,
+                   status,
                    create_time AS createTime, last_login_time AS lastLoginTime
             FROM users
             WHERE status &lt;&gt; 'DELETED'
@@ -81,7 +86,12 @@ public interface AdminMapper {
      * @return 用户行，不存在时为 null
      */
     @Select("""
-            SELECT id, username, nickname, email, role, status,
+            SELECT id, username, nickname, email,
+                   (SELECT GROUP_CONCAT(r.code ORDER BY r.code)
+                      FROM sys_user_role ur
+                      JOIN sys_role r ON r.id = ur.role_id
+                     WHERE ur.user_id = users.id) AS role,
+                   status,
                    create_time AS createTime, last_login_time AS lastLoginTime
             FROM users
             WHERE id = #{userId}

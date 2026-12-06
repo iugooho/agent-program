@@ -53,11 +53,17 @@ export async function fetchRbacOverview(): Promise<RbacOverviewResponse> {
   }
 }
 
-/** 读取最近的授权变更记录。 */
-export async function fetchRbacAuditLogs(limit = 50): Promise<RbacAuditLogResponse[]> {
+/** 审计范围：全部 / 授权变更 / 业务操作。 */
+export type RbacAuditScope = 'all' | 'rbac' | 'business'
+
+/** 读取最近的审计记录，可按范围区分授权变更与业务操作。 */
+export async function fetchRbacAuditLogs(
+  limit = 50,
+  scope: RbacAuditScope = 'all'
+): Promise<RbacAuditLogResponse[]> {
   try {
     const response = await http.get<ApiResponseListRbacAuditLogResponse>('/v1/admin/rbac/audit', {
-      params: { limit }
+      params: scope === 'all' ? { limit } : { limit, scope }
     })
     if (response.data.code !== 0) {
       throw new RbacApiError(response.status, response.data.message)
@@ -217,6 +223,25 @@ export async function updateRolePermissions(
     }
   } catch (error: unknown) {
     throw readableError(error, '角色权限保存失败')
+  }
+}
+
+/** 套用权限包：后端并集合并到角色，保留角色已有权限。 */
+export async function applyPermissionPackage(
+  roleId: number,
+  packageCode: string,
+  confirmHighRisk = false
+): Promise<void> {
+  try {
+    const response = await http.post<ApiResponseVoid>(
+      `/v1/admin/rbac/roles/${roleId}/packages/${encodeURIComponent(packageCode)}/apply`,
+      { confirmHighRisk }
+    )
+    if (response.data.code !== 0) {
+      throw new RbacApiError(response.status, response.data.message)
+    }
+  } catch (error: unknown) {
+    throw readableError(error, '权限包套用失败')
   }
 }
 
