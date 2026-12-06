@@ -85,14 +85,25 @@ onBeforeUnmount(() => {
   background: #ffffff;
 }
 
+.app-header > strong {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
 .app-header nav {
   display: flex;
   gap: 16px;
   font-size: 14px;
+  /* 菜单项多到挤的时候宁可横向滚动，也别让"知识库"被压成两行竖排 */
+  flex-wrap: nowrap;
+  min-width: 0;
+  overflow-x: auto;
+  white-space: nowrap;
 }
 
 .app-header nav a {
   color: #4b5563;
+  white-space: nowrap;
 }
 
 .app-header nav a.router-link-active {
@@ -110,6 +121,7 @@ nav {
   align-items: center;
   gap: 12px;
   margin-left: auto;
+  white-space: nowrap;
 }
 
 .account button {

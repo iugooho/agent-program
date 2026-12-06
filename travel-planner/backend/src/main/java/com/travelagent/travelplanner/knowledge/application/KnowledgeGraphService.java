@@ -1,0 +1,712 @@
+package com.travelagent.travelplanner.knowledge.application;
+
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.travelagent.travelplanner.common.error.BusinessException;
+import com.travelagent.travelplanner.common.error.ErrorCode;
+import com.travelagent.travelplanner.knowledge.api.KgEdgeUpsertRequest;
+import com.travelagent.travelplanner.knowledge.api.KgEdgeView;
+import com.travelagent.travelplanner.knowledge.api.KgGraphPayload;
+import com.travelagent.travelplanner.knowledge.api.KgHitReport;
+import com.travelagent.travelplanner.knowledge.api.KgNodeUpsertRequest;
+import com.travelagent.travelplanner.knowledge.api.KgNodeView;
+
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+/**
+ * 知识图谱读写：图数据在 PG 库 {@code tripstar_kg}，走独立的 JdbcTemplate。
+ *
+ * <p>节点与边的业务键（{@code node_key} / {@code edge_key}）是唯一对外标识：
+ * GraphRAG 导入的批次、管理员手工补的点、智能体回传的命中，都靠它对齐，
+ * 所以增删改一律按业务键，不暴露自增 id。</p>
+ */
+@Service
+public class KnowledgeGraphService {
+
+    private static final int DEFAULT_GRAPH_LIMIT = 600;
+    private static final int MAX_GRAPH_LIMIT = 2000;
+
+    private final JdbcTemplate jdbc;
+    private final ObjectMapper objectMapper;
+
+    /**
+     * 构造服务。
+     *
+     * @param jdbc 图谱库 JdbcTemplate
+     * @param objectMapper JSON 工具
+     */
+    public KnowledgeGraphService(
+            @Qualifier("kgJdbcTemplate") JdbcTemplate jdbc, ObjectMapper objectMapper) {
+        this.jdbc = jdbc;
+        this.objectMapper = objectMapper;
+    }
+
+    /**
+     * 取一张可画的图：节点按 q 过滤（空则全量），边只保留两端都在结果里的。
+     *
+     * @param q 名称模糊搜索
+     * @param limit 节点上限，按度降序截断
+     * @return 图数据
+     */
+    public KgGraphPayload graph(String q, Integer limit) {
+        int cap = limit == null ? DEFAULT_GRAPH_LIMIT : Math.min(Math.max(limit, 1), MAX_GRAPH_LIMIT);
+        String keyword = q == null ? "" : q.trim();
+        String like = "%" + keyword + "%";
+
+        List<KgNodeView> nodes = jdbc.query(
+                """
+                SELECT node_key, name, type, province, city, district, lat, lng, degree, description,
+                       aliases::text AS aliases, source
+                FROM kg_node
+                WHERE ? = '' OR name ILIKE ? OR node_key ILIKE ?
+                ORDER BY degree DESC, name
+                LIMIT ?
+                """,
+                (rs, i) -> new KgNodeView(
+                        rs.getString("node_key"),
+                        rs.getString("name"),
+                        rs.getString("type"),
+                        rs.getString("province"),
+                        rs.getString("city"),
+                        rs.getString("district"),
+                        (Double) rs.getObject("lat", Double.class),
+                        (Double) rs.getObject("lng", Double.class),
+                        rs.getInt("degree"),
+                        rs.getString("description"),
+                        parseAliases(rs.getString("aliases")),
+                        rs.getString("source")),
+                keyword,
+                like,
+                like,
+                cap);
+
+        List<String> keys = nodes.stream().map(KgNodeView::nodeKey).toList();
+        List<KgEdgeView> edges;
+        if (keys.isEmpty()) {
+            edges = List.of();
+        } else {
+            // 不用 = ANY(?):JDBC 传 String[] 到 PG 要 createArrayOf，占位符写法更直白
+            String in = String.join(",", java.util.Collections.nCopies(keys.size(), "?"));
+            List<Object> args = new ArrayList<>(keys);
+            args.addAll(keys);
+            edges = jdbc.query(
+                    """
+                    SELECT edge_key, source_key, target_key, relation, weight, km, description, source
+                    FROM kg_edge
+                    WHERE source_key IN (%s) AND target_key IN (%s)
+                    ORDER BY weight DESC
+                    """.formatted(in, in),
+                    (rs, i) -> new KgEdgeView(
+                            rs.getString("edge_key"),
+                            rs.getString("source_key"),
+                            rs.getString("target_key"),
+                            rs.getString("relation"),
+                            (Double) rs.getObject("weight", Double.class),
+                            (Double) rs.getObject("km", Double.class),
+                            rs.getString("description"),
+                            rs.getString("source")),
+                    args.toArray());
+        }
+
+        long totalNodes = count("SELECT count(*) FROM kg_node");
+        long totalEdges = count("SELECT count(*) FROM kg_edge");
+        Map<String, Long> types = new LinkedHashMap<>();
+        jdbc.query("SELECT COALESCE(type, '未归类') AS t, count(*) AS c FROM kg_node GROUP BY 1 ORDER BY 2 DESC",
+                rs -> {
+                    types.put(rs.getString("t"), rs.getLong("c"));
+                });
+        return new KgGraphPayload(nodes, edges, totalNodes, totalEdges, types);
+    }
+
+    /**
+     * 以给定节点为核心取一张子图：核心节点 + 它们的一跳邻居 + 内部连边。
+     *
+     * <p>回放某次 run 时必须用它：被点亮的 POI 度数往往不高，按度降序截断的
+     * {@link #graph} 根本画不到它们，只有按 key 精确取图才能保证"发光的点一定在画面里"。</p>
+     *
+     * @param keys 核心节点键
+     * @param limit 总节点上限（邻居按度降序补）
+     * @return 图数据
+     */
+    public KgGraphPayload focus(List<String> keys, Integer limit) {
+        List<String> seeds = keys == null ? List.of()
+                : keys.stream().filter(this::hasText).map(String::trim).distinct().toList();
+        int cap = limit == null ? 150 : Math.min(Math.max(limit, 1), MAX_GRAPH_LIMIT);
+        if (seeds.isEmpty()) {
+            return graph(null, cap);
+        }
+        String in = String.join(",", java.util.Collections.nCopies(seeds.size(), "?"));
+        List<KgNodeView> nodes = jdbc.query(
+                """
+                WITH seed AS (
+                    SELECT node_key FROM kg_node WHERE node_key IN (%s)
+                ), neighbour AS (
+                    SELECT e.target_key AS node_key FROM kg_edge e WHERE e.source_key IN (SELECT node_key FROM seed)
+                    UNION
+                    SELECT e.source_key AS node_key FROM kg_edge e WHERE e.target_key IN (SELECT node_key FROM seed)
+                )
+                SELECT n.node_key, n.name, n.type, n.province, n.city, n.district, n.lat, n.lng, n.degree,
+                       n.description, n.aliases::text AS aliases, n.source
+                FROM kg_node n
+                WHERE n.node_key IN (SELECT node_key FROM seed) OR n.node_key IN (SELECT node_key FROM neighbour)
+                ORDER BY (n.node_key IN (SELECT node_key FROM seed)) DESC, n.degree DESC, n.name
+                LIMIT ?
+                """.formatted(in),
+                (rs, i) -> new KgNodeView(
+                        rs.getString("node_key"),
+                        rs.getString("name"),
+                        rs.getString("type"),
+                        rs.getString("province"),
+                        rs.getString("city"),
+                        rs.getString("district"),
+                        (Double) rs.getObject("lat", Double.class),
+                        (Double) rs.getObject("lng", Double.class),
+                        rs.getInt("degree"),
+                        rs.getString("description"),
+                        parseAliases(rs.getString("aliases")),
+                        rs.getString("source")),
+                appendArg(seeds, cap).toArray());
+
+        List<String> keys2 = nodes.stream().map(KgNodeView::nodeKey).toList();
+        List<KgEdgeView> edges = keys2.size() < 2 ? List.of() : edgesWithin(keys2);
+
+        long totalNodes = count("SELECT count(*) FROM kg_node");
+        long totalEdges = count("SELECT count(*) FROM kg_edge");
+        Map<String, Long> types = new LinkedHashMap<>();
+        jdbc.query("SELECT COALESCE(type, '未归类') AS t, count(*) AS c FROM kg_node GROUP BY 1 ORDER BY 2 DESC",
+                rs -> {
+                    types.put(rs.getString("t"), rs.getLong("c"));
+                });
+        return new KgGraphPayload(nodes, edges, totalNodes, totalEdges, types);
+    }
+
+    /** 两端都在给定集合内的边，按权重降序。 */
+    private List<KgEdgeView> edgesWithin(List<String> keys) {
+        String in = String.join(",", java.util.Collections.nCopies(keys.size(), "?"));
+        List<Object> args = new ArrayList<>(keys);
+        args.addAll(keys);
+        return jdbc.query(
+                """
+                SELECT edge_key, source_key, target_key, relation, weight, km, description, source
+                FROM kg_edge
+                WHERE source_key IN (%s) AND target_key IN (%s)
+                ORDER BY weight DESC
+                """.formatted(in, in),
+                (rs, i) -> new KgEdgeView(
+                        rs.getString("edge_key"),
+                        rs.getString("source_key"),
+                        rs.getString("target_key"),
+                        rs.getString("relation"),
+                        (Double) rs.getObject("weight", Double.class),
+                        (Double) rs.getObject("km", Double.class),
+                        rs.getString("description"),
+                        rs.getString("source")),
+                args.toArray());
+    }
+
+    /** 把变长参数拼成 JdbcTemplate 的 Object... 入参。 */
+    private static List<Object> appendArg(List<String> head, Object tail) {
+        List<Object> args = new ArrayList<>(head);
+        args.add(tail);
+        return args;
+    }
+
+    /**
+     * 节点分页，给管理表格用。
+     *
+     * @param q 名称模糊
+     * @param type 类型过滤
+     * @param page 页码，从 1 开始
+     * @param size 每页条数
+     * @return 分页数据
+     */
+    public Map<String, Object> pageNodes(String q, String type, int page, int size) {
+        String keyword = q == null ? "" : q.trim();
+        String like = "%" + keyword + "%";
+        String kind = type == null ? "" : type.trim();
+        int offset = Math.max(page - 1, 0) * Math.max(size, 1);
+
+        List<KgNodeView> rows = jdbc.query(
+                """
+                SELECT node_key, name, type, province, city, district, lat, lng, degree, description,
+                       aliases::text AS aliases, source
+                FROM kg_node
+                WHERE (? = '' OR name ILIKE ?) AND (? = '' OR type = ?)
+                ORDER BY degree DESC, name
+                LIMIT ? OFFSET ?
+                """,
+                (rs, i) -> new KgNodeView(
+                        rs.getString("node_key"),
+                        rs.getString("name"),
+                        rs.getString("type"),
+                        rs.getString("province"),
+                        rs.getString("city"),
+                        rs.getString("district"),
+                        (Double) rs.getObject("lat", Double.class),
+                        (Double) rs.getObject("lng", Double.class),
+                        rs.getInt("degree"),
+                        rs.getString("description"),
+                        parseAliases(rs.getString("aliases")),
+                        rs.getString("source")),
+                keyword,
+                like,
+                kind,
+                kind,
+                size,
+                offset);
+
+        Long total = jdbc.queryForObject(
+                "SELECT count(*) FROM kg_node WHERE (? = '' OR name ILIKE ?) AND (? = '' OR type = ?)",
+                Long.class,
+                keyword,
+                like,
+                kind,
+                kind);
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("items", rows);
+        payload.put("total", total == null ? 0 : total);
+        payload.put("page", page);
+        payload.put("size", size);
+        return payload;
+    }
+
+    /**
+     * 新建节点。
+     *
+     * @param req 节点内容
+     * @return 新节点
+     */
+    @Transactional
+    public KgNodeView createNode(KgNodeUpsertRequest req) {
+        String key = hasText(req.nodeKey()) ? req.nodeKey().trim() : "ent:" + req.name().trim();
+        Integer exists = jdbc.queryForObject("SELECT count(*) FROM kg_node WHERE node_key = ?", Integer.class, key);
+        if (exists != null && exists > 0) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "节点键已存在：" + key);
+        }
+        jdbc.update(
+                """
+                INSERT INTO kg_node (node_key, name, type, province, city, district, lat, lng, description, aliases, source)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, 'manual')
+                """,
+                key,
+                req.name().trim(),
+                hasText(req.type()) ? req.type().trim() : "未归类",
+                hasText(req.province()) ? req.province().trim() : null,
+                hasText(req.city()) ? req.city().trim() : null,
+                hasText(req.district()) ? req.district().trim() : null,
+                req.lat(),
+                req.lng(),
+                req.description(),
+                aliasesJson(req.aliases()));
+        return requireNode(key);
+    }
+
+    /**
+     * 修改节点。
+     *
+     * @param nodeKey 节点键
+     * @param req 新内容
+     * @return 修改后的节点
+     */
+    @Transactional
+    public KgNodeView updateNode(String nodeKey, KgNodeUpsertRequest req) {
+        int updated = jdbc.update(
+                """
+                UPDATE kg_node
+                SET name = ?, type = COALESCE(?, type), province = COALESCE(?, province),
+                    city = ?, district = ?, lat = ?, lng = ?,
+                    description = ?, aliases = ?::jsonb, source = 'manual', updated_at = now()
+                WHERE node_key = ?
+                """,
+                req.name().trim(),
+                hasText(req.type()) ? req.type().trim() : null,
+                hasText(req.province()) ? req.province().trim() : null,
+                hasText(req.city()) ? req.city().trim() : null,
+                hasText(req.district()) ? req.district().trim() : null,
+                req.lat(),
+                req.lng(),
+                req.description(),
+                aliasesJson(req.aliases()),
+                nodeKey);
+        if (updated == 0) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "节点不存在：" + nodeKey);
+        }
+        return requireNode(nodeKey);
+    }
+
+    /**
+     * 删除节点，顺带删掉挂在它身上的边（否则图上会留下悬空线）。
+     *
+     * @param nodeKey 节点键
+     */
+    @Transactional
+    public void deleteNode(String nodeKey) {
+        jdbc.update("DELETE FROM kg_edge WHERE source_key = ? OR target_key = ?", nodeKey, nodeKey);
+        int deleted = jdbc.update("DELETE FROM kg_node WHERE node_key = ?", nodeKey);
+        if (deleted == 0) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "节点不存在：" + nodeKey);
+        }
+    }
+
+    /**
+     * 边列表，可按端点过滤。
+     *
+     * @param nodeKey 只看这个节点的边
+     * @param page 页码
+     * @param size 每页
+     * @return 分页数据
+     */
+    public Map<String, Object> pageEdges(String nodeKey, int page, int size) {
+        String key = nodeKey == null ? "" : nodeKey.trim();
+        int offset = Math.max(page - 1, 0) * Math.max(size, 1);
+        List<KgEdgeView> rows = jdbc.query(
+                """
+                SELECT edge_key, source_key, target_key, relation, weight, km, description, source
+                FROM kg_edge
+                WHERE ? = '' OR source_key = ? OR target_key = ?
+                ORDER BY weight DESC
+                LIMIT ? OFFSET ?
+                """,
+                (rs, i) -> new KgEdgeView(
+                        rs.getString("edge_key"),
+                        rs.getString("source_key"),
+                        rs.getString("target_key"),
+                        rs.getString("relation"),
+                        (Double) rs.getObject("weight", Double.class),
+                        (Double) rs.getObject("km", Double.class),
+                        rs.getString("description"),
+                        rs.getString("source")),
+                key,
+                key,
+                key,
+                size,
+                offset);
+        Long total = jdbc.queryForObject(
+                "SELECT count(*) FROM kg_edge WHERE ? = '' OR source_key = ? OR target_key = ?",
+                Long.class,
+                key,
+                key,
+                key);
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("items", rows);
+        payload.put("total", total == null ? 0 : total);
+        return payload;
+    }
+
+    /**
+     * 新建边：两端节点必须已存在，否则图上画不出来。
+     *
+     * @param req 边内容
+     * @return 新边
+     */
+    @Transactional
+    public KgEdgeView createEdge(KgEdgeUpsertRequest req) {
+        requireNode(req.sourceKey());
+        requireNode(req.targetKey());
+        if (req.sourceKey().equals(req.targetKey())) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "边的两端不能是同一个节点");
+        }
+        String edgeKey = req.sourceKey() + "|" + req.targetKey();
+        Integer exists = jdbc.queryForObject("SELECT count(*) FROM kg_edge WHERE edge_key = ?", Integer.class, edgeKey);
+        if (exists != null && exists > 0) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "这条边已存在，可直接修改");
+        }
+        jdbc.update(
+                """
+                INSERT INTO kg_edge (edge_key, source_key, target_key, relation, weight, km, description, source)
+                VALUES (?, ?, ?, ?, ?, ?, ?, 'manual')
+                """,
+                edgeKey,
+                req.sourceKey(),
+                req.targetKey(),
+                hasText(req.relation()) ? req.relation().trim() : "RELATED",
+                req.weight() == null ? 1.0 : req.weight(),
+                req.km(),
+                req.description());
+        refreshDegree(req.sourceKey());
+        refreshDegree(req.targetKey());
+        return requireEdge(edgeKey);
+    }
+
+    /**
+     * 修改边。
+     *
+     * @param edgeKey 边键
+     * @param req 新内容
+     * @return 修改后的边
+     */
+    @Transactional
+    public KgEdgeView updateEdge(String edgeKey, KgEdgeUpsertRequest req) {
+        int updated = jdbc.update(
+                """
+                UPDATE kg_edge
+                SET relation = COALESCE(?, relation), weight = COALESCE(?, weight), km = ?,
+                    description = ?, source = 'manual', updated_at = now()
+                WHERE edge_key = ?
+                """,
+                hasText(req.relation()) ? req.relation().trim() : null,
+                req.weight(),
+                req.km(),
+                req.description(),
+                edgeKey);
+        if (updated == 0) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "边不存在：" + edgeKey);
+        }
+        return requireEdge(edgeKey);
+    }
+
+    /**
+     * 删除边。
+     *
+     * @param edgeKey 边键
+     */
+    @Transactional
+    public void deleteEdge(String edgeKey) {
+        KgEdgeView edge = requireEdge(edgeKey);
+        jdbc.update("DELETE FROM kg_edge WHERE edge_key = ?", edgeKey);
+        refreshDegree(edge.sourceKey());
+        refreshDegree(edge.targetKey());
+    }
+
+    /**
+     * 记录一次 run 命中的节点与边。同一 run 重复上报会先清再写，避免增量重复。
+     *
+     * @param report 命中内容
+     * @return 实际写入条数
+     */
+    @Transactional
+    public Map<String, Object> recordHits(KgHitReport report) {
+        if (report == null || !hasText(report.runId())) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "缺少 runId");
+        }
+        String runId = report.runId().trim();
+        String agent = hasText(report.agent()) ? report.agent().trim() : "agent";
+        jdbc.update("DELETE FROM kg_run_hit WHERE run_id = ?", runId);
+
+        List<String> reported = new ArrayList<>();
+        for (String key : nullSafe(report.nodeKeys())) {
+            if (hasText(key)) {
+                reported.add(key.trim());
+            }
+        }
+        // 只记库里真有的点：agent 用的是高德全量 POI，图谱只覆盖 GraphRAG 子集，
+        // 直接写进来会在图上出现一堆没有名字、也画不出来的空节点。
+        List<String> known = existingNodes(reported);
+        List<String> missing = new ArrayList<>(reported);
+        missing.removeAll(known);
+
+        List<Object[]> rows = new ArrayList<>();
+        for (String key : known) {
+            rows.add(new Object[] {runId, key, null, agent});
+        }
+        boolean anyEdgeKey = nullSafe(report.edgeKeys()).stream().anyMatch(this::hasText);
+        for (String key : nullSafe(report.edgeKeys())) {
+            if (hasText(key)) {
+                rows.add(new Object[] {runId, null, key.trim(), agent});
+            }
+        }
+        // agent 只知道自己用了哪些 POI，不知道边键：这里把"两端都命中"的边自动算进来。
+        // 一条边连着两个都被本次规划用到的地点，就是这次实际被这张图串起来的一段。
+        int edgeCount = 0;
+        if (!anyEdgeKey && known.size() > 1) {
+            List<String> linked = linkedEdgeKeys(known);
+            edgeCount = linked.size();
+            for (String edgeKey : linked) {
+                rows.add(new Object[] {runId, null, edgeKey, agent});
+            }
+        } else {
+            edgeCount = (int) nullSafe(report.edgeKeys()).stream().filter(this::hasText).count();
+        }
+        if (!rows.isEmpty()) {
+            jdbc.batchUpdate("INSERT INTO kg_run_hit (run_id, node_key, edge_key, agent) VALUES (?, ?, ?, ?)", rows);
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("runId", runId);
+        result.put("nodes", known.size());
+        result.put("edges", edgeCount);
+        result.put("missing", missing);
+        return result;
+    }
+
+    /** 给定键里哪些在 kg_node 里真实存在。 */
+    private List<String> existingNodes(List<String> keys) {
+        if (keys.isEmpty()) {
+            return List.of();
+        }
+        String in = String.join(",", java.util.Collections.nCopies(keys.size(), "?"));
+        return jdbc.queryForList(
+                "SELECT node_key FROM kg_node WHERE node_key IN (%s)".formatted(in),
+                String.class,
+                keys.toArray());
+    }
+
+    /** 这些节点之间在库里真实存在的边。 */
+    private List<String> linkedEdgeKeys(List<String> nodeKeys) {
+        String in = String.join(",", java.util.Collections.nCopies(nodeKeys.size(), "?"));
+        List<Object> args = new ArrayList<>(nodeKeys);
+        args.addAll(nodeKeys);
+        return jdbc.queryForList(
+                "SELECT edge_key FROM kg_edge WHERE source_key IN (%s) AND target_key IN (%s)".formatted(in, in),
+                String.class,
+                args.toArray());
+    }
+
+    /**
+     * 某个 run 点亮的节点与边。
+     *
+     * @param runId run id
+     * @return {nodeKeys, edgeKeys, agents}
+     */
+    public Map<String, Object> runHits(String runId) {
+        List<String> nodeKeys = jdbc.queryForList(
+                "SELECT DISTINCT node_key FROM kg_run_hit WHERE run_id = ? AND node_key IS NOT NULL", String.class, runId);
+        List<String> edgeKeys = jdbc.queryForList(
+                "SELECT DISTINCT edge_key FROM kg_run_hit WHERE run_id = ? AND edge_key IS NOT NULL", String.class, runId);
+        List<String> agents = jdbc.queryForList(
+                "SELECT DISTINCT agent FROM kg_run_hit WHERE run_id = ? AND agent IS NOT NULL", String.class, runId);
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("runId", runId);
+        payload.put("nodeKeys", nodeKeys);
+        payload.put("edgeKeys", edgeKeys);
+        payload.put("agents", agents);
+        return payload;
+    }
+
+    /**
+     * 最近有命中记录的 run，供"回放"下拉。
+     *
+     * @param limit 条数
+     * @return run 列表
+     */
+    public List<Map<String, Object>> recentRuns(int limit) {
+        return jdbc.query(
+                """
+                SELECT run_id,
+                       count(DISTINCT node_key) AS nodes,
+                       count(DISTINCT edge_key) AS edges,
+                       max(hit_at) AS at
+                FROM kg_run_hit
+                GROUP BY run_id
+                ORDER BY max(hit_at) DESC
+                LIMIT ?
+                """,
+                (rs, i) -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("runId", rs.getString("run_id"));
+                    row.put("nodes", rs.getInt("nodes"));
+                    row.put("edges", rs.getInt("edges"));
+                    row.put("at", String.valueOf(rs.getTimestamp("at")));
+                    return row;
+                },
+                limit);
+    }
+
+    private KgNodeView requireNode(String nodeKey) {
+        List<KgNodeView> rows = jdbc.query(
+                """
+                SELECT node_key, name, type, province, city, district, lat, lng, degree, description,
+                       aliases::text AS aliases, source
+                FROM kg_node WHERE node_key = ?
+                """,
+                (rs, i) -> new KgNodeView(
+                        rs.getString("node_key"),
+                        rs.getString("name"),
+                        rs.getString("type"),
+                        rs.getString("province"),
+                        rs.getString("city"),
+                        rs.getString("district"),
+                        (Double) rs.getObject("lat", Double.class),
+                        (Double) rs.getObject("lng", Double.class),
+                        rs.getInt("degree"),
+                        rs.getString("description"),
+                        parseAliases(rs.getString("aliases")),
+                        rs.getString("source")),
+                nodeKey);
+        if (rows.isEmpty()) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "节点不存在：" + nodeKey);
+        }
+        return rows.get(0);
+    }
+
+    private KgEdgeView requireEdge(String edgeKey) {
+        List<KgEdgeView> rows = jdbc.query(
+                """
+                SELECT edge_key, source_key, target_key, relation, weight, km, description, source
+                FROM kg_edge WHERE edge_key = ?
+                """,
+                (rs, i) -> new KgEdgeView(
+                        rs.getString("edge_key"),
+                        rs.getString("source_key"),
+                        rs.getString("target_key"),
+                        rs.getString("relation"),
+                        (Double) rs.getObject("weight", Double.class),
+                        (Double) rs.getObject("km", Double.class),
+                        rs.getString("description"),
+                        rs.getString("source")),
+                edgeKey);
+        if (rows.isEmpty()) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "边不存在：" + edgeKey);
+        }
+        return rows.get(0);
+    }
+
+    /** 边的增删会改变两端节点的度，图上按度决定点的大小，必须同步。 */
+    private void refreshDegree(String nodeKey) {
+        jdbc.update(
+                """
+                UPDATE kg_node n
+                SET degree = (SELECT count(*) FROM kg_edge e WHERE e.source_key = ? OR e.target_key = ?)
+                WHERE n.node_key = ?
+                """,
+                nodeKey,
+                nodeKey,
+                nodeKey);
+    }
+
+    private long count(String sql) {
+        Long value = jdbc.queryForObject(sql, Long.class);
+        return value == null ? 0 : value;
+    }
+
+    private List<String> parseAliases(String json) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        try {
+            return objectMapper.readValue(json, new TypeReference<List<String>>() { });
+        } catch (Exception ex) {
+            return List.of();
+        }
+    }
+
+    /** 别名列表 → jsonb 入参；空列表也写 {@code []} 而不是 NULL，读侧解析更省事。 */
+    private String aliasesJson(List<String> aliases) {
+        List<String> cleaned = aliases == null ? List.of()
+                : aliases.stream().filter(this::hasText).map(String::trim).distinct().toList();
+        try {
+            return objectMapper.writeValueAsString(cleaned);
+        } catch (Exception ex) {
+            return "[]";
+        }
+    }
+
+    private String[] toArray(Collection<String> keys) {        return keys.toArray(new String[0]);
+    }
+
+    private List<String> nullSafe(List<String> values) {
+        return values == null ? List.of() : values;
+    }
+
+    private boolean hasText(String value) {
+        return value != null && !value.isBlank();
+    }
+}

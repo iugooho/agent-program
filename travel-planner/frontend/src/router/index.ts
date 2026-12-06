@@ -47,10 +47,10 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, permission: 'admin.console.access' }
   },
   {
+    // 实时对话已并入行程规划：PlannerView 同时承担聊天与生成行程。
+    // 旧地址保留为跳转，历史链接和收藏不会 404。
     path: '/chat/:conversationId?',
-    name: 'chat',
-    component: () => import('@/views/ChatView.vue'),
-    meta: { requiresAuth: true, module: 'chat' }
+    redirect: () => ({ name: 'planner' })
   },
   {
     path: '/trips',
@@ -86,6 +86,13 @@ const routes: RouteRecordRaw[] = [
     path: '/admin/agent-trace',
     name: 'admin-agent-trace',
     component: () => import('@/views/AgentTraceView.vue'),
+    meta: { requiresAuth: true, permission: 'admin.console.access' }
+  },
+  {
+    // 知识图谱独立成页：与后台配置分开放，规划时也方便切过去查点
+    path: '/knowledge',
+    name: 'knowledge',
+    component: () => import('@/views/KnowledgeView.vue'),
     meta: { requiresAuth: true, permission: 'admin.console.access' }
   },
   {

@@ -1,3 +1,7 @@
+<!--
+  已并入「行程规划」：PlannerView 同时承担聊天与生成行程。
+  /chat 路由现在重定向到 /planner，本文件保留作历史参考，不再被挂载。
+-->
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'

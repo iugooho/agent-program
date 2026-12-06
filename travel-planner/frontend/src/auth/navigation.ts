@@ -21,7 +21,6 @@ export interface NavigationItem {
 export const NAVIGATION_ITEMS: NavigationItem[] = [
   { label: '行程规划', to: '/planner', module: 'trip', requiresAuth: true },
   { label: '首页', to: '/' },
-  { label: '实时对话', to: '/chat', module: 'chat', requiresAuth: true },
   {
     label: '个人中心',
     to: '/profile',
@@ -54,6 +53,12 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     label: '智能体调试',
     to: '/admin/agent-trace',
     permission: 'admin.console.access',
+    requiresAuth: true
+  },
+  {
+    label: '知识库',
+    to: '/knowledge',
+    permission: 'knowledge.node.read',
     requiresAuth: true
   }
 ]
