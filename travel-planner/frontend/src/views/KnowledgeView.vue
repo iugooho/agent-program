@@ -26,6 +26,7 @@ import { colorOf } from '@/features/knowledge/colors'
 
 /** 上限选择：'all' 表示全部，其余为按度降序的截断条数。 */
 const LIMITS: { label: string; value: number | 'all' }[] = [
+  { label: '1000', value: 1000 },
   { label: '全部', value: 'all' },
   { label: '800', value: 800 },
   { label: '400', value: 400 },
@@ -41,7 +42,7 @@ const errorText = ref('')
 const notice = ref('')
 
 const keyword = ref('')
-const limit = ref<number | 'all'>('all')
+const limit = ref<number | 'all'>(1000)
 
 const selected = ref<KgNode | null>(null)
 const selectedEdge = ref<KgEdge | null>(null)
@@ -263,7 +264,7 @@ onMounted(() => {
         点节点看详情与邻居，节点和关系都能在这里直接增删改。
       </p>
       <p class="tip">
-        说明：节点上限可选「全部」，默认就一次画完；超过 2000 个节点时按真实经纬度铺位，
+        说明：节点上限默认 1000，需要看整张图时选「全部」；超过 2000 个节点时按真实经纬度铺位，
         避免力导向布局把浏览器拖死。节点与关系改完立刻生效，规划时按最新图谱取数。
       </p>
     </header>
