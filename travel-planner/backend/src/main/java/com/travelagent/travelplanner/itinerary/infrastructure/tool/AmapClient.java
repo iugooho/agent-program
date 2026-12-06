@@ -6,6 +6,8 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -14,6 +16,8 @@ import org.springframework.web.client.RestClient;
 /** 高德 Web 服务适配器：景点 POI 搜索。 */
 @Component
 public class AmapClient {
+
+    private static final Pattern PROXY_PATH = Pattern.compile("^/v[3-5]/[A-Za-z0-9._/-]+$");
 
     private final RestClient restClient;
     private final String apiKey;
@@ -66,6 +70,34 @@ public class AmapClient {
             index++;
         }
         return List.copyOf(result);
+    }
+
+    /**
+     * 代理一次高德 Web 服务请求。
+     *
+     * @param path 已校验的高德接口路径
+     * @param params 查询参数，不包含 key
+     * @return 高德原始 JSON
+     */
+    public JsonNode proxy(String path, Map<String, String> params) {
+        if (path == null || !PROXY_PATH.matcher(path).matches() || path.contains("..")) {
+            throw new IllegalArgumentException("不支持的高德接口路径: " + path);
+        }
+        if (apiKey == null || apiKey.isBlank()) {
+            throw new IllegalStateException("AMAP_API_KEY 未配置");
+        }
+        return restClient.get()
+                .uri(uriBuilder -> {
+                    uriBuilder.path(path);
+                    params.forEach((name, value) -> {
+                        if (!"key".equals(name) && value != null && !value.isBlank()) {
+                            uriBuilder.queryParam(name, value);
+                        }
+                    });
+                    return uriBuilder.queryParam("key", apiKey).build();
+                })
+                .retrieve()
+                .body(JsonNode.class);
     }
 
     private String shortCategory(String type) {
