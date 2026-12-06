@@ -69,6 +69,9 @@
     "name" : "认证",
     "description" : "账号注册、密码和邮箱验证码登录、令牌刷新与退出"
   }, {
+    "name" : "后台知识图谱",
+    "description" : "图谱可视化、节点与边的增删改查、run 命中回放"
+  }, {
     "name" : "后台权限",
     "description" : "后台角色与功能权限校验"
   }, {
@@ -844,6 +847,130 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseProductLineView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/knowledge/nodes/{nodeKey}" : {
+      "put" : {
+        "tags" : [ "后台知识图谱" ],
+        "summary" : "修改节点",
+        "operationId" : "updateNode",
+        "parameters" : [ {
+          "name" : "nodeKey",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/KgNodeUpsertRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseKgNodeView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "后台知识图谱" ],
+        "summary" : "删除节点，连带删除挂在它身上的边",
+        "operationId" : "deleteNode",
+        "parameters" : [ {
+          "name" : "nodeKey",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/knowledge/edges/{edgeKey}" : {
+      "put" : {
+        "tags" : [ "后台知识图谱" ],
+        "summary" : "修改边",
+        "operationId" : "updateEdge",
+        "parameters" : [ {
+          "name" : "edgeKey",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/KgEdgeUpsertRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseKgEdgeView"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete" : {
+        "tags" : [ "后台知识图谱" ],
+        "summary" : "删除边",
+        "operationId" : "deleteEdge",
+        "parameters" : [ {
+          "name" : "edgeKey",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
                 }
               }
             }
@@ -2235,6 +2362,51 @@
         }
       }
     },
+    "/api/v1/admin/rbac/roles/{roleId}/packages/{packageCode}/apply" : {
+      "post" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "套用权限包",
+        "description" : "并集合并，保留角色已有权限",
+        "operationId" : "applyPermissionPackage",
+        "parameters" : [ {
+          "name" : "roleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "packageCode",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RbacPackageApplyRequest"
+              }
+            }
+          }
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRbacRoleResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/rbac/roles/{roleId}/copy" : {
       "post" : {
         "tags" : [ "RBAC 权限管理" ],
@@ -2380,6 +2552,157 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseProductLineView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/knowledge/nodes" : {
+      "get" : {
+        "tags" : [ "后台知识图谱" ],
+        "summary" : "节点分页",
+        "operationId" : "nodes",
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "type",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "后台知识图谱" ],
+        "summary" : "新建节点",
+        "operationId" : "createNode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/KgNodeUpsertRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseKgNodeView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/knowledge/edges" : {
+      "get" : {
+        "tags" : [ "后台知识图谱" ],
+        "summary" : "边分页",
+        "operationId" : "edges",
+        "parameters" : [ {
+          "name" : "nodeKey",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "后台知识图谱" ],
+        "summary" : "新建边",
+        "operationId" : "createEdge",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/KgEdgeUpsertRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseKgEdgeView"
                 }
               }
             }
@@ -3813,7 +4136,8 @@
     "/api/v1/admin/rbac/audit" : {
       "get" : {
         "tags" : [ "RBAC 权限管理" ],
-        "summary" : "查询授权变更记录",
+        "summary" : "查询审计记录",
+        "description" : "授权变更与业务操作同表，可按 scope 区分",
         "operationId" : "audit",
         "parameters" : [ {
           "name" : "limit",
@@ -3823,6 +4147,13 @@
             "type" : "integer",
             "format" : "int32",
             "default" : 50
+          }
+        }, {
+          "name" : "scope",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
           }
         } ],
         "responses" : {
@@ -3852,6 +4183,132 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseListPromptConfigView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/knowledge/runs" : {
+      "get" : {
+        "tags" : [ "后台知识图谱" ],
+        "summary" : "最近有命中记录的 run",
+        "operationId" : "runs",
+        "parameters" : [ {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/knowledge/runs/{runId}/hits" : {
+      "get" : {
+        "tags" : [ "后台知识图谱" ],
+        "summary" : "某次 run 的命中节点与边",
+        "operationId" : "runHits",
+        "parameters" : [ {
+          "name" : "runId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/knowledge/graph" : {
+      "get" : {
+        "tags" : [ "后台知识图谱" ],
+        "summary" : "取图谱（节点 + 两端都在图内的边）",
+        "operationId" : "graph",
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseKgGraphPayload"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/knowledge/focus" : {
+      "get" : {
+        "tags" : [ "后台知识图谱" ],
+        "summary" : "按节点键取子图（包含一跳邻居）",
+        "operationId" : "focus",
+        "parameters" : [ {
+          "name" : "keys",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseKgGraphPayload"
                 }
               }
             }
@@ -4802,6 +5259,201 @@
             "type" : "string"
           },
           "auditLog" : {
+            "type" : "string"
+          }
+        }
+      },
+      "KgNodeUpsertRequest" : {
+        "type" : "object",
+        "properties" : {
+          "nodeKey" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string",
+            "maxLength" : 120,
+            "minLength" : 0
+          },
+          "type" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          },
+          "province" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          },
+          "city" : {
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 0
+          },
+          "district" : {
+            "type" : "string",
+            "maxLength" : 60,
+            "minLength" : 0
+          },
+          "lat" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "lng" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "aliases" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "name" ]
+      },
+      "ApiResponseKgNodeView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/KgNodeView"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "KgNodeView" : {
+        "type" : "object",
+        "properties" : {
+          "nodeKey" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "province" : {
+            "type" : "string"
+          },
+          "city" : {
+            "type" : "string"
+          },
+          "district" : {
+            "type" : "string"
+          },
+          "lat" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "lng" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "degree" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "aliases" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "source" : {
+            "type" : "string"
+          }
+        }
+      },
+      "KgEdgeUpsertRequest" : {
+        "type" : "object",
+        "properties" : {
+          "sourceKey" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "targetKey" : {
+            "type" : "string",
+            "minLength" : 1
+          },
+          "relation" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          },
+          "weight" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "km" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "description" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "sourceKey", "targetKey" ]
+      },
+      "ApiResponseKgEdgeView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/KgEdgeView"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "KgEdgeView" : {
+        "type" : "object",
+        "properties" : {
+          "edgeKey" : {
+            "type" : "string"
+          },
+          "sourceKey" : {
+            "type" : "string"
+          },
+          "targetKey" : {
+            "type" : "string"
+          },
+          "relation" : {
+            "type" : "string"
+          },
+          "weight" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "km" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "source" : {
             "type" : "string"
           }
         }
@@ -7307,6 +7959,15 @@
         },
         "required" : [ "code", "name" ]
       },
+      "RbacPackageApplyRequest" : {
+        "type" : "object",
+        "properties" : {
+          "confirmHighRisk" : {
+            "type" : "boolean",
+            "description" : "包内含高风险权限时是否确认，默认不确认"
+          }
+        }
+      },
       "RoleCopyRequest" : {
         "type" : "object",
         "properties" : {
@@ -9719,6 +10380,91 @@
           }
         },
         "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponseListMapStringObject" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "type" : "object",
+              "additionalProperties" : { }
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponseMapStringObject" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponseKgGraphPayload" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/KgGraphPayload"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "KgGraphPayload" : {
+        "type" : "object",
+        "properties" : {
+          "nodes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KgNodeView"
+            }
+          },
+          "edges" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KgEdgeView"
+            }
+          },
+          "totalNodes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalEdges" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "types" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        }
       },
       "AdminAuditLogResponse" : {
         "type" : "object",

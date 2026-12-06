@@ -610,7 +610,9 @@ function removePermissionAndDependents(target: Set<number>, permissionId: number
   }
 }
 
-async function applyPermissionPackage(permissionPackage: RbacPermissionPackageResponse): Promise<void> {
+async function applyPermissionPackage(
+  permissionPackage: RbacPermissionPackageResponse
+): Promise<void> {
   if (!selectedRole.value || isSuperAdminRole.value) {
     return
   }
@@ -1299,7 +1301,11 @@ function auditTargetLabel(log: RbacAuditLogResponse): string {
 
 /** 业务操作类审计用不同色调，一眼能跟授权变更分开。 */
 function isBusinessAudit(action: string): boolean {
-  return action.startsWith('ITINERARY_') || action.startsWith('TRAVEL_PLAN_') || action.startsWith('PLANNING_SESSION_')
+  return (
+    action.startsWith('ITINERARY_') ||
+    action.startsWith('TRAVEL_PLAN_') ||
+    action.startsWith('PLANNING_SESSION_')
+  )
 }
 
 function formatAuditTime(value: string): string {

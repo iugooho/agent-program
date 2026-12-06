@@ -227,7 +227,10 @@ async function requestData<T>(
       throw error
     }
     if (axios.isAxiosError<{ message?: string }>(error)) {
-      throw new KnowledgeError(error.response?.status ?? 0, error.response?.data?.message ?? fallback)
+      throw new KnowledgeError(
+        error.response?.status ?? 0,
+        error.response?.data?.message ?? fallback
+      )
     }
     return Promise.reject(error instanceof Error ? error : new Error(fallback))
   }

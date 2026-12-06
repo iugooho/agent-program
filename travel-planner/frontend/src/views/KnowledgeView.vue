@@ -67,7 +67,9 @@ const typeList = computed(() =>
     .slice(0, 9)
 )
 
-const typeTotal = computed(() => Object.values(graph.value.types).reduce((sum, n) => sum + n, 0) || 1)
+const typeTotal = computed(
+  () => Object.values(graph.value.types).reduce((sum, n) => sum + n, 0) || 1
+)
 
 /** 新增关系时下拉可选的节点（当前画面上的节点）。 */
 const nodeOptions = computed(() =>
@@ -245,8 +247,9 @@ onMounted(() => {
       <p class="eyebrow">KNOWLEDGE GRAPH</p>
       <h1>知识库图谱</h1>
       <p>
-        库内共 <b>{{ graph.totalNodes || '—' }}</b> 个节点、<b>{{ graph.totalEdges || '—' }}</b> 条边，
-        来自大理 GraphRAG 语料与全国 5A 级景区名单。点节点看详情与邻居，节点和关系都能在这里直接增删改。
+        库内共 <b>{{ graph.totalNodes || '—' }}</b> 个节点、<b>{{ graph.totalEdges || '—' }}</b>
+        条边， 来自大理 GraphRAG 语料与全国 5A
+        级景区名单。点节点看详情与邻居，节点和关系都能在这里直接增删改。
       </p>
       <p class="tip">
         说明：图谱覆盖大理语料与全国 5A 景区；节点与关系改完立刻生效，规划时按最新图谱取数。
@@ -255,11 +258,11 @@ onMounted(() => {
 
     <nav class="tabs">
       <button
-        v-for="item in ([
+        v-for="item in [
           { key: 'graph', label: '图谱视图' },
           { key: 'node', label: '节点' },
           { key: 'edge', label: '关系' }
-        ] as const)"
+        ] as const"
         :key="item.key"
         type="button"
         class="tab"
@@ -302,7 +305,6 @@ onMounted(() => {
           <option v-for="item in LIMITS" :key="item" :value="item">{{ item }}</option>
         </select>
       </label>
-
     </div>
 
     <p v-if="tab === 'graph' && errorText" class="alert">{{ errorText }}</p>
@@ -330,7 +332,9 @@ onMounted(() => {
           <template v-else>
             <h3>{{ selected.name }}</h3>
             <p class="meta">
-              <span class="tag" :style="{ color: colorOf(selected.type) }">{{ selected.type }}</span>
+              <span class="tag" :style="{ color: colorOf(selected.type) }">{{
+                selected.type
+              }}</span>
               <span>度 {{ selected.degree }}</span>
               <span v-if="selected.province">{{ selected.province }}</span>
               <span v-if="selected.city">{{ selected.city }}</span>
@@ -340,7 +344,9 @@ onMounted(() => {
             <p v-if="selected.aliases.length" class="muted">
               别名：{{ selected.aliases.join('、') }}
             </p>
-            <p class="key">key <code>{{ selected.nodeKey }}</code></p>
+            <p class="key">
+              key <code>{{ selected.nodeKey }}</code>
+            </p>
             <div class="btn-row">
               <button
                 type="button"
@@ -350,16 +356,16 @@ onMounted(() => {
                 展开邻居
               </button>
               <template v-if="canWrite">
-              <button
-                type="button"
-                class="ghost small"
-                @click="editDialog = { kind: 'node', initial: selected }"
-              >
-                编辑节点
-              </button>
-              <button type="button" class="ghost small danger" @click="removeSelectedNode">
-                删除节点
-              </button>
+                <button
+                  type="button"
+                  class="ghost small"
+                  @click="editDialog = { kind: 'node', initial: selected }"
+                >
+                  编辑节点
+                </button>
+                <button type="button" class="ghost small danger" @click="removeSelectedNode">
+                  删除节点
+                </button>
               </template>
             </div>
 
@@ -390,16 +396,16 @@ onMounted(() => {
           <p v-if="selectedEdge.description" class="muted">{{ selectedEdge.description }}</p>
           <div class="btn-row">
             <template v-if="canWrite">
-            <button
-              type="button"
-              class="ghost small"
-              @click="editDialog = { kind: 'edge', initial: selectedEdge }"
-            >
-              编辑关系
-            </button>
-            <button type="button" class="ghost small danger" @click="removeSelectedEdge">
-              删除关系
-            </button>
+              <button
+                type="button"
+                class="ghost small"
+                @click="editDialog = { kind: 'edge', initial: selectedEdge }"
+              >
+                编辑关系
+              </button>
+              <button type="button" class="ghost small danger" @click="removeSelectedEdge">
+                删除关系
+              </button>
             </template>
           </div>
         </section>
@@ -411,7 +417,12 @@ onMounted(() => {
               <span class="swatch" :style="{ background: colorOf(type) }" />
               <span class="type-name">{{ type }}</span>
               <span class="bar">
-                <i :style="{ width: `${Math.round((count / typeTotal) * 100)}%`, background: colorOf(type) }" />
+                <i
+                  :style="{
+                    width: `${Math.round((count / typeTotal) * 100)}%`,
+                    background: colorOf(type)
+                  }"
+                />
               </span>
               <span class="count">{{ count }}</span>
             </li>

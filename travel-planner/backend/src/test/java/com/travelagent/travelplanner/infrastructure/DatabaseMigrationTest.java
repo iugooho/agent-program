@@ -60,15 +60,16 @@ class DatabaseMigrationTest {
 
             try (ResultSet row = statement.executeQuery("SELECT COUNT(*) FROM sys_permission")) {
                 assertTrue(row.next());
-                assertEquals(31, row.getInt(1),
+                assertEquals(35, row.getInt(1),
                         "应初始化九个基础权限、八个权限目录、两个对话权限、八个旅行工具权限，"
-                                + "以及 V25 的审核目录与三个后台权限点");
+                                + "V25 的审核目录与三个后台权限点，以及 V34 的四个动作权限");
             }
 
             try (ResultSet row = statement.executeQuery(
                     "SELECT COUNT(*) FROM sys_permission WHERE built_in = TRUE")) {
                 assertTrue(row.next());
-                assertEquals(18, row.getInt(1), "V6/V7/V20/V25 应将基础权限和模块目录标记为内置权限");
+                assertEquals(22, row.getInt(1),
+                        "V6/V7/V20/V25/V34 应将基础权限和模块目录标记为内置权限");
             }
 
             try (ResultSet row = statement.executeQuery("""
@@ -78,7 +79,7 @@ class DatabaseMigrationTest {
                       AND status = 'ACTIVE'
                     """)) {
                 assertTrue(row.next());
-                assertEquals(9, row.getInt(1), "V7/V20/V25 应初始化九个权限目录");
+                assertEquals(10, row.getInt(1), "V7/V20/V25/V34 应初始化十个权限目录");
             }
 
             try (ResultSet row = statement.executeQuery(
@@ -90,13 +91,13 @@ class DatabaseMigrationTest {
             try (ResultSet row = statement.executeQuery(
                     "SELECT COUNT(*) FROM sys_permission_package_item")) {
                 assertTrue(row.next());
-                assertEquals(12, row.getInt(1), "V8 应初始化权限包权限项");
+                assertEquals(13, row.getInt(1), "V8/V34 应初始化权限包权限项");
             }
 
             try (ResultSet row = statement.executeQuery(
                     "SELECT COUNT(*) FROM sys_permission_dependency")) {
                 assertTrue(row.next());
-                assertEquals(5, row.getInt(1), "V8 应初始化权限依赖");
+                assertEquals(7, row.getInt(1), "V8/V34 应初始化权限依赖");
             }
 
             try (ResultSet row = statement.executeQuery(

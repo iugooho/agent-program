@@ -329,6 +329,24 @@ export interface ApiResponseJsonNode {
   data: JsonNode
 }
 
+export interface ApiResponseKgEdgeView {
+  code: number
+  message: string
+  data: KgEdgeView
+}
+
+export interface ApiResponseKgGraphPayload {
+  code: number
+  message: string
+  data: KgGraphPayload
+}
+
+export interface ApiResponseKgNodeView {
+  code: number
+  message: string
+  data: KgNodeView
+}
+
 export interface ApiResponseListAgentTraceView {
   code: number
   message: string
@@ -345,6 +363,12 @@ export interface ApiResponseListItineraryVersionResponse {
   code: number
   message: string
   data: ItineraryVersionResponse[]
+}
+
+export interface ApiResponseListMapStringObject {
+  code: number
+  message: string
+  data: (Record<string, unknown>)[]
 }
 
 export interface ApiResponseListPlanningSessionView {
@@ -417,6 +441,12 @@ export interface ApiResponseManualRunResponse {
   code: number
   message: string
   data: ManualRunResponse
+}
+
+export interface ApiResponseMapStringObject {
+  code: number
+  message: string
+  data: Record<string, unknown>
 }
 
 export interface ApiResponseMqStatus {
@@ -1021,6 +1051,62 @@ export interface ItineraryVersionResponse {
 
 export type JsonNode = unknown
 
+export interface KgEdgeUpsertRequest {
+  sourceKey: string
+  targetKey: string
+  relation?: string
+  weight?: number
+  km?: number
+  description?: string
+}
+
+export interface KgEdgeView {
+  edgeKey?: string
+  sourceKey?: string
+  targetKey?: string
+  relation?: string
+  weight?: number
+  km?: number
+  description?: string
+  source?: string
+}
+
+export interface KgGraphPayload {
+  nodes?: KgNodeView[]
+  edges?: KgEdgeView[]
+  totalNodes?: number
+  totalEdges?: number
+  types?: Record<string, number>
+}
+
+export interface KgNodeUpsertRequest {
+  nodeKey?: string
+  name: string
+  type?: string
+  province?: string
+  city?: string
+  district?: string
+  lat?: number
+  lng?: number
+  description?: string
+  aliases?: string[]
+}
+
+export interface KgNodeView {
+  nodeKey?: string
+  name?: string
+  type?: string
+  province?: string
+  city?: string
+  district?: string
+  lat?: number
+  lng?: number
+  degree?: number
+  description?: string
+  aliases?: string[]
+  source?: string
+}
+
 export interface LoginRequest {
   loginType: string
   username?: string
@@ -1287,6 +1373,10 @@ export interface RbacOverviewResponse {
   permissionDependencies: RbacPermissionDependencyResponse[]
   departments: RbacDepartmentResponse[]
   users: RbacUserResponse[]
+}
+
+export interface RbacPackageApplyRequest {
+  confirmHighRisk?: boolean
 }
 
 export interface RbacPermissionDependencyResponse {

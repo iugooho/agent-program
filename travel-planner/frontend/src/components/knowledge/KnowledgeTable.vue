@@ -185,15 +185,23 @@ onMounted(() => {
       </thead>
       <tbody>
         <tr v-for="node in nodeRows" :key="node.nodeKey">
-          <td><strong>{{ node.name }}</strong></td>
-          <td><code>{{ node.nodeKey }}</code></td>
+          <td>
+            <strong>{{ node.name }}</strong>
+          </td>
+          <td>
+            <code>{{ node.nodeKey }}</code>
+          </td>
           <td>{{ node.type }}</td>
           <td>{{ node.city || node.province || '—' }}</td>
           <td>{{ node.degree }}</td>
           <td>{{ node.source }}</td>
           <td class="ops">
-            <button v-if="canWrite" type="button" class="link" @click="dialog = { initial: node }">编辑</button>
-            <button v-if="canWrite" type="button" class="link danger" @click="removeNode(node)">删除</button>
+            <button v-if="canWrite" type="button" class="link" @click="dialog = { initial: node }">
+              编辑
+            </button>
+            <button v-if="canWrite" type="button" class="link danger" @click="removeNode(node)">
+              删除
+            </button>
           </td>
         </tr>
       </tbody>
@@ -213,15 +221,21 @@ onMounted(() => {
       </thead>
       <tbody>
         <tr v-for="edge in edgeRows" :key="edge.edgeKey">
-          <td><code>{{ edge.edgeKey }}</code></td>
+          <td>
+            <code>{{ edge.edgeKey }}</code>
+          </td>
           <td>{{ nameOf(edge.sourceKey) }}</td>
           <td>{{ nameOf(edge.targetKey) }}</td>
           <td>{{ edge.relation }}</td>
           <td>{{ edge.weight ?? '—' }}</td>
           <td>{{ edge.km !== null ? `${edge.km} km` : '—' }}</td>
           <td class="ops">
-            <button v-if="canWrite" type="button" class="link" @click="dialog = { initial: edge }">编辑</button>
-            <button v-if="canWrite" type="button" class="link danger" @click="removeEdge(edge)">删除</button>
+            <button v-if="canWrite" type="button" class="link" @click="dialog = { initial: edge }">
+              编辑
+            </button>
+            <button v-if="canWrite" type="button" class="link danger" @click="removeEdge(edge)">
+              删除
+            </button>
           </td>
         </tr>
       </tbody>

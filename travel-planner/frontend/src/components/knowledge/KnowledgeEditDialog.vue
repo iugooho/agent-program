@@ -88,8 +88,14 @@ const candidates = computed(() => {
   lookupRows.value.forEach((item) => map.set(item.nodeKey, item.name))
   // 修改边时，两端可能都不在当前画布上，先把它们补进候选，免得下拉显示空
   if (initialEdge.value) {
-    map.set(initialEdge.value.sourceKey, map.get(initialEdge.value.sourceKey) ?? initialEdge.value.sourceKey)
-    map.set(initialEdge.value.targetKey, map.get(initialEdge.value.targetKey) ?? initialEdge.value.targetKey)
+    map.set(
+      initialEdge.value.sourceKey,
+      map.get(initialEdge.value.sourceKey) ?? initialEdge.value.sourceKey
+    )
+    map.set(
+      initialEdge.value.targetKey,
+      map.get(initialEdge.value.targetKey) ?? initialEdge.value.targetKey
+    )
   }
   return [...map.entries()].map(([nodeKey, name]) => ({ nodeKey, name }))
 })
@@ -222,7 +228,11 @@ async function save(): Promise<void> {
         </div>
         <label>
           <span>描述</span>
-          <textarea v-model="description" rows="3" placeholder="一句话说明这个地点是什么、为什么值得去" />
+          <textarea
+            v-model="description"
+            rows="3"
+            placeholder="一句话说明这个地点是什么、为什么值得去"
+          />
         </label>
       </template>
 
@@ -273,7 +283,11 @@ async function save(): Promise<void> {
         </div>
         <label>
           <span>说明</span>
-          <textarea v-model="edgeDescription" rows="2" placeholder="可选，如 相距 18 公里，车程 30 分钟" />
+          <textarea
+            v-model="edgeDescription"
+            rows="2"
+            placeholder="可选，如 相距 18 公里，车程 30 分钟"
+          />
         </label>
         <p v-if="!isEdit" class="tip">
           边键由后端按「起点|终点」生成；同一条边已存在时会提示，直接去选中它改权重即可。
