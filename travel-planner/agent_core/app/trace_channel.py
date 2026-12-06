@@ -35,6 +35,56 @@ def status_of(result: Any) -> tuple[str, str]:
     return "ok", ""
 
 
+_KNOWLEDGE_TOOLS = {"query_knowledge", "explore_knowledge"}
+
+
+def knowledge_hits(name: str, result: Any, limit: int = 12) -> dict[str, Any] | None:
+    """知识库类工具的结构化命中，供前端右侧面板原样展示。
+
+    为什么单独抠一份：`output` 只留 480 字，够模型看、不够人看。
+    这里按节点整理成 name/type/city/summary，字段短、条数可控，
+    前端可以直接列出来，也能按类型上色。
+    """
+    if name not in _KNOWLEDGE_TOOLS:
+        return None
+    data = result
+    if isinstance(result, str):
+        try:
+            data = json.loads(result)
+        except (TypeError, ValueError):
+            return None
+    if not isinstance(data, dict):
+        return None
+    if data.get("available") is False:
+        return {"hits": [], "total": 0, "available": False}
+
+    raw_items = data.get("items") or data.get("nodes") or []
+    hits: list[dict[str, Any]] = []
+    for item in raw_items:
+        if not isinstance(item, dict):
+            continue
+        label = item.get("name")
+        if not label:
+            continue
+        hits.append(
+            {
+                "key": item.get("key") or item.get("nodeKey") or "",
+                "name": str(label),
+                "type": str(item.get("type") or ""),
+                "city": str(item.get("city") or ""),
+                "summary": _text(item.get("summary") or item.get("description") or "", 120),
+            }
+        )
+        if len(hits) >= limit:
+            break
+    return {
+        "hits": hits,
+        "total": int(data.get("total") or len(hits)),
+        "seed": data.get("seed") or [],
+        "edges": len(data.get("edges") or []) if data.get("action") == "neighbors" else 0,
+    }
+
+
 def tool_payload(
     name: str,
     args: Any,
@@ -48,7 +98,7 @@ def tool_payload(
     if status is None:
         status, reason = status_of(result)
     preview = _text(result, 480)
-    return {
+    payload = {
         "name": name,
         "round": max(1, round_no),
         "status": status,
@@ -59,3 +109,8 @@ def tool_payload(
         # 入参单独给：调试时要看清"它拿什么参数去查的"，结果对不对得先看问得对不对
         "args": _text(args, 200),
     }
+    # 知识库命中：结构化另存一份，前端右栏据此渲染"这次查到了什么"
+    hits = knowledge_hits(name, result)
+    if hits is not None:
+        payload["knowledge"] = hits
+    return payload

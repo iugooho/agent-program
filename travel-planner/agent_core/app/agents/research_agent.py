@@ -132,10 +132,37 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
 
     research = collect_research(requirements, keywords)
     cities = research.get("cities", [])
+    # 知识库命中另记一条"伪工具调用"：右栏要知道这次查到了什么，
+    # 而这里的查询走的是 Python 直连，不经过模型工具循环，engine 补发不了事件
+    kb_calls: list[dict[str, Any]] = []
     for city in cities:
         # 知识库是本地图谱，先查再交给模型校核：命中条目会作为"本地招牌"参照进 prompt
         knowledge, kb_trace = _query_knowledge(city.get("name", ""))
         city["knowledge"] = knowledge
+        if knowledge:
+            kb_calls.append(
+                {
+                    "name": "query_knowledge",
+                    "round": 1,
+                    "status": "ok",
+                    "ms": 0,
+                    "args": f"city={city.get('name')}",
+                    "output": f"{len(knowledge)} 条",
+                    "knowledge": {
+                        "hits": [
+                            {
+                                "key": item.get("nodeKey") or "",
+                                "name": item.get("name") or "",
+                                "type": item.get("type") or "",
+                                "city": item.get("city") or "",
+                                "summary": (item.get("description") or "")[:120],
+                            }
+                            for item in knowledge
+                        ],
+                        "total": len(knowledge),
+                    },
+                }
+            )
         if kb_trace:
             trace.append(kb_trace)
         trace.append(
@@ -188,7 +215,7 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
     return {
         "research": research,
         "trace": trace,
-        "tool_calls": research.get("tool_calls") or [],
+        "tool_calls": (research.get("tool_calls") or []) + kb_calls,
         "degraded": bool(degraded),
         "degraded_reason": "；".join(dict.fromkeys(degraded))[:400],
     }

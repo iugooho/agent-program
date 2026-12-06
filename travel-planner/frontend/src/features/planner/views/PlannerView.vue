@@ -17,6 +17,7 @@ import { copyText, downloadText, safeName, toMarkdown, toPlainText } from '../ex
 import { openRunEvents, type RunEventStream } from '../events'
 import { track } from '@/telemetry/track'
 import MarkdownText from '@/components/common/MarkdownText.vue'
+import { colorOf } from '@/features/knowledge/colors'
 import {
   agentTitle,
   type ClarifyQuestion,
@@ -118,6 +119,20 @@ const activeThreadId = ref('')
 /** 本轮是否已经通过 answer 事件把回复显示出来了，避免 run.end 再补一遍。 */
 let answerShown = false
 
+/** 知识库命中：agent 每次调 query_knowledge / explore_knowledge，结果都收进右栏。 */
+interface KnowledgeHit {
+  key: string
+  name: string
+  type: string
+  city: string
+  summary: string
+  /** 第几次调用查到的，用来标明"什么时候查的" */
+  via: string
+}
+const knowledgeHits = ref<KnowledgeHit[]>([])
+const knowledgeCalls = ref(0)
+const knowledgeAvailable = ref<boolean | null>(null)
+
 const phaseLabel = computed(() => PHASE_LABELS[phase.value])
 const busy = computed(() => phase.value === 'running' || phase.value === 'clarify')
 const canSend = computed(() => !busy.value && draft.value.trim().length > 0)
@@ -158,6 +173,9 @@ function resetRunState() {
   progressMessageId.value = null
   answerShown = false
   phase.value = 'idle'
+  knowledgeHits.value = []
+  knowledgeCalls.value = 0
+  knowledgeAvailable.value = null
 }
 
 function startConversation() {
@@ -536,6 +554,40 @@ function handleEvent(event: RunEvent) {
       if (event.degraded) {
         step.detail = step.detail ? `${step.detail}（降级）` : '降级完成'
       }
+      break
+    }
+    case 'tool.result': {
+      // 知识库类工具：右栏也跟着更新，不用等整轮跑完
+      const knowledge = event.knowledge as
+        | { hits?: unknown[]; total?: number; available?: boolean; edges?: number }
+        | undefined
+      if (!knowledge) break
+      knowledgeCalls.value += 1
+      if (knowledge.available === false) {
+        knowledgeAvailable.value = false
+        break
+      }
+      knowledgeAvailable.value = true
+      const tool = asText(event.name) || 'query_knowledge'
+      const incoming = (knowledge.hits ?? []) as Record<string, unknown>[]
+      const merged = [...knowledgeHits.value]
+      for (const hit of incoming) {
+        if (!hit || typeof hit.name !== 'string') continue
+        const row: KnowledgeHit = {
+          key: String(hit.key ?? ''),
+          name: hit.name,
+          type: String(hit.type ?? ''),
+          city: String(hit.city ?? ''),
+          summary: String(hit.summary ?? ''),
+          via: tool === 'explore_knowledge' ? '邻居展开' : '节点检索'
+        }
+        // 同一次对话里反复查到的同一个点只留一条，保留第一次的查询方式
+        const dup = merged.some(
+          (item) => (row.key && item.key === row.key) || (!row.key && item.name === row.name)
+        )
+        if (!dup) merged.push(row)
+      }
+      knowledgeHits.value = merged
       break
     }
     case 'clarify': {
@@ -1524,15 +1576,43 @@ onBeforeUnmount(closeStream)
         <p class="hint">Enter 发送，Shift + Enter 换行；缺参数时我会先反问，答完从断点继续。</p>
       </footer>
     </section>
+
+    <aside class="kg" data-testid="planner-knowledge">
+      <div class="kg-head">
+        <span>知识库</span>
+        <span v-if="knowledgeCalls" class="kg-count">调了 {{ knowledgeCalls }} 次</span>
+      </div>
+
+      <p v-if="knowledgeAvailable === false" class="kg-empty">
+        这轮没查到东西：知识库未启用或暂时不可用，Agent 会用地图实时检索替代。
+      </p>
+      <p v-else-if="knowledgeHits.length === 0" class="kg-empty">
+        等 Agent 查知识库。它一旦调用，命中的景点、餐饮、住宿和关系会在这里实时出现。
+      </p>
+      <ul v-else class="kg-list">
+        <li v-for="hit in knowledgeHits" :key="hit.key || `${hit.name}-${hit.type}`" class="kg-item">
+          <p class="kg-name">
+            <span class="kg-dot" :style="{ background: colorOf(hit.type) }" />
+            {{ hit.name }}
+          </p>
+          <p class="kg-meta">
+            <span class="kg-type" :style="{ color: colorOf(hit.type) }">{{ hit.type || '未归类' }}</span>
+            <span v-if="hit.city">· {{ hit.city }}</span>
+            <span class="kg-via">· {{ hit.via }}</span>
+          </p>
+          <p v-if="hit.summary" class="kg-summary">{{ hit.summary }}</p>
+        </li>
+      </ul>
+    </aside>
   </div>
 </template>
 
 <style scoped>
 .planner-shell {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr);
+  grid-template-columns: 240px minmax(0, 1fr) 280px;
   gap: 16px;
-  max-width: 1200px;
+  max-width: 1520px;
   margin: 0 auto;
 }
 
@@ -1639,6 +1719,17 @@ onBeforeUnmount(closeStream)
   color: #dc2626;
 }
 
+@media (max-width: 1280px) {
+  .planner-shell {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+
+  /* 右栏在窄屏收起：知识库内容属于"看得到更好"，不能挤掉聊天主区域 */
+  .kg {
+    display: none;
+  }
+}
+
 @media (max-width: 900px) {
   .planner-shell {
     grid-template-columns: 1fr;
@@ -1649,6 +1740,102 @@ onBeforeUnmount(closeStream)
     max-height: 200px;
     min-height: 0;
   }
+}
+
+/* 知识库右栏：只读展示，不参与排版计算，滚动独立 */
+.kg {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 128px);
+  min-height: 560px;
+  padding: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  background: #f8fafc;
+  overflow: hidden;
+}
+
+.kg-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 4px 10px;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.kg-count {
+  color: #64748b;
+  font-weight: 500;
+}
+
+.kg-empty {
+  margin: 0;
+  padding: 10px 6px;
+  color: #94a3b8;
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+.kg-list {
+  flex: 1;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.kg-item {
+  padding: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.kg-name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.kg-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex: 0 0 auto;
+}
+
+.kg-meta {
+  margin: 0 0 4px;
+  color: #64748b;
+  font-size: 11px;
+}
+
+.kg-type {
+  font-weight: 700;
+}
+
+.kg-via {
+  color: #94a3b8;
+}
+
+.kg-summary {
+  margin: 0;
+  color: #475569;
+  font-size: 11.5px;
+  line-height: 1.6;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .chat {

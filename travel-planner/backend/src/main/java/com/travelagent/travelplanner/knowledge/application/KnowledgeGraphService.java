@@ -146,6 +146,151 @@ public class KnowledgeGraphService {
     }
 
     /**
+     * 智能体用的节点检索：比管理端更瘦，只回名字/类型/归属/度数/摘要。
+     *
+     * <p>为什么要单独一套：智能体拿到的结果会进模型上下文，description 动辄几百字，
+     * 一次 8 条就顶掉大半预算；这里统一截到 160 字，需要全文再点开节点看。</p>
+     *
+     * @param q 名称或节点键片段，空串不限
+     * @param type 节点类型，空串不限
+     * @param province 省份，空串不限
+     * @param city 城市，空串不限
+     * @param limit 条数上限
+     * @return {action, items, total}
+     */
+    public Map<String, Object> agentSearch(String q, String type, String province, String city, int limit) {
+        String keyword = blankToEmpty(q);
+        String like = "%" + keyword + "%";
+        int cap = Math.min(Math.max(limit, 1), 50);
+        List<Map<String, Object>> items = jdbc.query(
+                """
+                SELECT node_key, name, type, province, city, district, degree, description
+                FROM kg_node
+                WHERE (? = '' OR name ILIKE ? OR node_key ILIKE ?)
+                  AND (? = '' OR type = ?)
+                  AND (? = '' OR province ILIKE ?)
+                  AND (? = '' OR city ILIKE ?)
+                ORDER BY degree DESC, name
+                LIMIT ?
+                """,
+                (rs, i) -> compactNode(
+                        rs.getString("node_key"),
+                        rs.getString("name"),
+                        rs.getString("type"),
+                        rs.getString("province"),
+                        rs.getString("city"),
+                        rs.getString("district"),
+                        rs.getInt("degree"),
+                        rs.getString("description")),
+                keyword, like, like,
+                blankToEmpty(type), blankToEmpty(type),
+                blankToEmpty(province), "%" + blankToEmpty(province) + "%",
+                blankToEmpty(city), "%" + blankToEmpty(city) + "%",
+                cap);
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("action", "search");
+        payload.put("items", items);
+        payload.put("total", items.size());
+        return payload;
+    }
+
+    /**
+     * 智能体用的邻居展开：给小模型看"这附近还有什么"，边只留关系名与一句话。
+     *
+     * @param keys 种子节点键，可为空
+     * @param q 不知道键时的名称，服务端先解析成键
+     * @param limit 总节点上限
+     * @return {action, seed, nodes, edges}
+     */
+    public Map<String, Object> agentNeighbors(List<String> keys, String q, int limit) {
+        int cap = Math.min(Math.max(limit, 1), 80);
+        List<String> seeds = keys == null ? List.of()
+                : keys.stream().filter(this::hasText).map(String::trim).distinct().toList();
+        if (seeds.isEmpty() && hasText(q)) {
+            seeds = jdbc.queryForList(
+                    "SELECT node_key FROM kg_node WHERE name ILIKE ? ORDER BY degree DESC LIMIT 3",
+                    String.class,
+                    "%" + q.trim() + "%");
+        }
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("action", "neighbors");
+        payload.put("seed", seeds);
+        if (seeds.isEmpty()) {
+            payload.put("nodes", List.of());
+            payload.put("edges", List.of());
+            return payload;
+        }
+        KgGraphPayload sub = focus(seeds, cap);
+        List<Map<String, Object>> nodes = sub.nodes().stream()
+                .map(node -> compactNode(node.nodeKey(), node.name(), node.type(), node.province(),
+                        node.city(), node.district(), node.degree(), node.description()))
+                .toList();
+        List<Map<String, Object>> edges = sub.edges().stream().map(edge -> {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("from", edge.sourceKey());
+            row.put("to", edge.targetKey());
+            row.put("relation", edge.relation());
+            row.put("km", edge.km());
+            row.put("description", clip(edge.description(), 120));
+            return row;
+        }).toList();
+        payload.put("nodes", nodes);
+        payload.put("edges", edges);
+        return payload;
+    }
+
+    /**
+     * 库规模，让智能体先判断"这库值不值得查"。
+     *
+     * @return {action, nodes, edges, types}
+     */
+    public Map<String, Object> agentStats() {
+        Map<String, Long> types = new LinkedHashMap<>();
+        jdbc.query("SELECT COALESCE(type, '未归类') AS t, count(*) AS c FROM kg_node GROUP BY 1 ORDER BY 2 DESC",
+                rs -> {
+                    types.put(rs.getString("t"), rs.getLong("c"));
+                });
+        Map<String, Object> payload = new LinkedHashMap<>();
+        payload.put("action", "stats");
+        payload.put("nodes", count("SELECT count(*) FROM kg_node"));
+        payload.put("edges", count("SELECT count(*) FROM kg_edge"));
+        payload.put("types", types);
+        return payload;
+    }
+
+    /** 智能体视角的一条节点：去掉坐标与别名，description 截断。
+     *
+     * <p>字段名沿用 Python 侧既有的读取口径（{@code nodeKey} / {@code description}），
+     * 免得智能体在 Java 与本地直连两条路上拿到两种键名。</p>
+     */
+    private Map<String, Object> compactNode(
+            String key, String name, String type, String province, String city,
+            String district, int degree, String description) {
+        Map<String, Object> row = new LinkedHashMap<>();
+        row.put("nodeKey", key);
+        row.put("name", name);
+        row.put("type", type);
+        row.put("province", province);
+        row.put("city", city);
+        row.put("district", district);
+        row.put("degree", degree);
+        row.put("description", clip(description, 160));
+        return row;
+    }
+
+    private static String blankToEmpty(String value) {
+        return value == null ? "" : value.trim();
+    }
+
+    private static String clip(String text, int limit) {
+        if (text == null) {
+            return "";
+        }
+        String flat = text.replaceAll("\\s+", " ").trim();
+        return flat.length() <= limit ? flat : flat.substring(0, limit) + "…";
+    }
+
+    /**
      * 以给定节点为核心取一张子图：核心节点 + 它们的一跳邻居 + 内部连边。
      *
      * <p>回放某次 run 时必须用它：被点亮的 POI 度数往往不高，按度降序截断的
