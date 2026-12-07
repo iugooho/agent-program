@@ -104,4 +104,13 @@ public class AmapClient {
         String[] parts = type.split(";");
         return parts.length == 0 || parts[parts.length - 1].isBlank() ? "景点" : parts[parts.length - 1];
     }
+
+    /**
+     * 高德 key 的只读出口：前端加载 JS API 时要用，key 本身仍只配在服务端环境变量里。
+     *
+     * @return key，未配置时为空串
+     */
+    public String apiKey() {
+        return apiKey == null ? "" : apiKey;
+    }
 }

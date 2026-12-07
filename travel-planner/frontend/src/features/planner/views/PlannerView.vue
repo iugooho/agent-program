@@ -1776,11 +1776,19 @@ onBeforeUnmount(closeStream)
     grid-template-columns: 190px minmax(0, 1fr);
   }
 
-  /* 1120 以下右栏真的没地方放了才收起：知识库和地图属于"看得到更好"，
-     不能挤掉聊天主区域。基础 .kg 样式写在媒体查询之后，同权重会盖掉
-     display:none，这里加一层父选择器提权 */
+  /* 窄屏不再整列隐藏：知识库和行程地图折到聊天区下面横着排。
+     之前这里 display:none，窗口一窄地图就"凭空消失"，比挤一点糟得多 */
   .planner-shell > .kg {
-    display: none;
+    grid-column: 1 / -1;
+    flex-direction: row;
+    align-items: stretch;
+    height: auto;
+    min-height: 0;
+  }
+
+  .planner-shell > .kg > * {
+    flex: 1 1 0;
+    min-width: 0;
   }
 }
 
