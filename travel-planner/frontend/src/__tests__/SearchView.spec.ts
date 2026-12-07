@@ -173,4 +173,74 @@ describe('SearchView', () => {
     expect(target.query.prompt).toContain('千岛湖')
     expect(target.query.prompt).toContain('3 天行程')
   })
+
+  it('后端支持语义检索时展示「智能搜索」开关', async () => {
+    fetchSearchStatusMock.mockResolvedValue({ available: true, semanticAvailable: true })
+    const wrapper = mount(SearchView)
+    await flushPromises()
+    const labels = wrapper.findAll('.mode-btn').map((b) => b.text())
+    expect(labels).toEqual(['关键词', '智能搜索'])
+  })
+
+  it('后端不支持语义检索时不渲染开关', async () => {
+    fetchSearchStatusMock.mockResolvedValue({ available: true, semanticAvailable: false })
+    const wrapper = mount(SearchView)
+    await flushPromises()
+    expect(wrapper.findAll('.mode-btn')).toHaveLength(0)
+  })
+
+  it('切到智能搜索后按 mode=semantic 重新检索', async () => {
+    fetchSearchStatusMock.mockResolvedValue({ available: true, semanticAvailable: true })
+    searchAttractionsMock.mockResolvedValue({ total: 0, page: 1, size: 10, hits: [] })
+    const wrapper = mount(SearchView)
+    await flushPromises()
+    await wrapper.find('input').setValue('爬山')
+    await wrapper
+      .findAll('button')
+      .filter((b) => b.text() === '检索')[0]
+      .trigger('click')
+    await flushPromises()
+    // 关键词模式不传 mode，保持后端默认行为
+    expect(searchAttractionsMock).toHaveBeenLastCalledWith({ keyword: '爬山', page: 1, size: 10 })
+
+    searchAttractionsMock.mockResolvedValue({
+      total: 1,
+      page: 1,
+      size: 10,
+      hits: [hit({ title: '崂山景区', city: '青岛市', highlights: { name: ['崂山景区'] } })],
+      semantic: true
+    })
+    await wrapper
+      .findAll('.mode-btn')
+      .filter((b) => b.text() === '智能搜索')[0]
+      .trigger('click')
+    await flushPromises()
+
+    expect(searchAttractionsMock).toHaveBeenLastCalledWith({
+      keyword: '爬山',
+      page: 1,
+      size: 10,
+      mode: 'semantic'
+    })
+    expect(wrapper.text()).toContain('崂山景区')
+  })
+
+  it('智能模式下零结果显示专门的提示语', async () => {
+    fetchSearchStatusMock.mockResolvedValue({ available: true, semanticAvailable: true })
+    searchAttractionsMock.mockResolvedValue({ total: 0, page: 1, size: 10, hits: [] })
+    const wrapper = mount(SearchView)
+    await flushPromises()
+    await wrapper.find('input').setValue('爬山')
+    await wrapper
+      .findAll('.mode-btn')
+      .filter((b) => b.text() === '智能搜索')[0]
+      .trigger('click')
+    await flushPromises()
+    await wrapper
+      .findAll('button')
+      .filter((b) => b.text() === '检索')[0]
+      .trigger('click')
+    await flushPromises()
+    expect(wrapper.text()).toContain('智能搜索没找到相关景点')
+  })
 })

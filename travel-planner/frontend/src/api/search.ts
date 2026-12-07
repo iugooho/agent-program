@@ -25,7 +25,16 @@ export interface SearchPayload {
   maxPrice?: number
   page?: number
   size?: number
+  /**
+   * 检索模式：`keyword`（默认，字面匹配）或 `semantic`（向量 kNN，理解意图）。
+   *
+   * <p>语义模式能处理「爬山」「适合带小孩」这类景区名里不存在的说法，
+   * 但结果不如关键词精确，因此只在用户主动切换时启用。</p>
+   */
+  mode?: SearchMode
 }
+
+export type SearchMode = 'keyword' | 'semantic'
 
 /**
  * 查询检索通道是否可用。

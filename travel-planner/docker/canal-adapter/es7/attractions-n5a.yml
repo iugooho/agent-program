@@ -1,0 +1,26 @@
+dataSourceKey: n5aDS
+outerAdapterKey: es7
+destination: travel
+groupId: g1
+esMapping:
+  _index: travel_attractions_n5a
+  _id: id
+  upsert: true
+  # 源表是独立景区库 sc_national_5a.scenic_spot（377 条全国 5A）。
+  # 注意三点：
+  #   1. dataSourceKey 必须是 n5aDS：defaultDS 连的是 travel 库，跨库 SQL 会被
+  #      canal-adapter 拒绝（它只允许访问 srcDataSources 指定的那个 schema）。
+  #   2. 目标索引要与后端 app.search.es.attraction-index 一致（默认
+  #      travel_attractions_n5a），否则写进去了也搜不到。
+  #   3. alias / full_pinyin 是拼音首字母与全拼，供 name.initials / name.pinyin 使用；
+  #      full_name 映射成 fullName，后端 multi_match 会用 name^3 / fullName^2 双字段召回。
+  sql: "SELECT s.id, s.name, s.full_name AS fullName, s.province, s.city, s.district,
+               s.level, s.rated_year AS ratedYear,
+               s.latitude, s.longitude,
+               s.alias, s.full_pinyin AS fullPinyin,
+               CONCAT_WS(' ', s.province, s.city, s.district) AS address,
+               s.summary,
+               IFNULL(DATE_FORMAT(s.create_time, '%Y-%m-%dT%H:%i:%s'), NULL) AS createTime,
+               '全国5A级景区库' AS sourceName
+        FROM scenic_spot s"
+  commitBatch: 100

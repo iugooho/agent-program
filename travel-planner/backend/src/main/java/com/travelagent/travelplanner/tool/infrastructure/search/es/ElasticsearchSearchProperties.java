@@ -6,17 +6,21 @@ import java.time.Duration;
 import java.util.List;
 
 /**
- * Elasticsearch 检索配置。
+ * ES 检索配置。
  *
- * <p>默认关闭：{@code app.search.es.enabled=false} 时项目仍走 MySQL FULLTEXT，
- * 保证没有 ES 的环境（CI、H2 单测）可正常启动。</p>
- *
- * @param enabled     是否启用 ES
- * @param uris        ES 节点地址，多个用逗号分隔
- * @param username    用户名，空表示未开启认证
- * @param password    密码
- * @param indexPrefix 索引前缀，实际索引名形如 {@code travel_attractions}
- * @param timeout     连接与读写超时
+ * @param enabled         是否启用 ES 检索（false 时装配 MySQL 直连实现）
+ * @param uris            ES 地址列表，取第一个可用
+ * @param username        基本认证用户名，空则不发送
+ * @param password        基本认证密码
+ * @param indexPrefix     索引前缀，缺省 {@code travel_}
+ * @param timeout         单次请求超时
+ * @param attractionIndex 景点索引全名；空则回退 {@code indexPrefix + attractions}
+ * @param semanticEnabled 是否启用语义（向量）检索
+ * @param embeddingDims   向量维度，必须与索引 mapping 的 dims 一致
+ * @param embeddingEndpoint 远程 embedding 接口（OpenAI 兼容 /v1/embeddings），空则用本地确定性编码
+ * @param embeddingApiKey 远程 embedding 接口的密钥
+ * @param embeddingModel  远程 embedding 模型名
+ * @param semanticMinScore kNN 相似度下限，低于它的向量命中丢弃
  */
 @ConfigurationProperties(prefix = "app.search.es")
 public record ElasticsearchSearchProperties(
@@ -25,23 +29,39 @@ public record ElasticsearchSearchProperties(
         String username,
         String password,
         String indexPrefix,
-        Duration timeout) {
+        Duration timeout,
+        String attractionIndex,
+        boolean semanticEnabled,
+        int embeddingDims,
+        String embeddingEndpoint,
+        String embeddingApiKey,
+        String embeddingModel,
+        double semanticMinScore) {
+
+    public static final int DEFAULT_DIMS = 384;
 
     public ElasticsearchSearchProperties {
         uris = uris == null || uris.isEmpty() ? List.of("http://localhost:9200") : List.copyOf(uris);
-        indexPrefix = indexPrefix == null || indexPrefix.isBlank() ? "travel_" : indexPrefix;
-        timeout = timeout == null ? Duration.ofSeconds(3) : timeout;
         username = username == null ? "" : username;
         password = password == null ? "" : password;
+        indexPrefix = indexPrefix == null || indexPrefix.isBlank() ? "travel_" : indexPrefix;
+        timeout = timeout == null ? Duration.ofSeconds(3) : timeout;
+        attractionIndex = attractionIndex == null ? "" : attractionIndex.trim();
+        embeddingDims = embeddingDims <= 0 ? DEFAULT_DIMS : embeddingDims;
+        embeddingEndpoint = embeddingEndpoint == null ? "" : embeddingEndpoint.trim();
+        embeddingApiKey = embeddingApiKey == null ? "" : embeddingApiKey.trim();
+        embeddingModel = embeddingModel == null || embeddingModel.isBlank()
+                ? "text-embedding-3-small" : embeddingModel.trim();
+        semanticMinScore = semanticMinScore <= 0 ? 0.20d : semanticMinScore;
     }
 
-    /** 景点索引名。 */
+    /** 景点索引全名。 */
     public String attractionsIndex() {
-        return indexPrefix + "attractions";
+        return attractionIndex.isBlank() ? indexPrefix + "attractions" : attractionIndex;
     }
 
-    /** 酒店索引名。 */
-    public String hotelsIndex() {
-        return indexPrefix + "hotels";
+    /** 是否走远程 embedding 接口。 */
+    public boolean remoteEmbedding() {
+        return !embeddingEndpoint.isBlank();
     }
 }

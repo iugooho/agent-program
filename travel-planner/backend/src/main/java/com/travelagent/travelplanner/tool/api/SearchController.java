@@ -58,15 +58,24 @@ public class SearchController {
     /**
      * 景点全文检索。
      *
-     * @param request 检索条件
+     * <p>错别字已串进主流程：关键词零命中时后端自动纠错并重检一次，
+     * 结果里带 {@code corrected=true} 与 {@code correctedFrom/correctedTo}，
+     * 前端据此提示「已按 X 搜索」，用户不用再手动点一次。</p>
+     *
+     * @param request 检索条件，{@code mode=semantic} 时走向量语义检索
      * @return 带高亮片段的命中
      */
     @PostMapping("/attractions")
     @PreAuthorize("hasAuthority('tool.attraction')")
-    @Operation(summary = "景点全文检索", description = "返回高亮片段，关键词用 <em> 包裹")
+    @Operation(summary = "景点全文检索",
+            description = "零命中自动纠错重检；mode=semantic 走 kNN 语义检索；关键词用 <em> 包裹")
     public ApiResponse<SearchResult> searchAttractions(@RequestBody SearchRequest request) {
         userProvider.require();
-        return ApiResponse.ok(searchFacade.searchAttractions(request.toQuery()));
+        SearchQuery query = request.toQuery();
+        SearchResult result = query.isSemantic()
+                ? searchFacade.semanticSearch(query)
+                : searchFacade.searchAttractions(query);
+        return ApiResponse.ok(result);
     }
 
     /**
@@ -99,7 +108,7 @@ public class SearchController {
     }
 
     /**
-     * 检索后端是否可用。
+     * 检索后端状态。
      *
      * @return 检索后端状态
      */
@@ -108,15 +117,16 @@ public class SearchController {
     @Operation(summary = "检索后端状态", description = "5A 景区库不可达时 available=false")
     public ApiResponse<SearchStatus> status() {
         userProvider.require();
-        return ApiResponse.ok(new SearchStatus(searchFacade.available()));
+        return ApiResponse.ok(new SearchStatus(searchFacade.available(), searchFacade.semanticAvailable()));
     }
 
     /**
      * 检索后端状态响应。
      *
-     * @param available 是否可用
+     * @param available         检索后端是否可用
+     * @param semanticAvailable 语义（向量）检索是否可用
      */
-    public record SearchStatus(boolean available) {
+    public record SearchStatus(boolean available, boolean semanticAvailable) {
     }
 
     /**
@@ -129,6 +139,7 @@ public class SearchController {
      * @param maxPrice 最高价
      * @param page     页码
      * @param size     每页条数
+     * @param mode     检索模式：lexical（关键词）/ semantic（语义向量）
      */
     public record SearchRequest(
             String keyword,
@@ -137,7 +148,8 @@ public class SearchController {
             Double minPrice,
             Double maxPrice,
             Integer page,
-            Integer size) {
+            Integer size,
+            String mode) {
 
         /**
          * 转成领域查询对象。
@@ -152,7 +164,8 @@ public class SearchController {
                     minPrice,
                     maxPrice,
                     page == null ? 1 : page,
-                    size == null ? 10 : size);
+                    size == null ? 10 : size,
+                    mode);
         }
     }
 }

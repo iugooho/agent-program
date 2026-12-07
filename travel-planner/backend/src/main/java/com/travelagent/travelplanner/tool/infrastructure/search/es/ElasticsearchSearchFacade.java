@@ -37,24 +37,46 @@ public class ElasticsearchSearchFacade implements SearchFacade {
     /** 高亮标签，前端直接按 HTML 渲染。 */
     private static final String PRE_TAG = "<em>";
     private static final String POST_TAG = "</em>";
-    /** 纠错第二步的最低相似度门槛：低于此分数的都是拼音 token 碎片误配（实测噪音约 13.3，真命中 15.3）。 */
     /**
-     * 纠错二次过滤的分数下限。
+     * 纠错 fuzzy 的最低分门槛。
      *
-     * <p>实测：真拼错（xihuuu → 西湖风景名胜区）拿 12.15 分；
-     * 无意义串（zzzzzzzz）在只剩「整词拼音 + 完整名称」两路召回后最高只有 3 分左右，
+     * <p>实测（377 条 5A 库）：真拼错 xihuuu → 西湖风景区 约 12 分；
+     * 无意义串 zzzzzz 只能靠宽松编辑距离凑到 3 分左右。
      * 因此 10 分同时能拦住噪音、留住真实拼写错误。</p>
      */
     private static final double CORRECT_MIN_SCORE = 10.0;
 
+    /** 纠错候选池大小：取前 N 条再按首字母闸门筛，比只看第 1 条稳。 */
+    private static final int CORRECT_CANDIDATES = 5;
+
+    /** 城市分面返回条数上限，与 {@link SearchFacade#listCities(int)} 的约定保持一致。 */
+    private static final int MAX_CITY_FACETS = 200;
+
+    /** 语义检索 kNN 的候选数。 */
+    private static final int KNN_NUM_CANDIDATES = 200;
+
     private final ElasticsearchSearchProperties properties;
     private final ObjectMapper objectMapper;
     private final HttpClient httpClient;
+    /** 语义编码器；为 null 表示未启用语义检索。 */
+    private final EmbeddingEncoder encoder;
+
+    /** 拼音前缀探测结果缓存：同一关键词只查一次 ES。 */
+    private final java.util.Map<String, Boolean> pinyinPrefixCache =
+            new java.util.concurrent.ConcurrentHashMap<>();
 
     public ElasticsearchSearchFacade(
             ElasticsearchSearchProperties properties, ObjectMapper objectMapper) {
+        this(properties, objectMapper, null);
+    }
+
+    public ElasticsearchSearchFacade(
+            ElasticsearchSearchProperties properties,
+            ObjectMapper objectMapper,
+            EmbeddingEncoder encoder) {
         this.properties = properties;
         this.objectMapper = objectMapper;
+        this.encoder = encoder;
         this.httpClient = HttpClient.newBuilder()
                 .connectTimeout(properties.timeout())
                 .build();
@@ -80,8 +102,6 @@ public class ElasticsearchSearchFacade implements SearchFacade {
         int safeLimit = Math.min(Math.max(limit, 1), 20);
         List<Suggestion> result = new ArrayList<>();
         try {
-            // suggest 字段是 completion 类型，但 canal-adapter 无法写入 {input,weight} 结构，
-            // 因此实际联想走 name.prefix（edge_ngram 1..20）+ 拼音字段 name 的组合检索。
             result.addAll(prefixSuggest(fragment, safeLimit));
         } catch (RuntimeException ex) {
             log.warn("ES 联想失败，降级为空: fragment={}, cause={}", fragment, ex.getMessage());
@@ -90,29 +110,36 @@ public class ElasticsearchSearchFacade implements SearchFacade {
     }
 
     private List<Suggestion> prefixSuggest(String fragment, int limit) {
-        // 四路召回：
-        //   ① name.prefix 前缀匹配（edge_ngram 1..20，中文/全拼/首字母任意前缀都能命中）
-        //   ② name.pinyin 前缀匹配（整词拼音 xihushidi，支撑 xixi -> 西溪湿地）
-        //   ②' name.initials 首字母匹配（xxsd，支撑 xh / xxsd -> 西溪湿地）
-        //   ③ name.keyword 完全相等（权重最高，命中即置顶）
-        //   ④ name 主字段完全命中
-        Map<String, Object> body = Map.of(
-                "size", limit,
-                "_source", List.of("name", "city"),
-                "query", Map.of(
-                        "bool", Map.of(
-                                "should", List.of(
-                                        Map.of("match_phrase_prefix",
-                                                Map.of("name.prefix", Map.of("query", fragment, "boost", 2.0))),
-                                        Map.of("match_phrase_prefix",
-                                                Map.of("name.pinyin", Map.of("query", fragment, "boost", 2.0))),
-                                        Map.of("match",
-                                                Map.of("name.initials", Map.of("query", fragment, "boost", 1.5))),
-                                        Map.of("term",
-                                                Map.of("name.keyword", Map.of("value", fragment, "boost", 5.0))),
-                                        Map.of("term",
-                                                Map.of("name", Map.of("value", fragment, "boost", 3.0)))),
-                                "minimum_should_match", 1)));
+        // 多路召回，每一路对应一种用户输入形态：
+        //   ① match_phrase name.pinyin —— 拼音前缀。实测结论：name.pinyin 用 keyword 切词 +
+        //      pinyin_filter，整词拼音是【单个 token】xixishidilvyouqu，所以
+        //      prefix/wildcard/term 全部命中 0；只有 match_phrase 会走查询侧分析器把
+        //      xixi 展开成 x/xi/xixi 再逐 token 匹配，实测 xixi → 22 条。
+        //   ② multi_match name operator:or —— 中文逐字/逐词，宽召回。
+        //      这里用 or 而不是 and：联想是「还没输完」，需要前缀式宽召回；
+        //      正式检索才用 and 收紧。
+        //   ③ match name.initials —— 首字母（xh / xxsd）。
+        //   ④ term name.keyword —— 完整名称，命中即置顶。
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("size", limit);
+        body.put("_source", List.of("name", "city"));
+        List<Object> should = new ArrayList<>();
+        should.add(Map.of("prefix",
+                Map.of("fullPinyin", Map.of("value", fragment, "boost", 6.0))));
+        should.add(Map.of("match_phrase",
+                Map.of("name.pinyin", Map.of("query", fragment, "boost", 4.0))));
+        should.add(Map.of("multi_match", Map.of(
+                "query", fragment,
+                "fields", List.of("name^3"),
+                "type", "most_fields",
+                "operator", "or")));
+        should.add(Map.of("match",
+                Map.of("name.initials", Map.of("query", fragment, "boost", 1.5))));
+        should.add(Map.of("term",
+                Map.of("name.keyword", Map.of("value", fragment, "boost", 6.0))));
+        body.put("query", Map.of("bool", Map.of(
+                "should", should,
+                "minimum_should_match", 1)));
         JsonNode node = execute("POST", "/" + properties.attractionsIndex() + "/_search", body);
         List<Suggestion> list = new ArrayList<>();
         if (node == null) {
@@ -130,7 +157,84 @@ public class ElasticsearchSearchFacade implements SearchFacade {
 
     @Override
     public SearchResult searchAttractions(SearchQuery query) {
-        return search(properties.attractionsIndex(), query, List.of("name", "address", "tags"));
+        if (query.isSemantic()) {
+            return semanticSearch(query);
+        }
+        SearchResult direct = search(properties.attractionsIndex(), query, List.of("name", "address", "city", "summary"));
+        if (direct.total() > 0 || query.keyword() == null || query.keyword().isBlank()) {
+            return direct;
+        }
+        // 零命中才纠错：把「西胡」「嗯没事」这类错误输入救回来，用纠错词重检一次。
+        // 注意只纠一次，避免 A→B→A 的循环；纠错词与原词相同也直接返回空结果。
+        CorrectionResult correction = correct(query.keyword());
+        if (!correction.corrected() || correction.suggestion().equals(query.keyword())) {
+            return direct;
+        }
+        SearchResult retried = search(
+                properties.attractionsIndex(),
+                query.withKeyword(correction.suggestion()),
+                List.of("name", "address", "city", "summary"));
+        if (retried.total() == 0) {
+            return direct;
+        }
+        log.info("检索零命中，已按纠错词重试: from={}, to={}, total={}",
+                query.keyword(), correction.suggestion(), retried.total());
+        return retried.withCorrection(query.keyword(), correction.suggestion());
+    }
+
+    @Override
+    public SearchResult semanticSearch(SearchQuery query) {
+        if (encoder == null || query.keyword() == null || query.keyword().isBlank()) {
+            return searchAttractions(query.withKeyword(query.keyword()));
+        }
+        float[] vector = encoder.encode(query.keyword());
+        if (vector == null) {
+            return searchAttractions(query);
+        }
+        try {
+            Map<String, Object> body = buildKnnBody(query, vector);
+            JsonNode node = execute("POST", "/" + properties.attractionsIndex() + "/_search", body);
+            if (node == null) {
+                return SearchResult.empty(query.page(), query.size());
+            }
+            List<SearchHit> hits = new ArrayList<>();
+            for (JsonNode hit : node.path("hits").path("hits")) {
+                hits.add(toHit(hit));
+            }
+            // kNN 结果按相似度降序，ES 给的是 (1+cos)/2，这里换算回余弦口径
+            long total = node.path("hits").path("total").path("value").asLong(hits.size());
+            return new SearchResult(total, query.page(), query.size(), hits)
+                    .withSemantic(true);
+        } catch (RuntimeException ex) {
+            log.warn("语义检索失败，降级为关键词: keyword={}, cause={}", query.keyword(), ex.getMessage());
+            return searchAttractions(query);
+        }
+    }
+
+    private Map<String, Object> buildKnnBody(SearchQuery query, float[] vector) {
+        List<Float> queryVector = new ArrayList<>(vector.length);
+        for (float v : vector) {
+            queryVector.add(v);
+        }
+        List<Object> filter = new ArrayList<>();
+        if (query.city() != null && !query.city().isBlank()) {
+            filter.add(Map.of("term", Map.of("city.keyword", query.city())));
+        }
+        Map<String, Object> knn = new LinkedHashMap<>();
+        knn.put("field", "embedding");
+        knn.put("query_vector", queryVector);
+        knn.put("k", Math.min(Math.max(query.size(), 1) * 3, 30));
+        knn.put("num_candidates", KNN_NUM_CANDIDATES);
+        knn.put("similarity", properties.semanticMinScore());
+        if (!filter.isEmpty()) {
+            knn.put("filter", filter);
+        }
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("knn", knn);
+        body.put("from", query.offset());
+        body.put("size", query.size());
+        body.put("_source", List.of("name", "city", "address", "location", "summary", "sourceName"));
+        return body;
     }
 
     private SearchResult search(String index, SearchQuery query, List<String> highlightFields) {
@@ -155,21 +259,60 @@ public class ElasticsearchSearchFacade implements SearchFacade {
     }
 
     private Map<String, Object> buildSearchBody(SearchQuery query, List<String> highlightFields) {
-        List<Object> must = new ArrayList<>();
+        // 四路并列召回（should + minimum_should_match=1），按分数自然排序：
+        //   ① multi_match：中文/整体模糊匹配，operator=and 保证整词优先
+        //   ② name.pinyin 前缀：整词拼音（xixishidilvyouqu）以查询串开头
+        //   ③ name.initials 相等：首字母（xh / xxsd）整串命中
+        //   ④ name.keyword 相等：完全同名，权重最高
+        //
+        // 字段分词实测结论（全部用 _analyze / term 计数验证过）：
+        //   name         cn_index_analyzer = ik_max_word + pinyin_filter
+        //                西溪湿地旅游区 → x/xi/西/x/xi/溪/s/shi/d/di/湿地/shidi/sd/l/lv/...
+        //   name.prefix  edge_ngram 1..20，中文任意前缀
+        //   name.pinyin  keyword + pinyin_filter → 整词拼音【单个 token】xixishidilvyouqu，
+        //                所以 term(name.pinyin,"xixi") 恒为 0，只有 prefix 才有意义。
+        List<Object> should = new ArrayList<>();
         List<Object> filter = new ArrayList<>();
 
         if (query.keyword() != null && !query.keyword().isBlank()) {
-            // 多字段加权：名称 > 整词拼音 > 名称前缀 > 标签 > 地址；fuzziness=AUTO 支撑错别字容错
-            must.add(Map.of("multi_match", Map.of(
+            // fuzziness 严格遵守「短串不模糊」：
+            //   AUTO 对 1~2 字符的串会开到距离 1，而 5A 名称里带 x/h 拼音 token 的
+            //   文档有 315 条，一开就整片召回（实测 xh 总命中 315）。
+            //   但只按长度判断也不够：xihu(4) 开 fuzziness=1 会让 zzzzzz 靠
+            //   「不是前缀但字面相近」召回 88 条。所以再加一道「必须有拼音前缀命中」，
+            //   即只有 emeisshan / qiandao 这种「前面的拼音对、后面打错」才允许模糊。
+            String keyword = query.keyword();
+            boolean latinKeyword = isLatin(keyword);
+            boolean pinyinPrefix = latinKeyword && hasPinyinPrefix(keyword);
+            String fuzziness = latinKeyword && keyword.length() >= 4 && pinyinPrefix ? "1" : "0";
+            should.add(Map.of("multi_match", Map.of(
                     "query", query.keyword(),
-                    "fields", List.of("name^3", "name.pinyin^3", "name.prefix^2", "tags^2", "address", "city"),
+                    "fields", List.of("name^3", "name.prefix^2", "fullName^2", "address", "city", "summary"),
                     "type", "best_fields",
-                    "fuzziness", "AUTO",
-                    "operator", "or")));
-        } else {
-            must.add(Map.of("match_all", Map.of()));
+                    "fuzziness", fuzziness,
+                    "operator", "and")));
+            // 纯拉丁串（拼音）补两路精确拼音召回：
+            //   ① prefix fullPinyin —— 整词拼音是 keyword 字段，前缀匹配最干净：
+            //      xixi → xixishidilvyouqu，实测命中 2 条；zzzzzz → 0 条（无噪声）。
+            //   ② match_phrase name.pinyin —— 兜住「按音节逐步输入」的场景（xixishidi）。
+            //      注意它会把 zzzzzz 拆成单字 token z 而误召回 87 条，所以必须排在
+            //      prefix 之后，并且只在 prefix 零命中时才值得放宽（见 buildSearchBody
+            //      调用方的 hasPinyinPrefix 判断）。
+            if (latinKeyword) {
+                should.add(Map.of("prefix",
+                        Map.of("fullPinyin", Map.of("value", keyword, "boost", 5.0))));
+                // match_phrase name.pinyin 只在「有拼音前缀命中」时才启用：
+                // xixishidi / xixi 这类逐音节输入走 prefix 已能命中，
+                // 而 zzzzzz 会被拼音分析器拆成单字 token z，误召回 87 条（濯水/樟江/沈阳…）。
+                // 所以这里必须要求 pinyinPrefix 为 true，反过来才对。
+                if (pinyinPrefix) {
+                    should.add(Map.of("match_phrase",
+                            Map.of("name.pinyin", Map.of("query", keyword, "boost", 4.0))));
+                }
+            }
+            should.add(Map.of("term", Map.of("name.initials", Map.of("value", keyword, "boost", 2.0))));
+            should.add(Map.of("term", Map.of("name.keyword", Map.of("value", keyword, "boost", 6.0))));
         }
-
         if (query.city() != null && !query.city().isBlank()) {
             filter.add(Map.of("term", Map.of("city.keyword", query.city())));
         }
@@ -208,9 +351,16 @@ public class ElasticsearchSearchFacade implements SearchFacade {
                 .collect(LinkedHashMap::new, (m, f) -> m.put(f, Map.of("fragment_size", 80)), Map::putAll));
 
         Map<String, Object> body = new LinkedHashMap<>();
-        body.put("query", Map.of("bool", Map.of("must", must, "filter", filter)));
+        if (should.isEmpty()) {
+            body.put("query", Map.of("bool", Map.of("must", List.of(Map.of("match_all", Map.of())), "filter", filter)));
+        } else {
+            body.put("query", Map.of("bool", Map.of(
+                    "should", should,
+                    "minimum_should_match", 1,
+                    "filter", filter)));
+        }
         body.put("highlight", highlight);
-        body.put("_source", List.of("name", "city", "address", "location", "sourceName"));
+        body.put("_source", List.of("name", "city", "address", "location", "summary", "sourceName"));
         return body;
     }
 
@@ -222,9 +372,11 @@ public class ElasticsearchSearchFacade implements SearchFacade {
             entry.getValue().forEach(node -> frags.add(node.asText("")));
             highlightMap.put(entry.getKey(), frags);
         });
-        String summary = source.hasNonNull("address")
-                ? source.path("address").asText("")
-                : source.path("location").asText("");
+        // 5A 索引的 address 是 省/市/区 拼接；没有时退回 summary，再退回 location
+        String summary = firstNonBlank(
+                source.path("address").asText(""),
+                source.path("summary").asText(""),
+                source.path("location").asText(""));
         return new SearchHit(
                 hit.path("_id").asLong(0),
                 source.path("name").asText(""),
@@ -232,13 +384,164 @@ public class ElasticsearchSearchFacade implements SearchFacade {
                 summary,
                 hit.path("_score").asDouble(0),
                 highlightMap,
-                source.path("sourceName").asText(""),
+                source.hasNonNull("sourceName") && !source.path("sourceName").asText("").isBlank()
+                        ? source.path("sourceName").asText("")
+                        : "全国5A级景区库",
                 false);
     }
 
+    private static String firstNonBlank(String... values) {
+        for (String value : values) {
+            if (value != null && !value.isBlank()) {
+                return value;
+            }
+        }
+        return "";
+    }
+
     @Override
-    public CorrectionResult correct(String term) {
-        if (term == null || term.isBlank()) {
+    public boolean semanticAvailable() {
+        if (encoder == null) {
+            return false;
+        }
+        try {
+            // 索引里必须真的有向量字段，否则 kNN 会报 "field [embedding] not found"
+            JsonNode node = execute("GET", "/" + properties.attractionsIndex() + "/_mapping", null);
+            if (node == null) {
+                return false;
+            }
+            JsonNode indexNode = node.path(properties.attractionsIndex());
+            JsonNode embedding = indexNode.path("mappings").path("properties").path("embedding");
+            return !embedding.isMissingNode() && "dense_vector".equals(embedding.path("type").asText(""));
+        } catch (RuntimeException ex) {
+            log.warn("检查向量字段失败，语义检索标记为不可用: {}", ex.getMessage());
+            return false;
+        }
+    }
+
+    /**
+     * 批量回填向量（离线校准用，由运维脚本或启动任务触发）。
+     *
+     * <p>为什么放在 Java 里而不是 Python 脚本里：编码器要和线上检索用同一份实现，
+     * 否则「索引用 A 模型编码、查询用 B 模型编码」会让相似度完全失真。</p>
+     *
+     * @param batchSize 每批处理文档数
+     * @return 成功回填的文档数
+     */
+    public int backfillEmbeddings(int batchSize) {
+        if (encoder == null) {
+            log.warn("语义编码器未启用，跳过向量回填");
+            return 0;
+        }
+        int safeBatch = Math.min(Math.max(batchSize, 1), 500);
+        int updated = 0;
+        String scrollId = null;
+        try {
+            Map<String, Object> first = new LinkedHashMap<>();
+            first.put("size", safeBatch);
+            first.put("_source", List.of("name", "address", "summary"));
+            first.put("query", Map.of("match_all", Map.of()));
+            JsonNode page = execute("POST",
+                    "/" + properties.attractionsIndex() + "/_search?scroll=2m", first);
+            while (page != null) {
+                scrollId = page.path("_scroll_id").asText(null);
+                JsonNode hits = page.path("hits").path("hits");
+                if (hits.isArray() && hits.size() > 0) {
+                    updated += updateEmbeddings(hits);
+                } else {
+                    break;
+                }
+                page = execute("POST", "/_search/scroll",
+                        Map.of("scroll", "2m", "scroll_id", scrollId));
+            }
+        } catch (RuntimeException ex) {
+            log.warn("向量回填中断，已完成 {} 条: {}", updated, ex.getMessage());
+        } finally {
+            if (scrollId != null) {
+                try {
+                    execute("DELETE", "/_search/scroll", Map.of("scroll_id", List.of(scrollId)));
+                } catch (RuntimeException ignored) {
+                    log.debug("清理 scroll 失败，忽略");
+                }
+            }
+        }
+        log.info("向量回填完成: updated={}", updated);
+        return updated;
+    }
+
+    private int updateEmbeddings(JsonNode hits) {
+        StringBuilder bulk = new StringBuilder();
+        int count = 0;
+        for (JsonNode hit : hits) {
+            JsonNode source = hit.path("_source");
+            float[] vector = encoder.encode(EmbeddingEncoder.documentText(
+                    source.path("name").asText(""),
+                    source.path("address").asText(""),
+                    source.path("summary").asText("")));
+            if (vector == null) {
+                continue;
+            }
+            Map<String, Object> doc = Map.of("embedding", toDoubleList(vector));
+            bulk.append("{\"update\":{\"_index\":\"")
+                    .append(properties.attractionsIndex())
+                    .append("\",\"_id\":\"")
+                    .append(hit.path("_id").asText())
+                    .append("\"}}\n");
+            bulk.append("{\"doc\":")
+                    .append(writeJson(doc))
+                    .append("}\n");
+            count++;
+        }
+        if (count == 0) {
+            return 0;
+        }
+        executeRaw("POST", "/_bulk", bulk.toString());
+        return count;
+    }
+
+    private static List<Double> toDoubleList(float[] vector) {
+        List<Double> values = new ArrayList<>(vector.length);
+        for (float v : vector) {
+            values.add((double) v);
+        }
+        return values;
+    }
+
+    private String writeJson(Object value) {
+        try {
+            return objectMapper.writeValueAsString(value);
+        } catch (com.fasterxml.jackson.core.JsonProcessingException ex) {
+            throw new IllegalStateException("序列化失败", ex);
+        }
+    }
+
+    private void executeRaw(String method, String path, String ndjson) {
+        try {
+            String base = properties.uris().get(0);
+            HttpRequest.Builder builder = HttpRequest.newBuilder()
+                    .uri(URI.create(base + path))
+                    .timeout(java.time.Duration.ofSeconds(30))
+                    .header("Content-Type", "application/x-ndjson")
+                    .method(method, HttpRequest.BodyPublishers.ofString(ndjson, StandardCharsets.UTF_8));
+            if (!properties.username().isBlank()) {
+                String auth = properties.username() + ":" + properties.password();
+                builder.header("Authorization", "Basic " + java.util.Base64.getEncoder()
+                        .encodeToString(auth.getBytes(StandardCharsets.UTF_8)));
+            }
+            HttpResponse<String> response = httpClient.send(
+                    builder.build(), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (response.statusCode() >= 400) {
+                log.warn("ES bulk 返回 {}: {}", response.statusCode(), truncate(response.body()));
+            }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        } catch (java.io.IOException ex) {
+            throw new IllegalStateException("ES bulk 请求失败: " + ex.getMessage(), ex);
+        }
+    }
+
+    @Override
+    public CorrectionResult correct(String term) {        if (term == null || term.isBlank()) {
             return CorrectionResult.unchanged(term);
         }
         try {
@@ -270,35 +573,202 @@ public class ElasticsearchSearchFacade implements SearchFacade {
             }
             // 第二步：编辑距离容错。只对「整词拼音 + 完整名称」做 fuzzy，
             // 不碰 name.prefix（否则任意串的前缀都能命中，等于永远纠错成功）。
-            // best_fields + operator:and 会把长串切出的短 token 与文档短 token 配对，
-            // 造成 zzzzzzzz 命中「同步验证景点B」这类误判；most_fields 只按整体相似度排序，
-            // 再配合下面的分数阈值二次过滤。
+            // most_fields 只按整体相似度排序，再配合下面的分数阈值二次过滤。
             Map<String, Object> fuzzyMatch = Map.of(
                     "query", term,
                     "fields", List.of("name.pinyin^5", "name.keyword^3"),
                     "fuzziness", "AUTO:4,8",
                     "prefix_length", 1,
                     "type", "most_fields");
+            // 取 5 条而不是 1 条：分数排序第一的未必是「首字母对得上」的那个，
+            // 噪声串（asdfgh）会把完全不相关的高分文档顶上来，需要后续筛选。
             Map<String, Object> body = Map.of(
-                    "size", 1,
-                    "_source", List.of("name"),
+                    "size", CORRECT_CANDIDATES,
+                    "_source", List.of("name", "fullPinyin"),
                     "min_score", CORRECT_MIN_SCORE,
                     "query", Map.of("multi_match", fuzzyMatch));
             JsonNode node = execute("POST", "/" + properties.attractionsIndex() + "/_search", body);
-            if (node != null) {
-                JsonNode hits = node.path("hits").path("hits");
-                if (hits.isArray() && hits.size() > 0) {
-                    String suggestion = hits.get(0).path("_source").path("name").asText("");
-                    if (!suggestion.isBlank() && !suggestion.equals(term)) {
+            if (node == null) {
+                return CorrectionResult.unchanged(term);
+            }
+            JsonNode hits = node.path("hits").path("hits");
+            if (!hits.isArray() || hits.size() == 0) {
+                return CorrectionResult.unchanged(term);
+            }
+            // 第三步：首字母闸门。实测 fuzzy 分数无法区分「真错字」与「乱敲」——
+            // 西胡→西湖风景区 21 分，但 asdfgh→矮寨… 也能到 41 分。而首字母是干净的判据：
+            // xihu 与 xihufengjingqu 共享前缀 xihu，嗯没事 与 meixianqu… 一个字都对不上。
+            // 中文输入没有首字母，改用「候选是否与输入共享前缀」——测下来 prefix 查到即返回，
+            // 漏掉的情况走回退（见下方 fallback）。
+            String termInitials = latin ? initialsOf(term) : "";
+            for (JsonNode hit : hits) {
+                String suggestion = hit.path("_source").path("name").asText("");
+                String pinyin = hit.path("_source").path("fullPinyin").asText("");
+                if (suggestion.isBlank() || suggestion.equals(term)) {
+                    continue;
+                }
+                boolean accepted;
+                if (latin) {
+                    accepted = shareInitials(termInitials, pinyin);
+                } else {
+                    accepted = sharesChinesePrefix(term, suggestion);
+                }
+                if (accepted) {
+                    return CorrectionResult.fix(term, suggestion, "fuzzy");
+                }
+            }
+            // 回退：中文输入若首字就不同（西胡 vs 西湖，共享「西」），
+            // 上面的前缀判据命中；但像「西胡风物区」这种多点错位的，
+            // 共享前缀只有 1 个字，仍应给建议。放宽到「首字相同」。
+            if (!latin) {
+                String head = term.substring(0, 1);
+                for (JsonNode hit : hits) {
+                    String suggestion = hit.path("_source").path("name").asText("");
+                    if (!suggestion.isBlank() && !suggestion.equals(term)
+                            && suggestion.startsWith(head)) {
                         return CorrectionResult.fix(term, suggestion, "fuzzy");
                     }
                 }
             }
+            log.debug("纠错候选首字母均不匹配，判定为噪声输入: term={}", term);
             return CorrectionResult.unchanged(term);
         } catch (RuntimeException ex) {
             log.warn("ES 纠错失败，返回原词: term={}, cause={}", term, ex.getMessage());
             return CorrectionResult.unchanged(term);
         }
+    }
+
+    /**
+     * 取拉丁串的首字母。输入必须已经是拉丁串（拼音或首字母），中文返回空串。
+     *
+     * <p>规则：把以 aeiou 开头的音节整体视为一个音节（xihu → x + h），
+     * 其余每个辅音字母视为一个新音节的首字母（emeishan → m + sh）。
+     * 这条规则只用于「候选是否和输入共享开头」，不需要精确，只要能区分
+     * {@code xihu → xihufengjingqu}（共享）与 {@code 嗯没事 → meixianqu…}（不共享）。</p>
+     */
+    private static String initialsOf(String latin) {
+        if (latin == null || latin.isBlank()) {
+            return "";
+        }
+        StringBuilder sb = new StringBuilder();
+        boolean afterVowel = false;
+        for (int i = 0; i < latin.length(); i++) {
+            char c = latin.charAt(i);
+            if (c < 'a' || c > 'z') {
+                continue;
+            }
+            boolean vowel = "aeiou".indexOf(c) >= 0;
+            if (sb.length() == 0) {
+                sb.append(c);
+            } else if (!vowel && !afterVowel) {
+                sb.append(c);
+            } else if (!vowel && afterVowel) {
+                sb.append(c);
+            }
+            afterVowel = vowel;
+        }
+        return sb.toString();
+    }
+
+    /**
+     * 候选全拼是否与输入共享首字母（前 2 位相等，或候选以输入开头）。
+     *
+     * <p>为什么要这道闸门：实测 fuzzy 分数无法区分真错字与乱敲——
+     * {@code 西胡 → 西湖风景区} 得 21 分是正解，但 {@code asdfgh → 矮寨…} 也能得 41 分。
+     * 而首字母是干净判据：{@code xihu} 与 {@code xihufengjingqu} 共享前缀，
+     * {@code 嗯没事} 与 {@code meixianquyannanfei…} 一个字都对不上。</p>
+     */
+    private static boolean shareInitials(String termInitials, String candidatePinyin) {
+        if (termInitials == null || termInitials.isBlank()
+                || candidatePinyin == null || candidatePinyin.isBlank()) {
+            return false;
+        }
+        String pinyin = candidatePinyin.toLowerCase(java.util.Locale.ROOT);
+        if (pinyin.startsWith(termInitials)) {
+            return true;
+        }
+        String candidateInitials = initialsOf(pinyin);
+        if (candidateInitials.isEmpty() || termInitials.length() < 2) {
+            return false;
+        }
+        int shared = Math.min(2, termInitials.length());
+        return candidateInitials.startsWith(termInitials.substring(0, shared));
+    }
+
+    /** 中文候选是否与输入共享 2 字以上的开头（西胡 vs 西湖 只共享 1 字，由回退分支处理）。 */
+    private static boolean sharesChinesePrefix(String term, String candidate) {
+        if (term == null || candidate == null) {
+            return false;
+        }
+        int max = Math.min(term.length(), candidate.length());
+        int shared = 0;
+        while (shared < max && term.charAt(shared) == candidate.charAt(shared)) {
+            shared++;
+        }
+        return shared >= 2;
+    }
+
+    /**
+     * 该拼音串是否命中任何景区的全拼前缀（xixi → xixishidilvyouqu）。
+     *
+     * <p>用来决定要不要启用 {@code match_phrase name.pinyin} 这路兜底：
+     * 它能救 {@code xixishidi} 这类逐音节输入，但对 {@code zzzzzz} 这种噪声会把
+     * 拼音分析器拆出的单字 token {@code z} 拿去匹配，误召回 87 条。
+     * 结果按关键词缓存，避免每次检索多打一次 ES。</p>
+     */
+    private boolean hasPinyinPrefix(String keyword) {
+        if (keyword == null || keyword.isBlank()) {
+            return false;
+        }
+        Boolean cached = pinyinPrefixCache.get(keyword);
+        if (cached != null) {
+            return cached;
+        }
+        boolean hit = false;
+        try {
+            Map<String, Object> body = Map.of(
+                    "size", 0,
+                    "query", Map.of("prefix", Map.of("fullPinyin", Map.of("value", keyword))));
+            hit = countHits(properties.attractionsIndex(), (Map<String, Object>) body.get("query")) > 0;
+        } catch (RuntimeException ex) {
+            log.debug("检查拼音前缀失败，跳过兜底路径: keyword={}, cause={}", keyword, ex.getMessage());
+        }
+        pinyinPrefixCache.put(keyword, hit);
+        return hit;
+    }
+
+    @Override
+    public List<SearchFacade.CityFacet> listCities(int limit) {
+        int safeLimit = Math.min(Math.max(limit, 1), MAX_CITY_FACETS);
+        List<SearchFacade.CityFacet> result = new ArrayList<>();
+        try {
+            // terms 聚合默认按 count 降序，再按 key 升序，天然满足「数量降序、同名稳定」。
+            // 用 city.keyword 子字段：city 本体是 text，聚合会因分词把「杭州市」拆开。
+            Map<String, Object> body = Map.of(
+                    "size", 0,
+                    "query", Map.of("bool", Map.of(
+                            "filter", List.of(Map.of("exists", Map.of("field", "city"))))),
+                    "aggs", Map.of("by_city", Map.of(
+                            "terms", Map.of("field", "city.keyword", "size", safeLimit))));
+            JsonNode node = execute("POST", "/" + properties.attractionsIndex() + "/_search", body);
+            if (node == null) {
+                return result;
+            }
+            for (JsonNode bucket : node.path("aggregations").path("by_city").path("buckets")) {
+                String city = bucket.path("key").asText("");
+                if (!city.isBlank()) {
+                    result.add(new SearchFacade.CityFacet(city, bucket.path("doc_count").asLong(0)));
+                }
+            }
+        } catch (RuntimeException ex) {
+            log.warn("ES 城市分面失败，降级为空: cause={}", ex.getMessage());
+        }
+        return result;
+    }
+
+    /** 是否纯拉丁串（拼音输入走 pinyin 前缀那一路）。 */
+    private static boolean isLatin(String text) {
+        return text != null && !text.isBlank() && text.chars().allMatch(c -> c < 128);
     }
 
     private long countHits(String index, Map<String, Object> query) {

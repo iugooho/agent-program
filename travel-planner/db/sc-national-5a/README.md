@@ -34,12 +34,34 @@
 
 ## 初始化
 
+### 路径一：Docker 起库（推荐，全自动）
+
+```bash
+cd travel-planner
+docker compose -f docker-compose.db.yml up -d mysql
+```
+
+`docker/mysql/init/` 下的两个脚本会在**首次初始化**（数据目录为空）时按序执行：
+
+| 脚本 | 内容 |
+|---|---|
+| `01-create-databases.sql` | 建 `travel` / `travel_tp`，授 `travel` 账号 |
+| `02-create-5a-database.sql` | 建 `sc_national_5a` + 建表 + **377 条数据** + 授权 |
+
+即 `docker compose up` 之后 `scenic_spot` 就有 377 行，不需要再手工灌数据。
+`02-create-5a-database.sql` 是 `01-schema.sql` + `02-data.sql` + `03-grant.sql` 的合并产物，
+由 `scripts/build-mysql-init.py` 生成，改那三份之后要重新生成一次。
+
+数据目录已经存在的卷不会重跑 init 脚本——那种情况走路径二。
+
+### 路径二：宿主机已有 MySQL
+
 三个脚本在本目录，按顺序执行：
 
 ```bash
 mysql -u root -p < 01-schema.sql     # 建库 + 建表 + 索引
 mysql -u root -p < 02-data.sql       # 377 条数据
-mysql -u root -p < 03-grant.sql      # 授权给应用账号（只给 SELECT）
+mysql -u root -p < 03-grant.sql      # 建账号（如需要）+ 授权 SELECT
 ```
 
 或者用仓库里的一键脚本：
@@ -47,9 +69,43 @@ mysql -u root -p < 03-grant.sql      # 授权给应用账号（只给 SELECT）
 ```powershell
 .\travel-planner\scripts\init-5a-db.ps1
 .\travel-planner\scripts\init-5a-db.ps1 -DbUser root -DbPassword 123456 -MySQLHome "D:\mysql-8.0.46"
+.\travel-planner\scripts\init-5a-db.ps1 -AppUser travel -AppPassword 'Travel@123456'
 ```
 
-Docker 起 MySQL 时，`travel-planner/docker/mysql/init/02-create-5a-database.sql` 会在首次初始化时自动建库并授权；数据仍需跑一次 `02-data.sql`（容器不会自动导入 166KB 的种子文件）。
+`03-grant.sql` 会先查 `mysql.user` 再决定 `CREATE USER` 还是只 `GRANT`：
+账号已存在时**不会**改密码（否则会覆盖你设好的密码），不存在时才按 `-AppPassword` 建。
+这样在宿主机上跑不会撞 MySQL 8 的 `ERROR 1410 You are not allowed to create a user with GRANT`。
+
+### 路径三：要 ES 的语义检索
+
+前面两步只让**关键词检索**可用。语义检索（前端「智能搜索」开关）需要 ES 里有向量：
+
+```bash
+cd travel-planner
+docker compose -f docker-compose.search.yml up -d elasticsearch   # 等 health 变 green
+python scripts/bootstrap-search.py                                # 建索引 + 灌 377 条 + 算 384 维向量
+```
+
+`bootstrap-search.py` 会先检查 MySQL 有没有数据、ES 有没有装 `analysis-ik` 与
+`analysis-pinyin`，缺什么就提示先补什么；确认无误后转调 `reindex-5a-to-es.py` 完成导入，
+最后读 `_mapping` 确认 `embedding` 是 `dense_vector`，据此打印「智能搜索开关可用/不可用」。
+
+| 参数 | 作用 |
+|---|---|
+| （无参数） | 缺什么补什么，索引已存在时做增量覆盖写 |
+| `--recreate` | 删索引重建后全量导入 |
+| `--embed-with hash` | 默认；本地确定性哈希，零依赖，与 Java `EmbeddingEncoder` 逐位一致 |
+| `--embed-with remote --endpoint URL --api-key KEY` | 接真 embedding 模型（语义质量更好） |
+| `--skip-es` | 只检查 MySQL，不碰 ES |
+
+没接真 embedding 时，`local-hash` 只让「字面相近」的文本聚拢，「历史文化古迹」这类纯抽象词
+仍然搜不到——这是兜底方案的边界，不是 bug。
+
+### Docker 起 MySQL 时自动就绪的边界
+
+`docker/mysql/init/02-create-5a-database.sql` 已经包含建表与 377 条数据，容器首次初始化后
+景区表开箱可用；但**ES 索引和向量不会自动出现**，语义检索仍需跑一次
+`scripts/bootstrap-search.py`。
 
 ## 后端怎么接的
 

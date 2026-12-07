@@ -1,8 +1,12 @@
 # 数据库编排：MySQL（业务库）+ PostgreSQL（知识图谱 / LangGraph 存档）。
 #
-# 目标是把原来装在宿主机上的两个数据库都搬到容器里，代码和连接串基本不用改：
-#   MySQL  127.0.0.1:3307  ->  容器内 3306（宿主机原有 3306 实例可保留做对照，互不抢占）
-#   PG     127.0.0.1:5434  ->  容器内 5432（密码由 PG_PASSWORD 配置）
+# 目标：一处 compose 建库，后端用默认连接串就能连上，不用改代码也不用记特殊端口。
+#   MySQL  127.0.0.1:3306  ->  容器内 3306（与后端默认 DB_URL 对齐）
+#   PG     127.0.0.1:5434  ->  容器内 5432（与 application.yml 的 kg 默认值对齐）
+#
+# 想保留宿主机原有 MySQL（例如本机 3306 已有一个实例）时，用 MYSQL_PORT 换端口：
+#   $env:MYSQL_PORT=3307; docker compose -f docker-compose.db.yml up -d mysql
+# 换过端口就要同步改后端 DB_URL，否则连的还是 3306。
 #
 # 用法（在 travel-planner 目录下）：
 #   docker compose -f docker-compose.db.yml up -d            # 起两个库
@@ -12,8 +16,8 @@
 #   docker compose -f docker-compose.db.yml stop             # 停（保留数据卷）
 #   docker compose -f docker-compose.db.yml down -v          # 停并删数据（慎用）
 #
-# 库与账号（与宿主机旧实例保持一致，方便直接切换）：
-#   MySQL : user=travel / password=1234，库 travel（TripStar）、travel_tp（TripPlanner）
+# 库与账号（与后端 .run 配置 / application-prod.yml 的默认值一致）：
+#   MySQL : user=travel / password=Travel@123456，库 travel（另建 travel_tp）+ sc_national_5a
 #   PG    : user=postgres / password=${PG_PASSWORD}，库 tripstar_kg、tripstar_checkpoint、tp_checkpoint
 #
 # 数据卷：mysql-data / pg-data（pg-data 沿用已有卷名 tripstar-pg-data，升级不会丢知识图谱）
@@ -23,10 +27,10 @@ services:
     image: mysql:${MYSQL_IMAGE_TAG:-8.0}
     container_name: tripstar-mysql
     environment:
-      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-travelplanner-root}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123456}
       MYSQL_DATABASE: ${MYSQL_DATABASE:-travel}
       MYSQL_USER: ${MYSQL_USER:-travel}
-      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-1234}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-Travel@123456}
       TZ: Asia/Shanghai
     command:
       - --character-set-server=utf8mb4
@@ -34,10 +38,12 @@ services:
       - --default-time-zone=+08:00
     ports:
       # 只绑回环，避免局域网直连数据库
-      - "127.0.0.1:${MYSQL_PORT:-3307}:3306"
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
     volumes:
       - mysql-data:/var/lib/mysql
-      # 仅首次初始化（数据目录为空）执行：建 travel_tp 库并授权给 travel 用户
+      # 仅首次初始化（数据目录为空）执行：
+      #   01-create-databases.sql  建 travel / travel_tp 并授权
+      #   02-create-5a-database.sql 建 sc_national_5a + 377 条 5A 景区数据 + 授权
       - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]

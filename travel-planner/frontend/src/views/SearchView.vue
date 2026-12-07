@@ -8,7 +8,8 @@ import {
   fetchSearchStatus,
   fetchSuggestions,
   searchAttractions,
-  type CityFacet
+  type CityFacet,
+  type SearchMode
 } from '@/api/search'
 import type { SearchHit, Suggestion } from '@/api/schema'
 
@@ -40,6 +41,10 @@ const errorMessage = ref('')
 const hasSearched = ref(false)
 
 const statusAvailable = ref<boolean | null>(null)
+/** 后端是否支持语义检索（向量 kNN）；不支持时开关不渲染。 */
+const semanticAvailable = ref(false)
+/** 当前检索模式：关键词 / 智能（语义）。 */
+const mode = ref<SearchMode>('keyword')
 const correction = ref<{ suggestion: string; corrected: boolean } | null>(null)
 
 const suggestions = ref<Suggestion[]>([])
@@ -49,7 +54,11 @@ const suggestActive = ref(-1)
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 let suggestSeq = 0
 
-const currentPlaceholder = computed(() => targets[0].placeholder)
+const currentPlaceholder = computed(() =>
+  mode.value === 'semantic'
+    ? '描述你想找的地方，例如「适合带孩子爬山」「安静看水」'
+    : targets[0].placeholder
+)
 
 const hasMore = computed(() => hits.value.length < total.value)
 
@@ -62,7 +71,14 @@ const emptyHint = computed(() => {
     return ''
   }
   if (total.value === 0) {
-    return keyword.value.trim() ? '没有找到匹配结果' : '没有符合条件的景点，试试放宽筛选条件'
+    if (!keyword.value.trim()) {
+      return '没有符合条件的景点，试试放宽筛选条件'
+    }
+    // 语义模式识别不到就直接说识别不到，别暗示「这个景点不存在」
+    if (mode.value === 'semantic') {
+      return '智能搜索没找到相关景点，换个说法或切回关键词检索试试'
+    }
+    return '没有找到匹配结果'
   }
   return ''
 })
@@ -102,8 +118,31 @@ async function loadStatus(): Promise<void> {
   try {
     const status = await fetchSearchStatus()
     statusAvailable.value = status.available === true
+    const semantic = (status as { semanticAvailable?: boolean }).semanticAvailable
+    semanticAvailable.value = semantic === true
+    if (!semanticAvailable.value) {
+      mode.value = 'keyword'
+    }
   } catch {
     statusAvailable.value = false
+    semanticAvailable.value = false
+  }
+}
+
+/**
+ * 切换检索模式。
+ *
+ * <p>用户已经搜过一次就立刻用新模式重搜——否则切了模式页面毫无变化，
+ * 会让人以为开关没生效。没搜过则只改占位提示。</p>
+ */
+function switchMode(next: SearchMode): void {
+  if (mode.value === next) {
+    return
+  }
+  mode.value = next
+  correction.value = null
+  if (hasSearched.value) {
+    void runSearch(1)
   }
 }
 
@@ -229,6 +268,7 @@ function buildPayload(targetPage: number) {
     maxPrice?: number
     page: number
     size: number
+    mode?: SearchMode
   } = { page: targetPage, size }
   const trimmed = keyword.value.trim()
   if (trimmed) {
@@ -247,6 +287,10 @@ function buildPayload(targetPage: number) {
   const max = Number.parseFloat(maxPrice.value)
   if (Number.isFinite(max)) {
     payload.maxPrice = max
+  }
+  // 只有用户真的切到智能模式才传 semantic，关键词模式保持后端默认行为
+  if (mode.value === 'semantic' && semanticAvailable.value) {
+    payload.mode = 'semantic'
   }
   return payload
 }
@@ -353,6 +397,32 @@ void loadCities()
         <button class="primary" type="button" :disabled="searching" @click="runSearch(1)">
           {{ searching ? '检索中…' : '检索' }}
         </button>
+      </div>
+
+      <div v-if="semanticAvailable" class="mode-switch" role="group" aria-label="检索模式">
+        <button
+          type="button"
+          class="mode-btn"
+          :class="{ active: mode === 'keyword' }"
+          @click="switchMode('keyword')"
+        >
+          关键词
+        </button>
+        <button
+          type="button"
+          class="mode-btn"
+          :class="{ active: mode === 'semantic' }"
+          @click="switchMode('semantic')"
+        >
+          智能搜索
+        </button>
+        <span class="mode-hint">
+          {{
+            mode === 'semantic'
+              ? '按意思找，能搜到景区名里没有的说法（如「爬山」）'
+              : '按字面匹配，支持中文分词、拼音与错别字纠正'
+          }}
+        </span>
       </div>
 
       <div class="filters">
@@ -552,6 +622,42 @@ void loadCities()
   flex-wrap: wrap;
   align-items: flex-end;
   gap: 14px;
+}
+
+.mode-switch {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.mode-btn {
+  padding: 7px 16px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: #fff;
+  color: #475569;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.mode-btn:hover {
+  border-color: #94a3b8;
+  color: #1e293b;
+}
+
+.mode-btn.active {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #fff;
+  font-weight: 600;
+}
+
+.mode-hint {
+  color: #94a3b8;
+  font-size: 12px;
 }
 
 .filters label {

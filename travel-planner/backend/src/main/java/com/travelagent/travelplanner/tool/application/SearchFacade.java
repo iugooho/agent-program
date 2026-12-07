@@ -27,16 +27,43 @@ public interface SearchFacade {
     /**
      * 全文检索景点，返回带高亮片段的命中。
      *
+     * <p>实现要点：关键词零命中时，内部先用 {@link #correct(String)} 纠错，
+     * 再用纠错词重试一次，命中则把 {@code corrected/correctedFrom/correctedTo}
+     * 三个字段填上，前端据此提示「已按 X 搜索」。</p>
+     *
      * @param query 检索条件
      * @return 命中列表，按相关性降序
      */
     SearchResult searchAttractions(SearchQuery query);
 
     /**
-     * 拼写纠正：判断用户输入是否需要纠正，并给出最可能的正确写法。
+     * 语义检索：把关键词编码成向量后做 kNN，理解「带小孩爬山」这类意图。
      *
-     * <p>不依赖大模型：先用原词检索，命中数为 0 时再取前两字做 LIKE 前缀匹配，
-     * 命中的最近一条景区名即作为建议词。</p>
+     * <p>默认实现退回关键词检索，保证没有向量能力的实现（MySQL 直连）仍可用。</p>
+     *
+     * @param query 检索条件
+     * @return 命中列表；向量不可用时 {@code semantic=false}
+     */
+    default SearchResult semanticSearch(SearchQuery query) {
+        return searchAttractions(query);
+    }
+
+    /**
+     * 语义检索是否真正可用（编码器就绪 + 索引有向量）。
+     *
+     * <p>搜索页据此决定要不要给用户「智能搜索」开关，避免点了没反应。</p>
+     *
+     * @return true 表示 {@link #semanticSearch} 会走 kNN
+     */
+    default boolean semanticAvailable() {
+        return false;
+    }
+
+    /**
+     * 拼写纠正：判断用户输入是否需要纠错，并给出最可能的正确写法。
+     *
+     * <p>不依赖大模型：先用原词检索，命中数为 0 时走编辑距离/拼音相似度，
+     * 取分数过门槛且与原词不同的最近景点名作为建议词。</p>
      *
      * @param term 用户原始输入
      * @return 纠正结果；无需纠正时 {@code corrected} 为 false

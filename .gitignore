@@ -44,3 +44,6 @@ __pycache__/
 # Elasticsearch / Canal 本地构建产物
 travel-planner/docker/canal-adapter/canal.adapter-*.tar.gz
 travel-planner/docker/elasticsearch/data/
+# canal-adapter 镜像里 docker cp 出来的适配器根目录（306MB，用 Dockerfile 现场重建）
+travel-planner/docker/canal-adapter/canal-adapter-root/
+travel-planner/docker/canal-adapter/*.log

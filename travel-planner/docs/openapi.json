@@ -12,20 +12,11 @@
     "name" : "统计大屏",
     "description" : "后台数据大屏的汇总、趋势与榜单"
   }, {
-    "name" : "行程生成",
-    "description" : "LangGraph 多 Agent 行程生成"
-  }, {
     "name" : "历史旅行计划",
     "description" : "查询和删除旧版同步规划生成的历史计划"
   }, {
-    "name" : "人机验证",
-    "description" : "自托管图形验证码与一次性验证票据"
-  }, {
     "name" : "后台内容审核",
     "description" : "提交审核记录、通过或驳回"
-  }, {
-    "name" : "统计大屏",
-    "description" : "大屏统计查询"
   }, {
     "name" : "后台行程浏览",
     "description" : "全站行程分页与单个行程报文查看"
@@ -36,26 +27,38 @@
     "name" : "实时对话",
     "description" : "旅行规划多轮对话、消息历史与流式回复"
   }, {
-    "name" : "统计大屏",
-    "description" : "大屏读取与聚合触发"
-  }, {
-    "name" : "后台用户管理",
-    "description" : "查询账号、启用或禁用账号"
-  }, {
     "name" : "后台审计日志",
     "description" : "管理员全量操作留痕查询"
   }, {
     "name" : "定时任务",
     "description" : "查看定时任务运行状态，必要时手动补跑一次"
   }, {
-    "name" : "旅行工具-溯源与审计",
-    "description" : "行程数据来源证据、工具调用记录查询"
-  }, {
     "name" : "用户",
     "description" : "当前登录用户资料"
   }, {
     "name" : "旅行工具-景点与交通",
     "description" : "景点检索、详情、大交通、餐饮与预约校验"
+  }, {
+    "name" : "认证",
+    "description" : "账号注册、密码和邮箱验证码登录、令牌刷新与退出"
+  }, {
+    "name" : "行程生成",
+    "description" : "LangGraph 多 Agent 行程生成"
+  }, {
+    "name" : "人机验证",
+    "description" : "自托管图形验证码与一次性验证票据"
+  }, {
+    "name" : "统计大屏",
+    "description" : "大屏统计查询"
+  }, {
+    "name" : "统计大屏",
+    "description" : "大屏读取与聚合触发"
+  }, {
+    "name" : "后台用户管理",
+    "description" : "查询账号、启用或禁用账号"
+  }, {
+    "name" : "旅行工具-溯源与审计",
+    "description" : "行程数据来源证据、工具调用记录查询"
   }, {
     "name" : "RBAC 权限管理",
     "description" : "超级管理员分配用户角色与角色权限"
@@ -66,9 +69,6 @@
     "name" : "行程导出",
     "description" : "把行程导出为 Markdown 或可打印的 HTML 文件"
   }, {
-    "name" : "认证",
-    "description" : "账号注册、密码和邮箱验证码登录、令牌刷新与退出"
-  }, {
     "name" : "后台知识图谱",
     "description" : "图谱可视化、节点与边的增删改查、run 命中回放"
   }, {
@@ -77,6 +77,9 @@
   }, {
     "name" : "运营后台",
     "description" : "运行统计与话术风格配置"
+  }, {
+    "name" : "规划台知识库",
+    "description" : "命中节点子图与节点详情（登录即可读）"
   }, {
     "name" : "旅行工具-住宿天气与矩阵",
     "description" : "住宿检索、天气预报、多点位距离矩阵"
@@ -1565,6 +1568,36 @@
         }
       }
     },
+    "/api/v1/search/attractions" : {
+      "post" : {
+        "tags" : [ "旅行检索-全文搜索与联想" ],
+        "summary" : "景点全文检索",
+        "description" : "零命中自动纠错重检；mode=semantic 走 kNN 语义检索；关键词用 <em> 包裹",
+        "operationId" : "searchAttractions_1",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SearchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSearchResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/itineraries/{itineraryId}/share" : {
       "post" : {
         "tags" : [ "行程引擎" ],
@@ -2996,6 +3029,45 @@
         }
       }
     },
+    "/api/v1/trips/{tripId}/runs/{runId}/knowledge" : {
+      "get" : {
+        "tags" : [ "行程生成" ],
+        "summary" : "查询知识库命中",
+        "description" : "历史会话回放时恢复右栏命中的节点",
+        "operationId" : "knowledge",
+        "parameters" : [ {
+          "name" : "tripId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        }, {
+          "name" : "runId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/trips/{tripId}/runs/{runId}/events" : {
       "get" : {
         "tags" : [ "行程生成" ],
@@ -3303,6 +3375,241 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseItineraryDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search/suggest" : {
+      "get" : {
+        "tags" : [ "旅行检索-全文搜索与联想" ],
+        "summary" : "搜索联想提示",
+        "description" : "支持中文前缀、拼音、拼音首字母",
+        "operationId" : "suggest",
+        "parameters" : [ {
+          "name" : "q",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 10
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListSuggestion"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search/status" : {
+      "get" : {
+        "tags" : [ "旅行检索-全文搜索与联想" ],
+        "summary" : "检索后端状态",
+        "description" : "5A 景区库不可达时 available=false",
+        "operationId" : "status_1",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSearchStatus"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search/correct" : {
+      "get" : {
+        "tags" : [ "旅行检索-全文搜索与联想" ],
+        "summary" : "拼写纠正",
+        "description" : "原词无命中时给出模糊匹配到的最近景点名",
+        "operationId" : "correct",
+        "parameters" : [ {
+          "name" : "term",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseCorrectionResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search/cities" : {
+      "get" : {
+        "tags" : [ "旅行检索-全文搜索与联想" ],
+        "summary" : "城市候选列表",
+        "description" : "返回库中城市及其 5A 景区数量，供下拉选择",
+        "operationId" : "cities",
+        "parameters" : [ {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 60
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListCityFacet"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/map/poi" : {
+      "get" : {
+        "tags" : [ "map-poi-controller" ],
+        "operationId" : "poi",
+        "parameters" : [ {
+          "name" : "poiId",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : { }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/map/config" : {
+      "get" : {
+        "tags" : [ "map-config-controller" ],
+        "operationId" : "config",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "object",
+                  "additionalProperties" : {
+                    "type" : "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/knowledge/node" : {
+      "get" : {
+        "tags" : [ "规划台知识库" ],
+        "summary" : "节点详情（含邻居与关系）",
+        "operationId" : "node",
+        "parameters" : [ {
+          "name" : "key",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseMapStringObject"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/knowledge/focus" : {
+      "get" : {
+        "tags" : [ "规划台知识库" ],
+        "summary" : "按节点键取子图（含一跳邻居）",
+        "operationId" : "focus",
+        "parameters" : [ {
+          "name" : "keys",
+          "in" : "query",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 120
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseKgGraphPayload"
                 }
               }
             }
@@ -4285,7 +4592,7 @@
       "get" : {
         "tags" : [ "后台知识图谱" ],
         "summary" : "按节点键取子图（包含一跳邻居）",
-        "operationId" : "focus",
+        "operationId" : "focus_1",
         "parameters" : [ {
           "name" : "keys",
           "in" : "query",
@@ -6917,6 +7224,130 @@
           }
         }
       },
+      "SearchRequest" : {
+        "type" : "object",
+        "properties" : {
+          "keyword" : {
+            "type" : "string"
+          },
+          "city" : {
+            "type" : "string"
+          },
+          "tags" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "minPrice" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "maxPrice" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "mode" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseSearchResult" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/SearchResult"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "SearchHit" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "city" : {
+            "type" : "string"
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "score" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "highlights" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "array",
+              "items" : {
+                "type" : "string"
+              }
+            }
+          },
+          "sourceName" : {
+            "type" : "string"
+          },
+          "degraded" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "SearchResult" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "hits" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SearchHit"
+            }
+          },
+          "corrected" : {
+            "type" : "boolean"
+          },
+          "correctedFrom" : {
+            "type" : "string"
+          },
+          "correctedTo" : {
+            "type" : "string"
+          },
+          "semantic" : {
+            "type" : "boolean"
+          }
+        }
+      },
       "ApiResponseShareResponse" : {
         "type" : "object",
         "properties" : {
@@ -8689,6 +9120,23 @@
         },
         "required" : [ "code", "data", "message" ]
       },
+      "ApiResponseMapStringObject" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "object",
+            "additionalProperties" : { }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
       "SseEmitter" : {
         "type" : "object",
         "properties" : {
@@ -8959,6 +9407,182 @@
           "total" : {
             "type" : "integer",
             "format" : "int32"
+          }
+        }
+      },
+      "ApiResponseListSuggestion" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/Suggestion"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "Suggestion" : {
+        "type" : "object",
+        "properties" : {
+          "text" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "weight" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "city" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseSearchStatus" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/SearchStatus"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "SearchStatus" : {
+        "type" : "object",
+        "properties" : {
+          "available" : {
+            "type" : "boolean"
+          },
+          "semanticAvailable" : {
+            "type" : "boolean"
+          }
+        }
+      },
+      "ApiResponseCorrectionResult" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/CorrectionResult"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "CorrectionResult" : {
+        "type" : "object",
+        "properties" : {
+          "original" : {
+            "type" : "string"
+          },
+          "corrected" : {
+            "type" : "boolean"
+          },
+          "suggestion" : {
+            "type" : "string"
+          },
+          "reason" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseListCityFacet" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/CityFacet"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "CityFacet" : {
+        "type" : "object",
+        "properties" : {
+          "city" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ApiResponseKgGraphPayload" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/KgGraphPayload"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "KgGraphPayload" : {
+        "type" : "object",
+        "properties" : {
+          "nodes" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KgNodeView"
+            }
+          },
+          "edges" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/KgEdgeView"
+            }
+          },
+          "totalNodes" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "totalEdges" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "types" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
           }
         }
       },
@@ -10400,71 +11024,6 @@
           }
         },
         "required" : [ "code", "data", "message" ]
-      },
-      "ApiResponseMapStringObject" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "message" : {
-            "type" : "string"
-          },
-          "data" : {
-            "type" : "object",
-            "additionalProperties" : { }
-          }
-        },
-        "required" : [ "code", "data", "message" ]
-      },
-      "ApiResponseKgGraphPayload" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "message" : {
-            "type" : "string"
-          },
-          "data" : {
-            "$ref" : "#/components/schemas/KgGraphPayload"
-          }
-        },
-        "required" : [ "code", "data", "message" ]
-      },
-      "KgGraphPayload" : {
-        "type" : "object",
-        "properties" : {
-          "nodes" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/KgNodeView"
-            }
-          },
-          "edges" : {
-            "type" : "array",
-            "items" : {
-              "$ref" : "#/components/schemas/KgEdgeView"
-            }
-          },
-          "totalNodes" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "totalEdges" : {
-            "type" : "integer",
-            "format" : "int64"
-          },
-          "types" : {
-            "type" : "object",
-            "additionalProperties" : {
-              "type" : "integer",
-              "format" : "int64"
-            }
-          }
-        }
       },
       "AdminAuditLogResponse" : {
         "type" : "object",

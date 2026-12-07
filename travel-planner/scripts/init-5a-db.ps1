@@ -3,11 +3,12 @@
 # 依次执行:
 #   db\sc-national-5a\01-schema.sql      建库建表
 #   db\sc-national-5a\02-data.sql        377 条基础数据
-#   db\sc-national-5a\03-grant.sql       给应用账号授 SELECT
+#   db\sc-national-5a\03-grant.sql       给应用账号建账号 + 授 SELECT
 #
 # 用法:
 #   .\scripts\init-5a-db.ps1
 #   .\scripts\init-5a-db.ps1 -DbUser root -DbPassword 123456
+#   .\scripts\init-5a-db.ps1 -AppPassword 'Travel@123456'
 #   .\scripts\init-5a-db.ps1 -SkipGrant
 #
 # 前置: MySQL 8 已启动, mysql.exe 在 PATH 里或通过 -MySQLHome 指定。
@@ -19,6 +20,7 @@ param(
     [string]$DbUser = "root",
     [string]$DbPassword = "123456",
     [string]$AppUser = "travel",
+    [string]$AppPassword = "Travel@123456",
     [string]$MySQLHome = "D:\mysql-8.0.46",
     [switch]$SkipGrant
 )
@@ -50,9 +52,11 @@ Invoke-Sql (Join-Path $sqlDir "02-data.sql")
 if (-not $SkipGrant) {
     $grantSql = Join-Path $sqlDir "03-grant.sql"
     if (Test-Path -LiteralPath $grantSql) {
+        # 03-grant.sql 用 @app_user / @app_pass 两个变量，这里只替换默认值。
+        # 脚本自己会判断账号是否已存在：存在就只授权，不存在才建（避免覆盖已有密码）。
         $body = (Get-Content -LiteralPath $grantSql -Raw) `
-            -replace "'travel'@'localhost'", "'$AppUser'@'localhost'" `
-            -replace "'travel'@'127.0.0.1'", "'$AppUser'@'127.0.0.1'"
+            -replace "SET @app_user := 'travel';", "SET @app_user := '$AppUser';" `
+            -replace "SET @app_pass := 'CHANGE_ME_TRAVEL_PASSWORD';", "SET @app_pass := '$AppPassword';"
         $tmp = Join-Path ([System.IO.Path]::GetTempPath()) "5a-grant.sql"
         [System.IO.File]::WriteAllText($tmp, $body, (New-Object System.Text.UTF8Encoding($false)))
         Invoke-Sql $tmp

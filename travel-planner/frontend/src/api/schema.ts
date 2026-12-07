@@ -275,6 +275,12 @@ export interface ApiResponseConversationResponse {
   data: ConversationResponse
 }
 
+export interface ApiResponseCorrectionResult {
+  code: number
+  message: string
+  data: CorrectionResult
+}
+
 export interface ApiResponseEmailCodeResponse {
   code: number
   message: string
@@ -353,6 +359,12 @@ export interface ApiResponseListAgentTraceView {
   data: AgentTraceView[]
 }
 
+export interface ApiResponseListCityFacet {
+  code: number
+  message: string
+  data: CityFacet[]
+}
+
 export interface ApiResponseListEventView {
   code: number
   message: string
@@ -423,6 +435,12 @@ export interface ApiResponseListString {
   code: number
   message: string
   data: string[]
+}
+
+export interface ApiResponseListSuggestion {
+  code: number
+  message: string
+  data: Suggestion[]
 }
 
 export interface ApiResponseListTravelPlanSummaryResponse {
@@ -537,6 +555,18 @@ export interface ApiResponseSavedTravelPlanResponse {
   code: number
   message: string
   data: SavedTravelPlanResponse
+}
+
+export interface ApiResponseSearchResult {
+  code: number
+  message: string
+  data: SearchResult
+}
+
+export interface ApiResponseSearchStatus {
+  code: number
+  message: string
+  data: SearchStatus
 }
 
 export interface ApiResponseSegmentOverview {
@@ -773,6 +803,11 @@ export interface ChatMessageResponse {
   updateTime: string
 }
 
+export interface CityFacet {
+  city?: string
+  count?: number
+}
+
 export interface ConversationCreateRequest {
   title?: string
 }
@@ -794,6 +829,13 @@ export interface ConversationResponse {
   lastMessageTime?: string
   createTime: string
   updateTime: string
+}
+
+export interface CorrectionResult {
+  original?: string
+  corrected?: boolean
+  suggestion?: string
+  reason?: string
 }
 
 export interface DailyWeather {
@@ -1585,6 +1627,44 @@ export interface ScheduledJobResponse {
   nextFireTime?: string
 }
 
+export interface SearchHit {
+  id?: number
+  title?: string
+  city?: string
+  summary?: string
+  score?: number
+  highlights?: Record<string, string[]>
+  sourceName?: string
+  degraded?: boolean
+}
+
+export interface SearchRequest {
+  keyword?: string
+  city?: string
+  tags?: string[]
+  minPrice?: number
+  maxPrice?: number
+  page?: number
+  size?: number
+  mode?: string
+}
+
+export interface SearchResult {
+  total?: number
+  page?: number
+  size?: number
+  hits?: SearchHit[]
+  corrected?: boolean
+  correctedFrom?: string
+  correctedTo?: string
+  semantic?: boolean
+}
+
+export interface SearchStatus {
+  available?: boolean
+  semanticAvailable?: boolean
+}
+
 export interface SecurityEventResponse {
   id: number
   eventType: string
@@ -1633,6 +1713,13 @@ export interface StepPerf {
   step?: string
   count?: number
   avgMs?: number
+}
+
+export interface Suggestion {
+  text?: string
+  type?: string
+  weight?: number
+  city?: string
 }
 
 export interface TagView {

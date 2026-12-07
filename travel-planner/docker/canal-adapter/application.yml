@@ -40,6 +40,12 @@ canal.conf:
       url: jdbc:mysql://host.docker.internal:3306/travel?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
       username: canal
       password: canal123456
+    # 独立景区库 sc_national_5a 的账号。canal-adapter 的一条同步任务只能连一个 schema，
+    # 5A 表在独立库里，所以必须单独声明一个数据源，不能复用 defaultDS。
+    n5aDS:
+      url: jdbc:mysql://host.docker.internal:3306/sc_national_5a?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      username: canal
+      password: canal123456
 
   canalAdapters:
     - instance: travel
