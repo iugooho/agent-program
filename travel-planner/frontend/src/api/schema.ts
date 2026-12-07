@@ -25,6 +25,14 @@ export interface AdminAuditLogResponse {
   createTime: string
 }
 
+export interface AdminAuditOverviewResponse {
+  total: number
+  successCount: number
+  clientErrorCount: number
+  serverErrorCount: number
+  distinctActors: number
+}
+
 export interface AdminPageResponseAdminAuditLogResponse {
   items: AdminAuditLogResponse[]
   total: number
@@ -83,6 +91,18 @@ export interface ApiResponseAdminAccessResponse {
   code: number
   message: string
   data: AdminAccessResponse
+}
+
+export interface ApiResponseAdminAuditLogResponse {
+  code: number
+  message: string
+  data: AdminAuditLogResponse
+}
+
+export interface ApiResponseAdminAuditOverviewResponse {
+  code: number
+  message: string
+  data: AdminAuditOverviewResponse
 }
 
 export interface ApiResponseAdminPageResponseAdminAuditLogResponse {

@@ -98,10 +98,22 @@ export interface AdminReviewQuery {
 export interface AdminAuditQuery {
   actor?: string
   action?: string
+  path?: string
+  targetType?: string
+  statusCode?: number
   from?: string
   to?: string
   page?: number
   size?: number
+}
+
+/** 审计中心概览统计。 */
+export interface AdminAuditOverview {
+  total: number
+  successCount: number
+  clientErrorCount: number
+  serverErrorCount: number
+  distinctActors: number
 }
 
 /** 新建审核记录的入参。 */
@@ -168,6 +180,26 @@ export async function fetchAdminAuditLogs(
   query: AdminAuditQuery = {}
 ): Promise<AdminPage<AdminAuditLog>> {
   return requestPage<AdminAuditLog>('/v1/admin/audit-logs', cleanParams(query), '操作日志加载失败')
+}
+
+/** 查询审计概览统计。 */
+export async function fetchAdminAuditOverview(
+  query: AdminAuditQuery = {}
+): Promise<AdminAuditOverview> {
+  return requestData<AdminAuditOverview>(
+    http.get('/v1/admin/audit-logs/overview', { params: cleanParams(query) }),
+    '审计概览加载失败'
+  )
+}
+
+/** 按当前筛选条件导出审计日志 CSV，返回下载地址。 */
+export function auditLogExportUrl(query: AdminAuditQuery = {}): string {
+  const params = new URLSearchParams()
+  Object.entries(cleanParams(query)).forEach(([key, value]) => {
+    params.set(key, String(value))
+  })
+  const suffix = params.toString()
+  return `/v1/admin/audit-logs/export${suffix ? `?${suffix}` : ''}`
 }
 
 /** 读取容器里注册的全部定时任务。 */

@@ -53,6 +53,11 @@ class DatabaseMigrationTest {
                 assertEquals(12, row.getInt(1), "应初始化十二个基础权限（V8 追加用户管理、审核相关 3 个）");
             }
 
+            try (ResultSet row = statement.executeQuery("SELECT COUNT(*) FROM admin_audit_log")) {
+                assertTrue(row.next());
+                assertEquals(0, row.getInt(1), "审计表应随后台迁移创建，初始为空");
+            }
+
             try (ResultSet row = statement.executeQuery(
                     "SELECT id, role, status, create_time, update_time FROM users WHERE username = 'tester'")) {
                 assertTrue(row.next(), "应该能查到刚插入的用户");

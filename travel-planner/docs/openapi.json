@@ -9,9 +9,6 @@
     "description" : "Generated server url"
   } ],
   "tags" : [ {
-    "name" : "后台审计日志",
-    "description" : "管理员全量操作留痕查询"
-  }, {
     "name" : "定时任务",
     "description" : "查看定时任务运行状态，必要时手动补跑一次"
   }, {
@@ -20,6 +17,9 @@
   }, {
     "name" : "用户",
     "description" : "当前登录用户资料"
+  }, {
+    "name" : "后台审计日志",
+    "description" : "管理员全量操作留痕查询、统计与导出"
   }, {
     "name" : "RBAC 权限管理",
     "description" : "超级管理员分配用户角色与角色权限"
@@ -915,6 +915,31 @@
             "type" : "string"
           }
         }, {
+          "name" : "path",
+          "in" : "query",
+          "description" : "请求路径关键字",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "targetType",
+          "in" : "query",
+          "description" : "目标类型，如 USER、REVIEW",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "statusCode",
+          "in" : "query",
+          "description" : "HTTP 状态码",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
           "name" : "from",
           "in" : "query",
           "description" : "起始时间",
@@ -958,6 +983,182 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseAdminPageResponseAdminAuditLogResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit-logs/{id}" : {
+      "get" : {
+        "tags" : [ "后台审计日志" ],
+        "summary" : "查询操作日志详情",
+        "description" : "需要 admin.audit.read 权限",
+        "operationId" : "detail",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminAuditLogResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit-logs/overview" : {
+      "get" : {
+        "tags" : [ "后台审计日志" ],
+        "summary" : "审计概览统计",
+        "description" : "按当前筛选条件汇总成功、4xx、5xx 与操作人数",
+        "operationId" : "overview_2",
+        "parameters" : [ {
+          "name" : "actor",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "action",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "path",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "targetType",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "statusCode",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminAuditOverviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit-logs/export" : {
+      "get" : {
+        "tags" : [ "后台审计日志" ],
+        "summary" : "导出审计日志 CSV",
+        "description" : "最多导出 5000 条，字段与列表一致",
+        "operationId" : "export",
+        "parameters" : [ {
+          "name" : "actor",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "action",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "path",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "targetType",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "statusCode",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
                 }
               }
             }
@@ -2571,6 +2772,64 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/AdminPageResponseAdminAuditLogResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponseAdminAuditLogResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminAuditLogResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "AdminAuditOverviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "successCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "clientErrorCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "serverErrorCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "distinctActors" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "clientErrorCount", "distinctActors", "serverErrorCount", "successCount", "total" ]
+      },
+      "ApiResponseAdminAuditOverviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminAuditOverviewResponse"
           }
         },
         "required" : [ "code", "data", "message" ]

@@ -71,6 +71,23 @@ public final class AdminModels {
     }
 
     /**
+     * 审计中心概览统计。
+     *
+     * @param total 时间窗内日志总数
+     * @param successCount 2xx 响应数量
+     * @param clientErrorCount 4xx 响应数量
+     * @param serverErrorCount 5xx 响应数量
+     * @param distinctActors 操作人数量
+     */
+    public record AuditOverview(
+            long total,
+            long successCount,
+            long clientErrorCount,
+            long serverErrorCount,
+            long distinctActors) {
+    }
+
+    /**
      * 审核记录。
      *
      * @param id 主键
