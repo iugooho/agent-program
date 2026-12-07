@@ -156,9 +156,22 @@ def _stay_segment(hotel: dict[str, Any]) -> dict[str, Any]:
 
 def _day(day: dict[str, Any]) -> dict[str, Any]:
     segments: list[dict[str, Any]] = []
+    meals = day.get("meals") or []
+    # 餐有两条来源：_splice_meals 塞进时间轴的占位条目（kind=meal，不带价格）
+    # 和 meals 列表（带人均价与餐厅坐标）。两个都渲染，时间轴上就是同一顿饭出现两次，
+    # 一次标"景点 ¥0"、一次标"餐饮 ¥63"。这里以 meals 为准，占位条目只在没有 meals 时兜底。
+    meal_names = {str(m.get("name") or "").strip() for m in meals}
+    meal_names.discard("")
     for act in day.get("activities") or []:
+        kind = str(act.get("kind") or "")
+        title = str(act.get("title") or "")
+        if meals and kind == "meal":
+            continue
+        bare = re.sub(r"^(午餐|晚餐|早餐|早饭)[：:]\s*", "", title).strip()
+        if meals and bare and bare in meal_names:
+            continue
         segments.append(_activity_segment(act))
-    for meal in day.get("meals") or []:
+    for meal in meals:
         segments.append(_meal_segment(meal))
     hotel = day.get("hotel")
     if hotel:

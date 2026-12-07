@@ -510,6 +510,46 @@ def create_app() -> FastAPI:
             "itinerary": run.itinerary,
         }
 
+    @app.get("/internal/runs/{run_id}/knowledge", dependencies=[Depends(_auth)])
+    def get_knowledge(run_id: str) -> dict[str, Any]:
+        """这次 run 用到的知识库节点，供前端右栏回放。
+
+        命中本来就是事件流里的 tool.result 载荷，但事件流只在进程还持有这条 run 时
+        有效，重开历史会话就没了。state.tool_calls 是跟着 run 落库的，从这里聚合
+        就能原样回放"当时查到了什么"，不用另建一张表。
+        """
+        run = _get_run(run_id)
+        if run is None:
+            raise HTTPException(status_code=404, detail={"code": "run_not_found", "message": "运行不存在"})
+        hits: list[dict[str, Any]] = []
+        seen: set[str] = set()
+        calls = 0
+        available: bool | None = None
+        for call in (run.state or {}).get("tool_calls") or []:
+            knowledge = call.get("knowledge") if isinstance(call, dict) else None
+            if not isinstance(knowledge, dict):
+                continue
+            calls += 1
+            if knowledge.get("available") is False:
+                available = False
+                continue
+            via = "邻居展开" if call.get("name") == "explore_knowledge" else "节点检索"
+            for hit in knowledge.get("hits") or []:
+                if not isinstance(hit, dict):
+                    continue
+                dedupe = f"{hit.get('key') or ''}|{hit.get('name') or ''}"
+                if not dedupe.strip("|") or dedupe in seen:
+                    continue
+                seen.add(dedupe)
+                hits.append({**hit, "via": via})
+        return {
+            "runId": run_id,
+            # 前端面板的"调了 N 次"直接用它，别让前端自己数
+            "calls": calls,
+            "available": available,
+            "hits": hits,
+        }
+
     @app.get("/internal/runs/{run_id}/markdown", dependencies=[Depends(_auth)])
     def get_markdown(run_id: str, fmt: str = Query(default="md")) -> dict[str, Any]:
         run = _get_run(run_id)

@@ -121,6 +121,16 @@ public class AgentRunService {
     }
 
     /**
+     * 取 run 用到的知识库节点，供历史会话回放右栏。
+     *
+     * @param runId run 标识
+     * @return {calls, available, hits[]}
+     */
+    public Map<String, Object> knowledge(String runId) {
+        return gatewayClient.getKnowledge(runId);
+    }
+
+    /**
      * 手动改稿后重排：增删景点、调整顺序、换酒店。
      *
      * @param runId run 标识

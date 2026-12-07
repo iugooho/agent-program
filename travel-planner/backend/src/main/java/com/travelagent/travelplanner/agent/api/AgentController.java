@@ -27,6 +27,7 @@ import jakarta.validation.constraints.Size;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -262,6 +263,25 @@ public class AgentController {
             @PathVariable @NotBlank @Size(max = 64) String tripId,
             @PathVariable @NotBlank @Size(max = 64) String runId) {
         return ApiResponse.ok(agentRunService.itinerary(runId));
+    }
+
+    /**
+     * 取这次 run 用到的知识库节点。
+     *
+     * <p>重开历史会话时右栏要恢复"当时查到了什么"：命中原本只活在 SSE 事件流里，
+     * 事件缓冲随 run 结束/服务重启就没了，只能按 runId 回 agent 的台账再取一次。</p>
+     *
+     * @param tripId 行程 ID
+     * @param runId run 标识
+     * @return {calls, available, hits[]}
+     */
+    @PreAuthorize("hasAuthority('trip.read')")
+    @GetMapping("/{tripId}/runs/{runId}/knowledge")
+    @Operation(summary = "查询知识库命中", description = "历史会话回放时恢复右栏命中的节点")
+    public ApiResponse<Map<String, Object>> knowledge(
+            @PathVariable @NotBlank @Size(max = 64) String tripId,
+            @PathVariable @NotBlank @Size(max = 64) String runId) {
+        return ApiResponse.ok(agentRunService.knowledge(runId));
     }
 
     /**

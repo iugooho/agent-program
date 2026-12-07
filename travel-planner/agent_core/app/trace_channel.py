@@ -73,6 +73,9 @@ def knowledge_hits(name: str, result: Any, limit: int = 12) -> dict[str, Any] | 
                 "type": str(item.get("type") or ""),
                 "city": str(item.get("city") or ""),
                 "summary": _text(item.get("summary") or item.get("description") or "", 120),
+                # 坐标跟着走：右栏点开命中要能落到地图上
+                "lat": item.get("lat"),
+                "lng": item.get("lng"),
             }
         )
         if len(hits) >= limit:

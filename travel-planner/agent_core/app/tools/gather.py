@@ -366,10 +366,14 @@ def collect_city_bundle(
     started = time.perf_counter()
     queries = ["景点", "古城", "古镇", "博物馆", "公园"] + keywords
     raw_attrs: list[dict[str, Any]] = []
+    attr_error = ""
     for kw in list(dict.fromkeys(queries))[:7]:
         try:
             raws = amap.text_search(kw, city=adcode, types="风景名胜", offset=25)
-        except AmapError:
+        except AmapError as exc:
+            # 单个关键词失败很正常（无结果也算），但整城 0 条时必须知道原因：
+            # 高德被限流时会返回 HTML punish 页，静默吞掉会让"没采到"看起来像"这城没景点"
+            attr_error = attr_error or str(exc)
             continue
         for raw in raws:
             poi = normalize_poi(raw, display_city)
@@ -388,7 +392,12 @@ def collect_city_bundle(
     attrs.sort(key=lambda p: p.get("score", 0), reverse=True)
     attrs = _collapse_sub_pois(attrs)
     attrs = attrs[:limit]
-    _record("search_attractions", started, "ok" if attrs else "degraded", "" if attrs else "景点为空")
+    _record(
+        "search_attractions",
+        started,
+        "ok" if attrs else "degraded",
+        "" if attrs else (f"高德返回异常：{attr_error}" if attr_error else "景点为空"),
+    )
 
     # 片区要赶在补采住宿之前算好：补哪片房源，取决于哪片有景点没酒店
     assign_districts(attrs)
@@ -511,7 +520,8 @@ def collect_city_bundle(
         "emergency": emergency,
         "notes": _merge_notes(short),
         "source": "高德地图",
-        "error": "",
+        # 景点一条都没采到且高德确实报了错：把原因带上去，让上层降级说明能说清"是外部服务挂了"
+        "error": attr_error if (attr_error and not attrs) else "",
         "tool_calls": calls,
     }
 

@@ -177,6 +177,35 @@ public class AgentGatewayClient {
     }
 
     /**
+     * 拉取这次 run 用到的知识库节点。
+     *
+     * <p>命中只在事件流里活一次，重开历史会话就取不到了；agent 把 tool_calls 连同
+     * 命中一起落在 run 台账里，这里按 runId 原样取回，前端右栏据此恢复。
+     * run 不存在或老 run 没有记录时返回空结构，历史会话照样能看聊天与成稿。</p>
+     *
+     * @param runId run 标识
+     * @return {runId, calls, available, hits}
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> getKnowledge(String runId) {
+        try {
+            Map<String, Object> payload = restClient.get()
+                    .uri("/internal/runs/{runId}/knowledge", runId)
+                    .accept(MediaType.APPLICATION_JSON)
+                    .retrieve()
+                    .body(Map.class);
+            return payload == null ? Map.of("runId", runId, "calls", 0, "hits", java.util.List.of()) : payload;
+        } catch (RestClientResponseException response) {
+            if (response.getStatusCode().value() == HttpStatus.NOT_FOUND.value()) {
+                return Map.of("runId", runId, "calls", 0, "hits", java.util.List.of());
+            }
+            throw translate(response);
+        } catch (ResourceAccessException exception) {
+            throw translate(exception);
+        }
+    }
+
+    /**
      * 用户手动改稿后重排：增删景点、调整顺序、换酒店都走这里。
      *
      * <p>时间与费用必须由 agent 重算——只改一项，后面每项的到达时间、点间通行、

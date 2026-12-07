@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import json
 import math
 import re
@@ -410,6 +411,18 @@ def build_candidates(req: dict[str, Any], research: dict[str, Any]) -> dict[str,
         },
         "constraints": {
             "budget": req.get("budget"),
+            # 人均每天的可花额度：模型要在"高价网红点"和"免费公园"之间做取舍时有个秤，
+            # 只给总预算它自己除不准，容易排出前三天宽裕、最后一天崩盘的组合
+            "budget_per_person_day": (
+                round(
+                    float(req.get("budget") or 0)
+                    / max(1, int(req.get("people") or 1))
+                    / max(1, int(req.get("days") or 1)),
+                    -1,
+                )
+                if req.get("budget")
+                else None
+            ),
             "people": req.get("people"),
             "dietary": req.get("dietary"),
             "taboos": req.get("taboos"),
@@ -831,6 +844,11 @@ def materialize(
                 {
                     "name": "机场/车站简餐（按返程班次就近解决）",
                     "address": "",
+                    # 名字换成"机场/车站简餐"后，原来那家店的坐标与 poi_id 就作废了：
+                    # 留着会让地图上冒出一个叫"车站简餐"的点，实际钉在市区某家店门口
+                    "location": "",
+                    "poi_id": "",
+                    "leg_min": 0,
                     "avg_cost": round(party_cost, 0),
                     "unit_cost": round(party_cost / max(1, people), 0),
                     "time": "按返程班次时间",
@@ -846,6 +864,10 @@ def materialize(
                 {
                     "name": "机场/车站简餐（就近解决）",
                     "address": "",
+                    # 同上：换成占位名之后，原餐厅的坐标不再代表这顿饭
+                    "location": "",
+                    "poi_id": "",
+                    "leg_min": 0,
                     # 小计与人均必须同源，否则会出现「小计 96、人均 60、2 人应 120」的自相矛盾
                     "avg_cost": round(party_cost, 0),
                     "unit_cost": round(party_cost / max(1, people), 0),
@@ -1006,9 +1028,12 @@ def materialize(
         or f"{req.get('origin')}出发，{'、'.join(req.get('destinations', []))} {req.get('days')}天{req.get('nights')}晚，{req.get('travel_type')}风格，{req.get('pace')}节奏。"
     )
     if budget_note:
-        base_summary = f"{budget_note} {base_summary}"
+        base_summary = f"{budget_note}{base_summary}"
 
     summary_text = _sanitize_summary(base_summary, days_out)
+    if over:
+        # 算下来就是撑不住，别再留"总花费控制在 X 元内"这种对不上的承诺
+        summary_text = _drop_budget_claims(summary_text)
     if not summary_text.strip():
         # 模型那句被对账删光了（常见于"连住/避开"类假话整句被剔），
         # 摘要空着比写错更糟：按真实排到的片区补一句
@@ -1383,6 +1408,30 @@ def _pick_stay(
     return stay
 
 
+def _hotel_price(hotel: dict[str, Any] | None) -> float:
+    """酒店的一晚价，字段名各数据源不一致，统一在这里取。"""
+    hotel = hotel or {}
+    for key in ("nightly_price", "price", "cost"):
+        try:
+            value = float(hotel.get(key) or 0)
+        except (TypeError, ValueError):
+            value = 0.0
+        if value:
+            return value
+    return 0.0
+
+
+def _hotels_within(city: dict[str, Any], cap: float) -> list[dict[str, Any]]:
+    """按预算上限筛酒店；全超上限就返回最便宜的两家，总比没得住强。"""
+    hotels = city.get("hotels") or []
+    if not cap:
+        return hotels
+    affordable = [h for h in hotels if _hotel_price(h) and _hotel_price(h) <= cap]
+    if affordable:
+        return affordable
+    return sorted(hotels, key=_hotel_price)[:2]
+
+
 def _resolve_hotel(
     req: dict[str, Any],
     city: dict[str, Any],
@@ -1401,6 +1450,9 @@ def _resolve_hotel(
     # 锚点默认是当天上午第一个点；换宿决策时改传"次日先玩的地方"
     base = anchor or parse_location((groups.get("上午") or [{}])[0].get("location"))
     candidate = hotel_map.get(str(hotel_id)) if hotel_id else None
+    cap = float(req.get("_hotel_cap") or 0)
+    if candidate and cap and _hotel_price(candidate) > cap:
+        candidate = None  # 模型挑的酒店超了预算上限，按上限换一家
     cand_pt = parse_location((candidate or {}).get("location"))
     # 模型挑的酒店只在它贴着锚点时才采纳，否则等于把"靠近次日动线"让位给模型的口味
     if (
@@ -1410,20 +1462,32 @@ def _resolve_hotel(
     ):
         picked = dict(candidate)
     else:
-        picked = choose_hotel(city.get("hotels") or [], base, req)
+        picked = choose_hotel(_hotels_within(city, cap), base, req)
 
     if not picked:
         band = _style(req).get("hotel_band") or [300, 600]
+        placeholder = (band[0] + band[1]) / 2
+        if cap:
+            placeholder = min(placeholder, cap)
         picked = {
             "name": f"{city_name}市区舒适型酒店（待选）",
             "address": "入住前按预算与位置二次确认",
-            "price": (band[0] + band[1]) / 2,
+            "price": placeholder,
             "rating": None,
             "id": "",
             "reason": "高德未返回可用住宿，先给出预算带内的占位建议",
         }
 
     picked["nightly_price"] = float(picked.get("nightly_price") or picked.get("cost") or picked.get("price") or 0)
+    if not picked["nightly_price"] and picked.get("location"):
+        # 知识库补进来的住宿只有位置没有房价：按需求档位的价格带取中值兜底。
+        # 不兜的话住宿成本会算成 0，预算结论、质检都会跟着失真。
+        band = _style(req).get("hotel_band") or [300, 600]
+        picked["nightly_price"] = float((band[0] + band[1]) / 2)
+        if cap:
+            picked["nightly_price"] = min(picked["nightly_price"], cap)
+        note = f"房价未收录，按 ¥{picked['nightly_price']:.0f}/晚 估，入住前需核实"
+        picked["reason"] = f"{picked.get('reason')}；{note}" if picked.get("reason") else note
     picked["price"] = picked["nightly_price"]
     rooms = max(1, math.ceil(int(req.get("people") or 2) / 2))
     stay = {
@@ -1796,12 +1860,49 @@ def _weather_text(city: dict[str, Any], date_str: str) -> str:
     return "天气预报未获取，出发前再查一次"
 
 
+def _cheapest_option(options: list[dict[str, Any]] | None, mode: str = "") -> dict[str, Any] | None:
+    """在往返候选里挑最便宜的一个；给了 mode 就只在该方式里挑。"""
+    pool = [o for o in options or [] if isinstance(o, dict) and o.get("price_center")]
+    if mode:
+        same = [o for o in pool if str(o.get("mode") or "") == mode]
+        pool = same or []
+    return min(pool, key=lambda o: float(o.get("price_center") or 0)) if pool else None
+
+
+def _budget_transport_mode(req: dict[str, Any], research: dict[str, Any]) -> tuple[str, str]:
+    """预算吃紧时把大交通降一档：飞机 → 高铁。
+
+    为什么只降飞机：高铁票价有 12306 口径、波动小；自驾的"过路费+油费"摊到人头会
+    显得比高铁还便宜，但那是四人自驾的分摊数，拿来给两个人的行程省钱是假账。
+    """
+    lt = research.get("long_transport") or {}
+    rec = lt.get("recommended") or {}
+    if str(rec.get("mode") or "") != "飞机":
+        return "", ""
+    rail = _cheapest_option(lt.get("options") or [], "高铁")
+    if not rail:
+        return "", ""
+    fly_price = float(rec.get("price_center") or 0)
+    rail_price = float(rail.get("price_center") or 0)
+    if not fly_price or rail_price >= fly_price:
+        return "", ""
+    people = int(req.get("people") or 2)
+    save = round((fly_price - rail_price) * people * 2, -1)  # 往返，按人数摊
+    hours = int(rail.get("duration_min") or 0) // 60
+    return "高铁", f"大交通改高铁（往返约省 ¥{save:.0f}，单程约 {hours} 小时）"
+
+
 def _long_transport(req: dict[str, Any], research: dict[str, Any], people: int) -> tuple[list[dict[str, Any]], float]:
     lt = research.get("long_transport") or {}
     items: list[dict[str, Any]] = []
     cost = 0.0
 
     out = lt.get("recommended")
+    back = lt.get("return")
+    forced = str(req.get("_transport_mode") or "")
+    if forced:
+        out = _cheapest_option(lt.get("options") or [], forced) or out
+        back = _cheapest_option(lt.get("return_options") or [], forced) or back
     first_city = (research.get("cities") or [{}])[0].get("name", "")
     last_city = (research.get("cities") or [{}])[-1].get("name", "")
     if out:
@@ -1819,7 +1920,6 @@ def _long_transport(req: dict[str, Any], research: dict[str, Any], people: int) 
             }
         )
 
-    back = lt.get("return")
     if back:
         price = float(back.get("price_center") or 0) * people
         cost += price
@@ -1928,6 +2028,32 @@ def _drop_false_avoid(text: str, titles: list[str]) -> str:
     return AVOID_CLAIM.sub(_fix, text)
 
 
+BUDGET_CLAIM = re.compile(r"控制在\s*[¥￥]?\s*[\d,]+(?:\.\d+)?\s*元?\s*(?:以内|内|左右|左右内)?")
+
+
+def _drop_budget_claims(text: str) -> str:
+    """删掉"总花费控制在 X 元内"这类话：真超预算时它就是个假承诺。
+
+    只在撑不住预算的那一版调用——算下来确实没超，这句话反而是对的，删了可惜。
+    """
+    if not text:
+        return text
+    parts = re.split(r"([，,。；;])", text)
+    kept: list[str] = []
+    dropped = False
+    for idx in range(0, len(parts), 2):
+        seg = parts[idx]
+        sep = parts[idx + 1] if idx + 1 < len(parts) else ""
+        if BUDGET_CLAIM.search(seg):
+            dropped = True
+            continue
+        kept.append(seg + sep)
+    cleaned = "".join(kept).strip("，,；; ")
+    if dropped and cleaned and not cleaned.endswith(("。", "！")):
+        cleaned += "。"
+    return cleaned
+
+
 def _fallback_summary(days_out: list[dict[str, Any]]) -> str:
     """按真实排到的片区拼一句摘要，别让摘要栏空着。"""
     parts = [
@@ -2018,7 +2144,7 @@ def _budget_note(fit: dict[str, Any]) -> str:
     pct = gap / budget * 100
     return (
         f"预算缺口 ¥{gap:.0f}（预计 ¥{total:.0f}，超出预算 {pct:.0f}%），当前方案压不到 ¥{budget:.0f} 以内。"
-        f"可选：把预算提到 ¥{total:.0f} 左右 / 砍掉 1 天行程 / 换机票更便宜的目的地。"
+        f"可选：把预算提到 ¥{total:.0f} 左右 / 砍掉 1 天行程 / 换更近的目的地或错峰出行。"
     )
 
 
@@ -2129,6 +2255,89 @@ def build_framework_draft(req: dict[str, Any], research: dict[str, Any]) -> dict
 
 
 # ------------------------------------------------------------------ 节点入口
+def _hotel_cap_for(req: dict[str, Any], draft: dict[str, Any]) -> float:
+    """超预算时反算住宿每晚上限：把缺口摊到每间每晚，从当前均价里扣掉。
+
+    不能一拍脑袋给个"经济型 ¥200"，得看这趟到底差多少——差 300 和差 3000，
+    能承受的降幅完全不一样，降过头会把明明能住得舒服的行程压成青旅。
+    """
+    budget = float(req.get("budget") or 0)
+    total = float(draft.get("total_cost") or 0)
+    if not budget or total <= budget * 1.02:
+        return 0.0
+    days = draft.get("days") or []
+    nights = int(req.get("nights") or 0) or max(1, len(days) - 1)
+    rooms = max(1, math.ceil(int(req.get("people") or 2) / 2))
+    prices = [_hotel_price(d.get("hotel")) for d in days if (d.get("hotel") or {}).get("price")]
+    prices = [p for p in prices if p]
+    if not prices:
+        return 0.0
+    avg = sum(prices) / len(prices)
+    cap = avg - (total - budget * 0.98) / max(1, nights * rooms)
+    if cap >= avg:
+        return 0.0
+    return round(max(120.0, cap), -1)
+
+
+def _adapt_to_budget(
+    req: dict[str, Any],
+    research: dict[str, Any],
+    assignment: dict[str, Any],
+    day_plan: list[dict[str, Any]],
+    draft: dict[str, Any],
+    trace: list[str],
+) -> dict[str, Any]:
+    """按用户预算把方案降档重排；返回最终稿。
+
+    降档顺序是"先动可逆的、再动体验的"：大交通（只是换成另一种走法）→ 住宿档次
+    （同一片区换个更便宜的落脚点）。每一步都比上一版便宜才采纳，不便宜就保持原样，
+    免得为了"看起来努力了"把行程改差。门票不在这里动——把用户想看的点砍掉，
+    比多花两百块更伤人，那属于该在对话里问的事。
+    """
+    budget = float(req.get("budget") or 0)
+    if not budget:
+        return draft
+
+    def _rework(req_next: dict[str, Any]) -> dict[str, Any] | None:
+        next_draft = materialize(req_next, research, copy.deepcopy(assignment), day_plan)
+        next_draft.pop("_route_trace", None)
+        return next_draft
+
+    levers: list[str] = []
+    current = draft
+    if float(current.get("total_cost") or 0) > budget * 1.05:
+        mode, note = _budget_transport_mode(req, research)
+        if mode:
+            cheaper = _rework({**req, "_transport_mode": mode})
+            if cheaper and float(cheaper.get("total_cost") or 0) < float(current.get("total_cost") or 0):
+                current = cheaper
+                levers.append(note)
+                trace.append(f"[planner] 预算自适应：{note}")
+
+    if float(current.get("total_cost") or 0) > budget * 1.05:
+        cap = _hotel_cap_for(req, current)
+        if cap:
+            cheaper = _rework({**req, "_hotel_cap": cap})
+            if cheaper and float(cheaper.get("total_cost") or 0) < float(current.get("total_cost") or 0):
+                current = cheaper
+                levers.append(f"住宿改到 ¥{cap:.0f}/晚以内")
+                trace.append(f"[planner] 预算自适应：住宿改到 ¥{cap:.0f}/晚以内")
+
+    if not levers:
+        return current
+
+    prefix = f"为贴合 ¥{budget:.0f} 预算：{'；'.join(levers)}。"
+    current["summary"] = f"{prefix}{current.get('summary') or ''}"
+    current["assumptions"] = [prefix, *(current.get("assumptions") or [])]
+    current["budget_tradeoffs"] = levers
+    total = float(current.get("total_cost") or 0)
+    if total <= budget * 1.05:
+        trace.append(f"[planner] 降档后总价 ¥{total:.0f}，落在预算内")
+    else:
+        trace.append(f"[planner] 降档后仍超预算 ¥{total - budget:.0f}，需要动天数或目的地")
+    return current
+
+
 def run(state: dict[str, Any]) -> dict[str, Any]:
     req = normalize_requirements(state.get("requirements") or {})
     research = state.get("research") or {}
@@ -2191,6 +2400,11 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
         trace.append(f"[planner] 按用户点名锁定：{locked}")
     draft = materialize(req, research, assignment, day_plan)
     trace.extend(draft.pop("_route_trace", []) or [])
+
+    # -------- 预算自适应：超了就按"大交通 → 住宿"的顺序降一档，再落一次稿 --------
+    # 为什么降完要重排而不是只改数字：换了交通方式会改当天到离时间，换了酒店会改
+    # 当天收尾片区，费用必须由同一套排程规则重算，光改一行预算表就是假账。
+    draft = _adapt_to_budget(req, research, assignment, day_plan, draft, trace)
 
     trace.append(
         f"[planner] 生成 {len(draft.get('days', []))} 天行程，总费用 ¥{draft.get('total_cost', 0):.0f}"

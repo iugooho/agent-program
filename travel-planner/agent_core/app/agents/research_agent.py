@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
 
@@ -86,20 +87,31 @@ def _query_knowledge(city_name: str) -> tuple[list[dict[str, Any]], str]:
     merged: dict[str, dict[str, Any]] = {}
     total = 0
     variants = _city_variants(city_name)
-    per_variant = max(1, 12 // max(1, len(variants)))
+    per_variant = max(1, 10 // max(1, len(variants)))
+    # 混合检索按度数排序，住宿/餐饮常把景点挤出榜尾；景点单独再查一次，
+    # 高德挂掉时这些带坐标的景点就是行程唯一的骨架
+    scenery_per_variant = max(1, 8 // max(1, len(variants)))
     for variant in variants:
-        try:
-            payload = kg.search("", city=variant, limit=per_variant) or {}
-        except Exception as exc:  # noqa: BLE001 - 知识库是增强，坏了不能拖垮 research
-            return [], f"[research] {city_name} 知识库查询异常：{exc}"
-        total += int(payload.get("total") or 0)
-        for item in payload.get("items") or []:
-            key = str(item.get("nodeKey") or item.get("name") or "")
-            if key and key not in merged:
-                merged[key] = item
+        for node_type, limit in (("", per_variant), ("景点", scenery_per_variant)):
+            try:
+                payload = kg.search("", type=node_type, city=variant, limit=limit) or {}
+            except Exception as exc:  # noqa: BLE001 - 知识库是增强，坏了不能拖垮 research
+                if not merged:
+                    return [], f"[research] {city_name} 知识库查询异常：{exc}"
+                continue
+            total += int(payload.get("total") or 0)
+            for item in payload.get("items") or []:
+                key = str(item.get("nodeKey") or item.get("name") or "")
+                if key and key not in merged:
+                    merged[key] = item
     if not merged:
         return [], f"[research] {city_name} 知识库未返回结果（跳过）"
-    # 进 state 的内容会被写进 checkpoint，字段按"够用"裁：描述只留前 160 字
+    # 进 state 的内容会被写进 checkpoint，字段按"够用"裁：描述只留前 160 字。
+    # 经纬度必须留着：高德抓不到东西时，这几个坐标就是行程里唯一能上图、能算距离的点。
+    ranked = sorted(
+        merged.values(),
+        key=lambda item: (str(item.get("type") or "") != "景点", -int(item.get("degree") or 0)),
+    )
     items = [
         {
             "nodeKey": item.get("nodeKey"),
@@ -107,15 +119,110 @@ def _query_knowledge(city_name: str) -> tuple[list[dict[str, Any]], str]:
             "type": item.get("type"),
             "province": item.get("province"),
             "city": item.get("city"),
+            "district": item.get("district"),
+            "lat": item.get("lat"),
+            "lng": item.get("lng"),
             "degree": item.get("degree"),
             "description": (item.get("description") or "")[:160],
         }
-        for item in list(merged.values())[:12]
+        for item in ranked[:16]
         if item.get("name")
     ]
     if not items:
         return [], f"[research] {city_name} 知识库无匹配条目"
     return items, f"[research] {city_name} 知识库命中 {len(items)}/{total or len(items)} 条"
+
+
+# 知识库节点类型 → 城市候选池里的字段名
+_KB_BUCKETS = {"景点": "attractions", "餐饮": "foods", "住宿": "hotels"}
+
+_PRICE_RE = re.compile(r"(?:人均|每晚|均价|约)\s*[¥￥]?\s*(\d{2,5})")
+
+
+def _kb_price(text: str) -> float | None:
+    """从知识库描述里抠一个价位出来（"人均约18元""每晚约260"）。抠不到返回 None。"""
+    match = _PRICE_RE.search(text or "")
+    return float(match.group(1)) if match else None
+
+
+def _kb_poi(item: dict[str, Any]) -> dict[str, Any] | None:
+    """知识库节点 → 与高德 POI 同形状的候选，没有坐标的返回 None。
+
+    图谱里 `poi:` 开头的节点本来就是从高德 POI 抽出来的，坐标可直接用、也能上图；
+    `sight:` 开头的 5A 节点多数没有坐标，画不到地图上，这里不硬塞。
+    """
+    try:
+        lat = float(item.get("lat"))
+        lng = float(item.get("lng"))
+    except (TypeError, ValueError):
+        return None
+    if not (-90 <= lat <= 90 and -180 <= lng <= 180) or (lat == 0 and lng == 0):
+        return None
+    name = str(item.get("name") or "").strip()
+    if not name:
+        return None
+    key = str(item.get("nodeKey") or "")
+    poi_id = key.split(":", 1)[1] if key.startswith("poi:") else ""
+    district = str(item.get("district") or "")
+    return {
+        "id": poi_id or key,
+        "name": name,
+        "type": str(item.get("type") or ""),
+        "typecode": "",
+        "address": district,
+        "location": (lng, lat),
+        "lnglat": f"{lng:.6f},{lat:.6f}",
+        "tel": "",
+        "rating": None,
+        "cost": None,
+        "open_time": "",
+        "city": str(item.get("city") or ""),
+        "district": district,
+        "source": "知识库",
+        # 排序沿用图谱度数：被别的节点连得越多，越可能是这一带的主景点
+        "score": float(item.get("degree") or 0),
+    }
+
+
+def _fill_from_knowledge(city: dict[str, Any]) -> str:
+    """高德没采集到东西时，用知识库里的地点补齐候选池；返回一行 trace。
+
+    为什么必须补：高德一旦被限流（实测返回阿里 punish 页而不是 JSON），
+    景点/住宿/餐饮会整城为空，planner 只能排出"就近解决"的空壳——没有坐标，
+    地图自然一个点都画不出来。图谱里的 poi: 节点坐标齐全，正好顶上。
+    """
+    knowledge = city.get("knowledge") or []
+    if not knowledge:
+        return ""
+    filled: list[str] = []
+    for kind, field in _KB_BUCKETS.items():
+        if city.get(field):
+            continue
+        pois: list[dict[str, Any]] = []
+        for item in knowledge:
+            if str(item.get("type") or "") != kind:
+                continue
+            poi = _kb_poi(item)
+            if not poi:
+                continue
+            if kind == "住宿":
+                price = _kb_price(str(item.get("description") or ""))
+                if price is not None:
+                    poi["nightly_price"] = price
+                    poi["cost"] = price
+                else:
+                    # 图谱里的民宿多数只有评分和地址、没有房价。留着它（坐标能上地图、
+                    # 位置也真实），房价交给 planner 按预算带估，别在采集层编一个数
+                    poi["price_unknown"] = True
+            pois.append(poi)
+        if not pois:
+            continue
+        city[field] = pois
+        filled.append(f"{kind} {len(pois)} 个")
+    if not filled:
+        return ""
+    name = city.get("name") or city.get("input_name") or ""
+    return f"[research] {name} 高德无返回，改用知识库补：{'、'.join(filled)}"
 
 
 def _enrich(city_bundle: dict[str, Any], requirements: dict[str, Any]) -> tuple[list[str], str]:
@@ -193,6 +300,10 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
                                 "type": item.get("type") or "",
                                 "city": item.get("city") or "",
                                 "summary": (item.get("description") or "")[:120],
+                                # 坐标要跟着命中走：前端右栏点开一条命中要能定位，
+                                # 地图上也要知道这个点落在哪
+                                "lat": item.get("lat"),
+                                "lng": item.get("lng"),
                             }
                             for item in knowledge
                         ],
@@ -202,6 +313,11 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
             )
         if kb_trace:
             trace.append(kb_trace)
+        # 高德整城空（限流/被墙）时，知识库里的带坐标节点就是唯一可排期、可上的资源
+        kb_fill = _fill_from_knowledge(city)
+        if kb_fill:
+            trace.append(kb_fill)
+            degraded.append(kb_fill.replace("[research] ", ""))
         trace.append(
             f"[research] {city.get('name')}：景点 {len(city.get('attractions') or [])} 个 / "
             f"住宿 {len(city.get('hotels') or [])} 家 / 餐饮 {len(city.get('foods') or [])} 家 / "

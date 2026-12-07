@@ -164,7 +164,7 @@ public class KnowledgeGraphService {
         int cap = Math.min(Math.max(limit, 1), 50);
         List<Map<String, Object>> items = jdbc.query(
                 """
-                SELECT node_key, name, type, province, city, district, degree, description
+                SELECT node_key, name, type, province, city, district, lat, lng, degree, description
                 FROM kg_node
                 WHERE (? = '' OR name ILIKE ? OR node_key ILIKE ?)
                   AND (? = '' OR type = ?)
@@ -180,6 +180,8 @@ public class KnowledgeGraphService {
                         rs.getString("province"),
                         rs.getString("city"),
                         rs.getString("district"),
+                        rs.getDouble("lat"),
+                        rs.getDouble("lng"),
                         rs.getInt("degree"),
                         rs.getString("description")),
                 keyword, like, like,
@@ -223,7 +225,7 @@ public class KnowledgeGraphService {
         KgGraphPayload sub = focus(seeds, cap);
         List<Map<String, Object>> nodes = sub.nodes().stream()
                 .map(node -> compactNode(node.nodeKey(), node.name(), node.type(), node.province(),
-                        node.city(), node.district(), node.degree(), node.description()))
+                        node.city(), node.district(), node.lat(), node.lng(), node.degree(), node.description()))
                 .toList();
         List<Map<String, Object>> edges = sub.edges().stream().map(edge -> {
             Map<String, Object> row = new LinkedHashMap<>();
@@ -258,14 +260,17 @@ public class KnowledgeGraphService {
         return payload;
     }
 
-    /** 智能体视角的一条节点：去掉坐标与别名，description 截断。
+    /** 智能体视角的一条节点：去掉别名，description 截断，坐标保留。
      *
      * <p>字段名沿用 Python 侧既有的读取口径（{@code nodeKey} / {@code description}），
      * 免得智能体在 Java 与本地直连两条路上拿到两种键名。</p>
+     *
+     * <p>坐标为什么留：高德被限流时采集会整城为空，agent 要拿知识库节点当候选地点补进
+     * 行程，没有经纬度就排不出点间距、也画不到地图上。</p>
      */
     private Map<String, Object> compactNode(
             String key, String name, String type, String province, String city,
-            String district, int degree, String description) {
+            String district, Double lat, Double lng, int degree, String description) {
         Map<String, Object> row = new LinkedHashMap<>();
         row.put("nodeKey", key);
         row.put("name", name);
@@ -273,6 +278,8 @@ public class KnowledgeGraphService {
         row.put("province", province);
         row.put("city", city);
         row.put("district", district);
+        row.put("lat", lat);
+        row.put("lng", lng);
         row.put("degree", degree);
         row.put("description", clip(description, 160));
         return row;
