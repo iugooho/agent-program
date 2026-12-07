@@ -17,7 +17,10 @@ import { copyText, downloadText, safeName, toMarkdown, toPlainText } from '../ex
 import { openRunEvents, type RunEventStream } from '../events'
 import { track } from '@/telemetry/track'
 import MarkdownText from '@/components/common/MarkdownText.vue'
-import { colorOf } from '@/features/knowledge/colors'
+import KnowledgePanel from '@/features/planner/components/KnowledgePanel.vue'
+import type { PlannerKnowledgeHit } from '@/features/planner/components/KnowledgePanel.vue'
+import TripMap from '@/features/planner/components/TripMap.vue'
+import type { MapPoint } from '@/features/planner/components/TripMap.vue'
 import {
   agentTitle,
   type ClarifyQuestion,
@@ -120,18 +123,65 @@ const activeThreadId = ref('')
 let answerShown = false
 
 /** 知识库命中：agent 每次调 query_knowledge / explore_knowledge，结果都收进右栏。 */
-interface KnowledgeHit {
-  key: string
-  name: string
-  type: string
-  city: string
-  summary: string
-  /** 第几次调用查到的，用来标明"什么时候查的" */
-  via: string
-}
-const knowledgeHits = ref<KnowledgeHit[]>([])
+const knowledgeHits = ref<PlannerKnowledgeHit[]>([])
 const knowledgeCalls = ref(0)
 const knowledgeAvailable = ref<boolean | null>(null)
+
+/**
+ * 行程地图上的点：成稿里每个带经纬度的安排都上一个点，按类型分色。
+ * 交通、待办这类没有坐标也不该在地图上出现的段落直接跳过。
+ */
+const mapPoints = computed<MapPoint[]>(() => {
+  const itinerary = latestItinerary.value
+  if (!itinerary) return []
+  const out: MapPoint[] = []
+  const seen = new Set<string>()
+  ;(itinerary.days ?? []).forEach((day) => {
+    ;(day.segments ?? []).forEach((segment, index) => {
+      const lat = segment.lat
+      const lng = segment.lng
+      if (typeof lat !== 'number' || typeof lng !== 'number') return
+      if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
+      const kind =
+        segment.type === 'attraction' ? '景点' : segment.type === 'food' ? '餐饮' : segment.type === 'hotel' ? '住宿' : null
+      if (!kind) return
+      const name = (segment.name ?? '').trim()
+      if (!name) return
+      // "午餐：柳巷面" 和 meals 里的 "柳巷面" 是同一家店，去前缀后就只留一个点
+      const key = name.replace(/^(午餐|晚餐|早餐)[：:]\s*/, '')
+      // 同一家酒店连住几晚会出现多次，图上一个点就够
+      const dedupe = `${kind}|${key}`
+      if (seen.has(dedupe)) return
+      seen.add(dedupe)
+      out.push({
+        key: `${day.day ?? 0}-${index}-${name}`,
+        name,
+        kind,
+        day: Number(day.day ?? 0),
+        lat,
+        lng,
+        note: segment.note ?? '',
+        address: segment.address ?? ''
+      })
+    })
+  })
+  return out
+})
+
+/** 地图图例旁的计数：三类各几个，一眼能对上点了什么。 */
+const mapCounts = computed(() => {
+  const counts = { 景点: 0, 餐饮: 0, 住宿: 0 }
+  mapPoints.value.forEach((point) => {
+    counts[point.kind] += 1
+  })
+  return counts
+})
+
+/** 点地图上的标记：把这一条的名字和天数显示在图上，确认点对了。 */
+const mapPicked = ref<MapPoint | null>(null)
+function pickMapPoint(point: MapPoint): void {
+  mapPicked.value = point
+}
 
 const phaseLabel = computed(() => PHASE_LABELS[phase.value])
 const busy = computed(() => phase.value === 'running' || phase.value === 'clarify')
@@ -574,7 +624,7 @@ function handleEvent(event: RunEvent) {
       const merged = [...knowledgeHits.value]
       for (const hit of incoming) {
         if (!hit || typeof hit.name !== 'string') continue
-        const row: KnowledgeHit = {
+        const row: PlannerKnowledgeHit = {
           key: String(hit.key ?? ''),
           name: hit.name,
           type: String(hit.type ?? ''),
@@ -1579,31 +1629,26 @@ onBeforeUnmount(closeStream)
     </section>
 
     <aside class="kg" data-testid="planner-knowledge">
-      <div class="kg-head">
-        <span>知识库</span>
-        <span v-if="knowledgeCalls" class="kg-count">调了 {{ knowledgeCalls }} 次</span>
-      </div>
+      <KnowledgePanel
+        :hits="knowledgeHits"
+        :calls="knowledgeCalls"
+        :available="knowledgeAvailable"
+      />
 
-      <p v-if="knowledgeAvailable === false" class="kg-empty">
-        这轮没查到东西：知识库未启用或暂时不可用，Agent 会用地图实时检索替代。
-      </p>
-      <p v-else-if="knowledgeHits.length === 0" class="kg-empty">
-        等 Agent 查知识库。它一旦调用，命中的景点、餐饮、住宿和关系会在这里实时出现。
-      </p>
-      <ul v-else class="kg-list">
-        <li v-for="hit in knowledgeHits" :key="hit.key || `${hit.name}-${hit.type}`" class="kg-item">
-          <p class="kg-name">
-            <span class="kg-dot" :style="{ background: colorOf(hit.type) }" />
-            {{ hit.name }}
-          </p>
-          <p class="kg-meta">
-            <span class="kg-type" :style="{ color: colorOf(hit.type) }">{{ hit.type || '未归类' }}</span>
-            <span v-if="hit.city">· {{ hit.city }}</span>
-            <span class="kg-via">· {{ hit.via }}</span>
-          </p>
-          <p v-if="hit.summary" class="kg-summary">{{ hit.summary }}</p>
-        </li>
-      </ul>
+      <section v-if="mapPoints.length > 0" class="trip" data-testid="planner-map">
+        <div class="trip-head">
+          <span>行程地图</span>
+          <span class="trip-legend">
+            <span><i class="dot dot--spot" />景点 {{ mapCounts['景点'] }}</span>
+            <span><i class="dot dot--food" />餐饮 {{ mapCounts['餐饮'] }}</span>
+            <span><i class="dot dot--stay" />住宿 {{ mapCounts['住宿'] }}</span>
+          </span>
+        </div>
+        <TripMap :points="mapPoints" height="240px" @pick="pickMapPoint" />
+        <p v-if="mapPicked" class="trip-picked">
+          第 {{ mapPicked.day }} 天 · {{ mapPicked.kind }} · {{ mapPicked.name }}
+        </p>
+      </section>
     </aside>
   </div>
 </template>
@@ -1611,9 +1656,9 @@ onBeforeUnmount(closeStream)
 <style scoped>
 .planner-shell {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr) 280px;
+  grid-template-columns: 240px minmax(0, 1fr) 340px;
   gap: 16px;
-  max-width: 1520px;
+  max-width: 1620px;
   margin: 0 auto;
 }
 
@@ -1744,100 +1789,67 @@ onBeforeUnmount(closeStream)
   }
 }
 
-/* 知识库右栏：只读展示，不参与排版计算，滚动独立 */
+/* 知识库右栏：上知识库、下行程地图，各自滚动，互不挤压 */
 .kg {
   display: flex;
   flex-direction: column;
+  gap: 12px;
   height: calc(100vh - 128px);
   min-height: 560px;
-  padding: 12px;
-  border: 1px solid #e5e7eb;
-  border-radius: 16px;
-  background: #f8fafc;
-  overflow: hidden;
-}
-
-.kg-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 2px 4px 10px;
-  color: #374151;
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.kg-count {
-  color: #64748b;
-  font-weight: 500;
-}
-
-.kg-empty {
-  margin: 0;
-  padding: 10px 6px;
-  color: #94a3b8;
-  font-size: 12px;
-  line-height: 1.7;
-}
-
-.kg-list {
-  flex: 1;
-  margin: 0;
-  padding: 0;
-  list-style: none;
   overflow-y: auto;
+}
+
+.trip {
   display: flex;
   flex-direction: column;
   gap: 8px;
+  padding: 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  background: #fff;
 }
 
-.kg-item {
-  padding: 10px;
-  border: 1px solid #e2e8f0;
-  border-radius: 12px;
-  background: #ffffff;
-}
-
-.kg-name {
+.trip-head {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 4px;
-  color: #0f172a;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  color: #111827;
   font-size: 13px;
-  font-weight: 650;
-}
-
-.kg-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex: 0 0 auto;
-}
-
-.kg-meta {
-  margin: 0 0 4px;
-  color: #64748b;
-  font-size: 11px;
-}
-
-.kg-type {
   font-weight: 700;
 }
 
-.kg-via {
-  color: #94a3b8;
+.trip-legend {
+  display: flex;
+  gap: 8px;
+  color: #6b7280;
+  font-size: 10.5px;
+  font-weight: 500;
 }
 
-.kg-summary {
-  margin: 0;
-  color: #475569;
-  font-size: 11.5px;
-  line-height: 1.6;
-  display: -webkit-box;
-  -webkit-line-clamp: 3;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
+.trip-legend .dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 3px;
+  border-radius: 50%;
+  vertical-align: middle;
+}
+
+.dot--spot {
+  background: #2563eb;
+}
+
+.dot--food {
+  background: #f97316;
+}
+
+.dot--stay {
+  background: #10b981;
+}
+
+.trip-picked:empty {
+  display: none;
 }
 
 .chat {

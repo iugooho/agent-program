@@ -1550,6 +1550,8 @@ def _build_meals(
                 "time": time_text,
                 "name": name,
                 "address": (food or {}).get("address", ""),
+                # 高德坐标原样带出来：成稿里的餐厅要在规划台地图上打点
+                "location": (food or {}).get("location", ""),
                 "avg_cost": round(avg * people, 0),
                 "unit_cost": round(avg, 0),
                 "why": why,
@@ -1763,7 +1765,8 @@ def _splice_meals(
                 "cost": 0.0,  # 餐费在 meals 里单独汇总，这里只占时间轴，避免重复计入门票
                 "tips": meal.get("why", ""),
                 "indoor": True,
-                "location": None,
+                # 带上餐厅坐标：时间轴上的这顿饭也要在地图上落到餐厅位置
+                "location": meal.get("location") or None,
                 "tel": "",
                 "open_time": "",
                 "booking": "",

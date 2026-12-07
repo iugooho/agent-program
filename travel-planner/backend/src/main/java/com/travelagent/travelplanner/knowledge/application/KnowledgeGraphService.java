@@ -773,6 +773,58 @@ public class KnowledgeGraphService {
                 limit);
     }
 
+    /**
+     * 单个节点的详情：节点本身 + 一跳邻居（带关系）。
+     *
+     * <p>规划台右栏点开一个命中节点时用。邻居按度数降序，餐饮/住宿优先露出，
+     * 免得只看到一堆区县节点。</p>
+     *
+     * @param nodeKey 节点业务键
+     * @param limit 邻居上限
+     * @return node + neighbours
+     */
+    public Map<String, Object> nodeDetail(String nodeKey, int limit) {
+        KgNodeView node = requireNode(nodeKey);
+        int cap = Math.max(1, Math.min(limit, 60));
+        List<Map<String, Object>> neighbours = jdbc.query(
+                """
+                WITH nb AS (
+                    SELECT n.node_key, n.name, n.type, n.city, n.degree, n.description,
+                           e.edge_key, e.relation, e.weight, e.km, e.description AS edge_desc,
+                           ROW_NUMBER() OVER (
+                               PARTITION BY n.node_key
+                               ORDER BY CASE WHEN e.km IS NULL THEN 1 ELSE 0 END, e.km, e.relation
+                           ) AS rn
+                    FROM kg_edge e
+                    JOIN kg_node n ON n.node_key = CASE WHEN e.source_key = ? THEN e.target_key ELSE e.source_key END
+                    WHERE e.source_key = ? OR e.target_key = ?
+                )
+                SELECT * FROM nb WHERE rn = 1
+                ORDER BY degree DESC, name
+                LIMIT ?
+                """,
+                (rs, i) -> {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("nodeKey", rs.getString("node_key"));
+                    row.put("name", rs.getString("name"));
+                    row.put("type", rs.getString("type"));
+                    row.put("city", rs.getString("city"));
+                    row.put("degree", rs.getInt("degree"));
+                    row.put("description", clip(rs.getString("description"), 120));
+                    row.put("edgeKey", rs.getString("edge_key"));
+                    row.put("relation", rs.getString("relation"));
+                    row.put("weight", rs.getObject("weight", Double.class));
+                    row.put("km", rs.getObject("km", Double.class));
+                    row.put("edgeDescription", blankToEmpty(rs.getString("edge_desc")));
+                    return row;
+                },
+                nodeKey, nodeKey, nodeKey, cap);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("node", node);
+        out.put("neighbours", neighbours);
+        return out;
+    }
+
     private KgNodeView requireNode(String nodeKey) {
         List<KgNodeView> rows = jdbc.query(
                 """

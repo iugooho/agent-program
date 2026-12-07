@@ -120,6 +120,43 @@ export async function fetchFocus(keys: string[], limit?: number): Promise<KgGrap
   )
 }
 
+/** 规划台侧：单个节点 + 一跳邻居。 */
+export interface KgNodeNeighbour {
+  nodeKey: string
+  name: string
+  type: string
+  city: string | null
+  degree: number
+  description: string
+  edgeKey: string
+  relation: string
+  weight: number | null
+  km: number | null
+  edgeDescription: string
+}
+
+/** 规划台侧：节点详情载荷。 */
+export interface KgNodeDetail {
+  node: KgNode
+  neighbours: KgNodeNeighbour[]
+}
+
+/** 规划台：按节点键取子图（普通登录用户可读，不走 admin）。 */
+export async function fetchInsightFocus(keys: string[], limit = 120): Promise<KgGraph> {
+  return requestData<KgGraph>(
+    http.get('/v1/knowledge/focus', { params: { keys: keys.join(','), limit } }),
+    '子图加载失败'
+  )
+}
+
+/** 规划台：节点详情 + 邻居。 */
+export async function fetchNodeDetail(key: string, limit = 20): Promise<KgNodeDetail> {
+  return requestData<KgNodeDetail>(
+    http.get('/v1/knowledge/node', { params: { key, limit } }),
+    '节点详情加载失败'
+  )
+}
+
 /** 节点分页。 */
 export async function fetchNodes(
   query: { q?: string; type?: string; page?: number; size?: number } = {}

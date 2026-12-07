@@ -34,7 +34,17 @@ def _split_time(text: str) -> tuple[str, str]:
 
 
 def _coord(value: Any) -> tuple[float | None, float | None]:
-    """v2 的 location 是 [lng, lat]（高德口径），前端要分开两个字段。"""
+    """v2 的 location 是 [lng, lat]（高德口径），前端要分开两个字段。
+
+    高德原始 POI 也常把坐标写成 "lng,lat" 字符串，餐厅这类直接透传的字段就是这种形状，
+    所以这里两种都认，统一换成 (lat, lng)。
+    """
+    if isinstance(value, str) and "," in value:
+        parts = value.split(",")
+        try:
+            return float(parts[1]), float(parts[0])
+        except Exception:  # noqa: BLE001
+            return None, None
     if isinstance(value, (list, tuple)) and len(value) >= 2:
         try:
             return float(value[1]), float(value[0])
@@ -74,9 +84,12 @@ def _transfer(text: str) -> dict[str, Any] | None:
 def _activity_segment(act: dict[str, Any]) -> dict[str, Any]:
     start, end = _split_time(act.get("time"))
     lat, lng = _coord(act.get("location"))
+    # 午餐/晚餐是被 _splice_meals 塞进时间轴的占位条目，本质是吃饭而不是景点：
+    # 标成 food，前端地图才会把它算成餐饮，而不是多冒出一个蓝色景点点
+    is_meal = str(act.get("kind") or "") == "meal"
     seg: dict[str, Any] = {
-        "type": "attraction",
-        "type_label": "景点",
+        "type": "food" if is_meal else "attraction",
+        "type_label": "餐饮" if is_meal else "景点",
         "name": str(act.get("title") or "").strip(),
         "slot": str(act.get("period") or "").strip(),
         "start": start,
@@ -102,7 +115,8 @@ def _activity_segment(act: dict[str, Any]) -> dict[str, Any]:
 
 def _meal_segment(meal: dict[str, Any]) -> dict[str, Any]:
     start, end = _split_time(meal.get("time"))
-    return {
+    lat, lng = _coord(meal.get("location"))
+    seg: dict[str, Any] = {
         "type": "food",
         "type_label": str(meal.get("slot") or "餐饮"),
         "name": str(meal.get("name") or "").strip(),
@@ -114,6 +128,9 @@ def _meal_segment(meal: dict[str, Any]) -> dict[str, Any]:
         "address": str(meal.get("address") or "").strip(),
         "poi_id": str(meal.get("poi_id") or ""),
     }
+    if lat is not None and lng is not None:
+        seg["lat"], seg["lng"] = lat, lng
+    return seg
 
 
 def _stay_segment(hotel: dict[str, Any]) -> dict[str, Any]:

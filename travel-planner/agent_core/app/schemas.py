@@ -146,6 +146,8 @@ class Meal(BaseModel):
     slot: str = "午餐"
     name: str = ""
     address: str = ""
+    # 高德坐标，成稿里餐厅要在规划台地图上打点；缺了就少一个色块
+    location: Any = None
     avg_cost: float = 0.0
     unit_cost: float = 0.0
     why: str = ""
