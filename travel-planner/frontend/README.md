@@ -28,6 +28,7 @@ Windows 下也可以直接双击 `scripts\dev.cmd`。
 | `/dashboard` | 数据看板 |
 | `/profile` | 个人资料、安全设置和长期偏好 |
 | `/admin/access` | 后台权限校验 |
+| `/admin/console` | 企业后台管理台：用户、审核、操作日志审计与报表导出 |
 | `/admin/rbac` | 超级管理员角色与权限分配 |
 | `/login`、`/register` | 登录和注册 |
 

@@ -26,6 +26,7 @@ mvn -Pquality verify    # 代码规范检查（Checkstyle）
 - SVG CAPTCHA、登录失败风控和 Redis 限流。
 - 用户资料、安全资料和长期偏好更新。
 - 最小 RBAC 与超级管理员权限分配。
+- 企业后台用户、审核、操作日志审计；审计日志支持详情、概览统计与 CSV 导出。
 
 当前已实现接口以 [OpenAPI 契约](../docs/openapi.json) 为准。
 
