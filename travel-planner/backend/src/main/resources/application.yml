@@ -4,6 +4,10 @@ server:
 spring:
   application:
     name: travel-planner-backend
+  http:
+    client:
+      connect-timeout: 10s
+      read-timeout: 45s
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:local}
   config:
@@ -11,11 +15,111 @@ spring:
     import:
       - optional:classpath:application-local.yml
       - optional:classpath:application-prod.yml
+  ai:
+    # Spring AI 1.1.x 对应 Spring Boot 3.5.x，密钥只从环境变量读取。
+    model:
+      # 未配置密钥时禁用模型自动配置，智能体仍可用规则解析降级运行。
+      chat: ${SPRING_AI_MODEL_CHAT:none}
+    deepseek:
+      base-url: ${DEEPSEEK_BASE_URL:https://api.deepseek.com}
+      api-key: ${DEEPSEEK_API_KEY:}
+      chat:
+        model: ${DEEPSEEK_MODEL:deepseek-v4-flash}
+        temperature: 0.1
+  rabbitmq:
+    # 只有 APP_STATS_MQ_ENABLED=true 时才真的连队列，避免本地没装 RabbitMQ 启动失败
+    host: ${APP_RABBITMQ_HOST:127.0.0.1}
+    port: ${APP_RABBITMQ_PORT:5672}
+    username: ${APP_RABBITMQ_USERNAME:guest}
+    password: ${APP_RABBITMQ_PASSWORD:guest}
+    connection-timeout: ${APP_RABBITMQ_CONNECT_TIMEOUT:10s}
+  task:
+    scheduling:
+      pool:
+        # 默认只有 1 个调度线程；2 秒一次的推送和 5 分钟一次的聚会不会互相堵住
+        size: ${APP_SCHEDULING_POOL_SIZE:2}
+      thread-name-prefix: stats-sched-
 
 app:
+  bootstrap-admin:
+    enabled: ${APP_BOOTSTRAP_ADMIN_ENABLED:false}
+    username: ${APP_BOOTSTRAP_ADMIN_USERNAME:admin}
+    password: ${APP_BOOTSTRAP_ADMIN_PASSWORD:Admin123456}
+    email: ${APP_BOOTSTRAP_ADMIN_EMAIL:admin@example.com}
+    nickname: ${APP_BOOTSTRAP_ADMIN_NICKNAME:Docker 管理员}
+  auth:
+    jwt:
+      secret: ${APP_JWT_SECRET:}
+      issuer: ${APP_JWT_ISSUER:travel-planner}
+      access-ttl: ${APP_JWT_ACCESS_TTL:15m}
+      refresh-ttl: ${APP_JWT_REFRESH_TTL:7d}
+    email-code:
+      ttl: ${APP_EMAIL_CODE_TTL:5m}
+      retry-after: ${APP_EMAIL_CODE_RETRY_AFTER:60s}
+    captcha:
+      challenge-ttl: ${APP_CAPTCHA_CHALLENGE_TTL:2m}
+      max-login-failures: ${APP_CAPTCHA_LOGIN_FAILURES:1}
+      failure-window: ${APP_CAPTCHA_FAILURE_WINDOW:10m}
+    rate-limit:
+      enabled: ${APP_RATE_LIMIT_ENABLED:true}
+      trust-forwarded-header: ${APP_RATE_LIMIT_TRUST_FORWARDED:false}
+      general-per-minute: ${APP_RATE_LIMIT_GENERAL:120}
+      auth-per-minute: ${APP_RATE_LIMIT_AUTH:60}
+      captcha-per-minute: ${APP_RATE_LIMIT_CAPTCHA:20}
+    redis:
+      # 旧变量 APP_REDIS_ENABLED 不再生效，避免历史 false 值让验证码退回进程内存。
+      enabled: ${APP_AUTH_REDIS_ENABLED:true}
+      host: ${APP_REDIS_HOST:127.0.0.1}
+      port: ${APP_REDIS_PORT:6379}
+      password: ${APP_REDIS_PASSWORD:}
+      database: ${APP_REDIS_DATABASE:0}
+      ssl: ${APP_REDIS_SSL:false}
+      timeout: ${APP_REDIS_TIMEOUT:2s}
+    email:
+      mode: ${APP_EMAIL_MODE:disabled}
+      host: ${APP_EMAIL_HOST:smtp.163.com}
+      port: ${APP_EMAIL_PORT:465}
+      username: ${APP_EMAIL_USERNAME:}
+      password: ${APP_EMAIL_PASSWORD:}
+      from: ${APP_EMAIL_FROM:}
+      ssl-enabled: ${APP_EMAIL_SSL_ENABLED:true}
+      starttls-enabled: ${APP_EMAIL_STARTTLS_ENABLED:false}
+      connect-timeout: ${APP_EMAIL_CONNECT_TIMEOUT:10s}
+      read-timeout: ${APP_EMAIL_READ_TIMEOUT:30s}
+      write-timeout: ${APP_EMAIL_WRITE_TIMEOUT:30s}
+  travel:
+    amap:
+      base-url: ${AMAP_BASE_URL:https://restapi.amap.com}
+      api-key: ${AMAP_API_KEY:}
+    weather:
+      # 和风天气项目专属 API Host，例如 https://xxxx.re.qweatherapi.com
+      base-url: ${QWEATHER_API_HOST:}
+      api-key: ${QWEATHER_API_KEY:}
   cors:
     # 前端独立部署时把正式域名加进来，多个用逗号分隔
-    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173}
+    allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174}
+  stats:
+    # 大屏读缓存与聚合节流；Redis 没开时缓存与锁自动跳过，功能不受影响
+    cache-ttl: ${APP_STATS_CACHE_TTL:60s}
+    lock-ttl: ${APP_STATS_LOCK_TTL:5m}
+    rank-limit: ${APP_STATS_RANK_LIMIT:10}
+    aggregation-interval: ${APP_STATS_AGGREGATION_INTERVAL:300000}
+    aggregation-initial-delay: ${APP_STATS_AGGREGATION_INITIAL_DELAY:60000}
+    # 当天数据实时算，只用很短的缓存放住并发
+    realtime-cache-ttl: ${APP_STATS_REALTIME_CACHE_TTL:2s}
+    realtime:
+      # 是否把今天的实时快照通过 WebSocket 推给大屏
+      enabled: ${APP_STATS_REALTIME_ENABLED:true}
+      interval-ms: ${APP_STATS_REALTIME_INTERVAL_MS:2000}
+    mq:
+      # 打开前先起 RabbitMQ；关闭时埋点直接落库
+      enabled: ${APP_STATS_MQ_ENABLED:false}
+      exchange: ${APP_STATS_MQ_EXCHANGE:stats.events}
+      queue: ${APP_STATS_MQ_QUEUE:stats.events.queue}
+      routing-key: ${APP_STATS_MQ_ROUTING_KEY:stats.event}
+  ws:
+    # WebSocket 握手是否校验 JWT；联调第三方客户端时可以先关掉
+    auth-enabled: ${APP_WS_AUTH_ENABLED:true}
 
 management:
   endpoints:

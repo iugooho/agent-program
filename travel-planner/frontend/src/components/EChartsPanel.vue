@@ -1,13 +1,21 @@
 <script setup lang="ts">
-import { LineChart } from 'echarts/charts'
-import { GridComponent, TooltipComponent } from 'echarts/components'
+import { BarChart, LineChart, PieChart } from 'echarts/charts'
+import { GridComponent, LegendComponent, TooltipComponent } from 'echarts/components'
 import * as echarts from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 
 // 按需注册：只把用到的图表与组件打进产物，整包 import 'echarts' 会多带约 1 MB。
 // 新增图表类型时在这里补 register，例如 BarChart、PieChart。
-echarts.use([LineChart, GridComponent, TooltipComponent, CanvasRenderer])
+echarts.use([
+  LineChart,
+  BarChart,
+  PieChart,
+  GridComponent,
+  LegendComponent,
+  TooltipComponent,
+  CanvasRenderer
+])
 
 const props = defineProps<{
   title: string

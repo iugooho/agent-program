@@ -8,7 +8,626 @@
     "url" : "http://localhost",
     "description" : "Generated server url"
   } ],
+  "tags" : [ {
+    "name" : "定时任务",
+    "description" : "查看定时任务运行状态，必要时手动补跑一次"
+  }, {
+    "name" : "统计大屏",
+    "description" : "后台数据大屏的汇总、趋势与榜单"
+  }, {
+    "name" : "用户",
+    "description" : "当前登录用户资料"
+  }, {
+    "name" : "后台审计日志",
+    "description" : "管理员全量操作留痕查询、统计与导出"
+  }, {
+    "name" : "RBAC 权限管理",
+    "description" : "超级管理员分配用户角色与角色权限"
+  }, {
+    "name" : "认证",
+    "description" : "账号注册、密码和邮箱验证码登录、令牌刷新与退出"
+  }, {
+    "name" : "人机验证",
+    "description" : "自托管图形验证码与一次性验证票据"
+  }, {
+    "name" : "后台权限",
+    "description" : "后台角色与功能权限校验"
+  }, {
+    "name" : "后台内容审核",
+    "description" : "提交审核记录、通过或驳回"
+  }, {
+    "name" : "统计大屏",
+    "description" : "大屏统计查询"
+  }, {
+    "name" : "旅行规划",
+    "description" : "将自然语言旅行需求转换为经过规则校验的行程"
+  }, {
+    "name" : "后台用户管理",
+    "description" : "查询账号、启用或禁用账号"
+  } ],
   "paths" : {
+    "/api/v1/users/me" : {
+      "get" : {
+        "tags" : [ "用户" ],
+        "summary" : "获取当前用户信息",
+        "operationId" : "me",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUserResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "用户" ],
+        "summary" : "更新当前用户资料",
+        "operationId" : "updateProfile",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ProfileUpdateRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUserResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me/preferences" : {
+      "get" : {
+        "tags" : [ "用户" ],
+        "summary" : "获取当前用户长期偏好",
+        "operationId" : "preferences",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUserPreferencesResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put" : {
+        "tags" : [ "用户" ],
+        "summary" : "更新当前用户长期偏好",
+        "operationId" : "updatePreferences",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UserPreferencesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseUserPreferencesResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/users/{userId}/status" : {
+      "put" : {
+        "tags" : [ "后台用户管理" ],
+        "summary" : "启用或禁用账号",
+        "description" : "需要 admin.user.manage 权限，不能操作自己的账号",
+        "operationId" : "updateStatus",
+        "parameters" : [ {
+          "name" : "userId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UpdateUserStatusRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminUserResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rbac/users/{userId}/roles" : {
+      "put" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "更新用户角色",
+        "operationId" : "updateUserRoles",
+        "parameters" : [ {
+          "name" : "userId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/UserRolesRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rbac/roles/{roleId}/permissions" : {
+      "put" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "更新角色权限",
+        "operationId" : "updateRolePermissions",
+        "parameters" : [ {
+          "name" : "roleId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RolePermissionsRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/trips/plan" : {
+      "post" : {
+        "tags" : [ "旅行规划" ],
+        "summary" : "生成旅行计划",
+        "description" : "模型解析需求，工具补充实时事实，Java 校验预算和时间",
+        "operationId" : "plan",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/TripPlanRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTripPlanResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register" : {
+      "post" : {
+        "tags" : [ "认证" ],
+        "summary" : "用户注册",
+        "description" : "使用独立账号、密码和 REGISTER 用途邮箱验证码注册",
+        "operationId" : "register",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RegisterRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAuthTokenResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/refresh" : {
+      "post" : {
+        "tags" : [ "认证" ],
+        "summary" : "刷新令牌",
+        "operationId" : "refresh",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/RefreshTokenRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAuthTokenResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout" : {
+      "post" : {
+        "tags" : [ "认证" ],
+        "summary" : "退出登录",
+        "operationId" : "logout",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login" : {
+      "post" : {
+        "tags" : [ "认证" ],
+        "summary" : "用户登录",
+        "description" : "支持账号密码和邮箱验证码两种模式",
+        "operationId" : "login",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAuthTokenResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/email-code" : {
+      "post" : {
+        "tags" : [ "认证" ],
+        "summary" : "发送邮箱验证码",
+        "description" : "验证码保存在 Redis，5 分钟有效，60 秒内不得重复发送",
+        "operationId" : "sendEmailCode",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/EmailCodeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseEmailCodeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/captcha/challenge" : {
+      "post" : {
+        "tags" : [ "人机验证" ],
+        "summary" : "创建人机验证挑战",
+        "operationId" : "challenge",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/CaptchaChallengeRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseCaptchaChallengeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/stats/aggregate" : {
+      "post" : {
+        "tags" : [ "统计大屏" ],
+        "summary" : "手动触发某天聚合，用于答辩现场补数",
+        "operationId" : "aggregate",
+        "parameters" : [ {
+          "name" : "date",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAggregate"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/scheduled-jobs/{key}/run" : {
+      "post" : {
+        "tags" : [ "定时任务" ],
+        "summary" : "手动执行定时任务",
+        "description" : "需要 admin.console.access 权限；只支持无参任务，同一任务同时只能有一个手动执行",
+        "operationId" : "run",
+        "parameters" : [ {
+          "name" : "key",
+          "in" : "path",
+          "description" : "任务标识，形如 StatsRealtimePublisher.push",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseManualRunResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reviews" : {
+      "get" : {
+        "tags" : [ "后台内容审核" ],
+        "summary" : "分页查询审核记录",
+        "description" : "需要 admin.review.read 权限",
+        "operationId" : "list",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "description" : "状态：PENDING / APPROVED / REJECTED",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "targetType",
+          "in" : "query",
+          "description" : "对象类型，如 ITINERARY",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminPageResponseAdminReviewResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post" : {
+        "tags" : [ "后台内容审核" ],
+        "summary" : "提交审核记录",
+        "description" : "需要 admin.review.manage 权限",
+        "operationId" : "submit",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReviewSubmitRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminReviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/reviews/{reviewId}/decision" : {
+      "post" : {
+        "tags" : [ "后台内容审核" ],
+        "summary" : "通过或驳回审核",
+        "description" : "只有待审记录可以被处理，重复处理会被拒绝",
+        "operationId" : "decide",
+        "parameters" : [ {
+          "name" : "reviewId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReviewDecisionRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminReviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/health" : {
       "get" : {
         "tags" : [ "health-controller" ],
@@ -44,10 +663,1435 @@
           }
         }
       }
+    },
+    "/api/v1/admin/users" : {
+      "get" : {
+        "tags" : [ "后台用户管理" ],
+        "summary" : "分页查询用户",
+        "description" : "需要 admin.user.read 权限",
+        "operationId" : "list_1",
+        "parameters" : [ {
+          "name" : "keyword",
+          "in" : "query",
+          "description" : "账号 / 邮箱 / 昵称关键字",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "status",
+          "in" : "query",
+          "description" : "状态：ACTIVE / DISABLED",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminPageResponseAdminUserResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/stats/trend" : {
+      "get" : {
+        "tags" : [ "统计大屏" ],
+        "summary" : "大屏趋势：近 N 天核心指标折线",
+        "operationId" : "trend",
+        "parameters" : [ {
+          "name" : "days",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 7
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseTrend"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/stats/top" : {
+      "get" : {
+        "tags" : [ "统计大屏" ],
+        "summary" : "大屏榜单：热门目的地或导出格式 Top N",
+        "operationId" : "top",
+        "parameters" : [ {
+          "name" : "dim",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "CITY"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 10
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListRankItem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/stats/segments" : {
+      "get" : {
+        "tags" : [ "统计大屏" ],
+        "summary" : "用户画像分组",
+        "description" : "按最近活跃程度分组，需要 admin.console.access 权限",
+        "operationId" : "segments",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSegmentOverview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/stats/overview" : {
+      "get" : {
+        "tags" : [ "统计大屏" ],
+        "summary" : "大屏总览：当天核心指标与热门目的地",
+        "operationId" : "overview",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseOverview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/stats/agent-perf" : {
+      "get" : {
+        "tags" : [ "统计大屏" ],
+        "summary" : "大屏环节耗时：智能体各步骤执行次数与平均耗时",
+        "operationId" : "agentPerf",
+        "parameters" : [ {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 10
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListStepPerf"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/scheduled-jobs" : {
+      "get" : {
+        "tags" : [ "定时任务" ],
+        "summary" : "查看定时任务",
+        "description" : "需要 admin.console.access 权限",
+        "operationId" : "list_2",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListScheduledJobResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/rbac/overview" : {
+      "get" : {
+        "tags" : [ "RBAC 权限管理" ],
+        "summary" : "获取 RBAC 权限分配数据",
+        "operationId" : "overview_1",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRbacOverviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit-logs" : {
+      "get" : {
+        "tags" : [ "后台审计日志" ],
+        "summary" : "查询操作日志",
+        "description" : "需要 admin.audit.read 权限；只记录后台写操作",
+        "operationId" : "list_3",
+        "parameters" : [ {
+          "name" : "actor",
+          "in" : "query",
+          "description" : "操作人账号关键字",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "action",
+          "in" : "query",
+          "description" : "动作关键字，如 PUT、审核",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "path",
+          "in" : "query",
+          "description" : "请求路径关键字",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "targetType",
+          "in" : "query",
+          "description" : "目标类型，如 USER、REVIEW",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "statusCode",
+          "in" : "query",
+          "description" : "HTTP 状态码",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "description" : "起始时间",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "description" : "结束时间",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminPageResponseAdminAuditLogResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit-logs/{id}" : {
+      "get" : {
+        "tags" : [ "后台审计日志" ],
+        "summary" : "查询操作日志详情",
+        "description" : "需要 admin.audit.read 权限",
+        "operationId" : "detail",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminAuditLogResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit-logs/overview" : {
+      "get" : {
+        "tags" : [ "后台审计日志" ],
+        "summary" : "审计概览统计",
+        "description" : "按当前筛选条件汇总成功、4xx、5xx 与操作人数",
+        "operationId" : "overview_2",
+        "parameters" : [ {
+          "name" : "actor",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "action",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "path",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "targetType",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "statusCode",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminAuditOverviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit-logs/export" : {
+      "get" : {
+        "tags" : [ "后台审计日志" ],
+        "summary" : "导出审计日志 CSV",
+        "description" : "最多导出 5000 条，字段与列表一致",
+        "operationId" : "export",
+        "parameters" : [ {
+          "name" : "actor",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "action",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "path",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "targetType",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "statusCode",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/access-check" : {
+      "get" : {
+        "tags" : [ "后台权限" ],
+        "summary" : "校验后台权限",
+        "description" : "需要 admin.console.access 权限",
+        "operationId" : "accessCheck",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminAccessResponse"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components" : {
     "schemas" : {
+      "ProfileUpdateRequest" : {
+        "type" : "object",
+        "properties" : {
+          "nickname" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "phone" : {
+            "type" : "string",
+            "maxLength" : 20,
+            "minLength" : 0
+          },
+          "newUsername" : {
+            "type" : "string",
+            "maxLength" : 32,
+            "minLength" : 4,
+            "pattern" : "^$|^[A-Za-z0-9_]+$"
+          },
+          "newPassword" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 8
+          },
+          "newEmail" : {
+            "type" : "string",
+            "maxLength" : 254,
+            "minLength" : 0
+          },
+          "verificationCode" : {
+            "type" : "string",
+            "maxLength" : 6,
+            "minLength" : 0
+          },
+          "newEmailCode" : {
+            "type" : "string",
+            "maxLength" : 6,
+            "minLength" : 0
+          }
+        }
+      },
+      "ApiResponseUserResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/UserResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "UserResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "phone" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "roles" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "createTime", "email", "id", "nickname", "permissions", "phone", "role", "roles", "status", "username" ]
+      },
+      "UserPreferencesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "travelStyleDefault" : {
+            "type" : "string",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "foodHabit" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "forbiddenList" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "maxLength" : 50,
+              "minLength" : 0
+            },
+            "maxItems" : 50,
+            "minItems" : 0
+          },
+          "accommodationPreference" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "budgetLevel" : {
+            "type" : "string",
+            "example" : "COMFORT",
+            "pattern" : "^$|ECONOMY|COMFORT|LUXURY"
+          }
+        }
+      },
+      "ApiResponseUserPreferencesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/UserPreferencesResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "UserPreferencesResponse" : {
+        "type" : "object",
+        "properties" : {
+          "travelStyleDefault" : {
+            "type" : "string"
+          },
+          "foodHabit" : {
+            "type" : "string"
+          },
+          "forbiddenList" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "accommodationPreference" : {
+            "type" : "string"
+          },
+          "budgetLevel" : {
+            "type" : "string"
+          },
+          "updateTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "accommodationPreference", "budgetLevel", "foodHabit", "forbiddenList", "travelStyleDefault" ]
+      },
+      "UpdateUserStatusRequest" : {
+        "type" : "object",
+        "properties" : {
+          "status" : {
+            "type" : "string",
+            "example" : "DISABLED",
+            "minLength" : 1,
+            "pattern" : "ACTIVE|DISABLED"
+          }
+        },
+        "required" : [ "status" ]
+      },
+      "AdminUserResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastLoginTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "createTime", "email", "id", "lastLoginTime", "nickname", "role", "status", "username" ]
+      },
+      "ApiResponseAdminUserResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminUserResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "UserRolesRequest" : {
+        "type" : "object",
+        "properties" : {
+          "roleIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        },
+        "required" : [ "roleIds" ]
+      },
+      "ApiResponseVoid" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : { }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "RolePermissionsRequest" : {
+        "type" : "object",
+        "properties" : {
+          "permissionIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        },
+        "required" : [ "permissionIds" ]
+      },
+      "TripPlanRequest" : {
+        "type" : "object",
+        "properties" : {
+          "message" : {
+            "type" : "string",
+            "example" : "从北京去杭州玩 3 天，2 人，预算 6000，想轻松一点，不要购物",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "message" ]
+      },
+      "ApiResponseTripPlanResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/TripPlanResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "BudgetSummaryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "attractions" : {
+            "type" : "number"
+          },
+          "food" : {
+            "type" : "number"
+          },
+          "accommodationAndTransport" : {
+            "type" : "number"
+          },
+          "total" : {
+            "type" : "number"
+          }
+        },
+        "required" : [ "accommodationAndTransport", "attractions", "food", "total" ]
+      },
+      "DayPlanResponse" : {
+        "type" : "object",
+        "properties" : {
+          "dayNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "date" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "city" : {
+            "type" : "string"
+          },
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ItineraryItemResponse"
+            }
+          },
+          "notes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "city", "date", "dayNumber", "items", "notes" ]
+      },
+      "EvidenceResponse" : {
+        "type" : "object",
+        "properties" : {
+          "source" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "fetchedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "description", "fetchedAt", "source" ]
+      },
+      "ItineraryItemResponse" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
+          },
+          "startTime" : {
+            "type" : "string"
+          },
+          "endTime" : {
+            "type" : "string"
+          },
+          "location" : {
+            "type" : "string"
+          },
+          "estimatedCost" : {
+            "type" : "number"
+          },
+          "notes" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "endTime", "estimatedCost", "location", "notes", "startTime", "title", "type" ]
+      },
+      "ItineraryResponse" : {
+        "type" : "object",
+        "properties" : {
+          "title" : {
+            "type" : "string"
+          },
+          "totalBudget" : {
+            "type" : "number"
+          },
+          "budgetSummary" : {
+            "$ref" : "#/components/schemas/BudgetSummaryResponse"
+          },
+          "days" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/DayPlanResponse"
+            }
+          },
+          "warnings" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "evidences" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EvidenceResponse"
+            }
+          }
+        },
+        "required" : [ "budgetSummary", "days", "evidences", "title", "totalBudget", "warnings" ]
+      },
+      "TripPlanResponse" : {
+        "type" : "object",
+        "properties" : {
+          "request" : {
+            "$ref" : "#/components/schemas/TripRequestResponse"
+          },
+          "itinerary" : {
+            "$ref" : "#/components/schemas/ItineraryResponse"
+          },
+          "mode" : {
+            "type" : "string",
+            "example" : "deepseek+java"
+          }
+        },
+        "required" : [ "itinerary", "mode", "request" ]
+      },
+      "TripRequestResponse" : {
+        "type" : "object",
+        "properties" : {
+          "departureCity" : {
+            "type" : "string"
+          },
+          "destinations" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "startDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
+          "days" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "travelers" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "budget" : {
+            "type" : "number"
+          },
+          "travelStyles" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "transportPreference" : {
+            "type" : "string"
+          },
+          "foodPreferences" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "forbiddenItems" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "accommodationPreferences" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "accommodationPreferences", "budget", "days", "departureCity", "destinations", "foodPreferences", "forbiddenItems", "startDate", "transportPreference", "travelStyles", "travelers" ]
+      },
+      "RegisterRequest" : {
+        "type" : "object",
+        "properties" : {
+          "username" : {
+            "type" : "string",
+            "description" : "4-32 位字母、数字或下划线",
+            "example" : "traveler_01",
+            "maxLength" : 32,
+            "minLength" : 4,
+            "pattern" : "^[A-Za-z0-9_]+$"
+          },
+          "password" : {
+            "type" : "string",
+            "format" : "password",
+            "description" : "8-64 位密码，服务端使用 BCrypt 保存",
+            "maxLength" : 64,
+            "minLength" : 8
+          },
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "description" : "绑定邮箱，全局唯一",
+            "maxLength" : 254,
+            "minLength" : 0
+          },
+          "emailCode" : {
+            "type" : "string",
+            "description" : "purpose=REGISTER 的 6 位邮箱验证码",
+            "example" : 123456,
+            "minLength" : 1,
+            "pattern" : "^\\d{6}$"
+          }
+        },
+        "required" : [ "email", "emailCode", "password", "username" ]
+      },
+      "ApiResponseAuthTokenResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AuthTokenResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "AuthTokenResponse" : {
+        "type" : "object",
+        "properties" : {
+          "accessToken" : {
+            "type" : "string"
+          },
+          "refreshToken" : {
+            "type" : "string"
+          },
+          "tokenType" : {
+            "type" : "string"
+          },
+          "expiresIn" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "accessToken", "expiresIn", "refreshToken", "tokenType" ]
+      },
+      "RefreshTokenRequest" : {
+        "type" : "object",
+        "properties" : {
+          "refreshToken" : {
+            "type" : "string",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "refreshToken" ]
+      },
+      "LoginRequest" : {
+        "type" : "object",
+        "properties" : {
+          "loginType" : {
+            "type" : "string",
+            "description" : "PASSWORD 或 EMAIL_CODE",
+            "example" : "PASSWORD",
+            "minLength" : 1
+          },
+          "username" : {
+            "type" : "string",
+            "description" : "PASSWORD 模式下必填"
+          },
+          "password" : {
+            "type" : "string",
+            "format" : "password",
+            "description" : "PASSWORD 模式下必填"
+          },
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "description" : "EMAIL_CODE 模式下必填"
+          },
+          "emailCode" : {
+            "type" : "string",
+            "description" : "EMAIL_CODE 模式下必填"
+          },
+          "captchaChallengeId" : {
+            "type" : "string",
+            "description" : "触发人机验证后必填"
+          },
+          "captchaAnswer" : {
+            "type" : "string",
+            "description" : "触发人机验证后必填"
+          }
+        },
+        "required" : [ "loginType" ]
+      },
+      "EmailCodeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "email" : {
+            "type" : "string",
+            "format" : "email",
+            "minLength" : 1
+          },
+          "purpose" : {
+            "type" : "string",
+            "example" : "LOGIN",
+            "minLength" : 1
+          },
+          "captchaChallengeId" : {
+            "type" : "string",
+            "description" : "发送验证码前必须提交"
+          },
+          "captchaAnswer" : {
+            "type" : "string",
+            "description" : "发送验证码前必须提交"
+          }
+        },
+        "required" : [ "email", "purpose" ]
+      },
+      "ApiResponseEmailCodeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/EmailCodeResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "EmailCodeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "expiresIn" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "retryAfterSeconds" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "expiresIn", "retryAfterSeconds" ]
+      },
+      "CaptchaChallengeRequest" : {
+        "type" : "object",
+        "properties" : {
+          "purpose" : {
+            "type" : "string",
+            "example" : "EMAIL_CODE",
+            "minLength" : 1
+          }
+        },
+        "required" : [ "purpose" ]
+      },
+      "ApiResponseCaptchaChallengeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/CaptchaChallengeResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "CaptchaChallengeResponse" : {
+        "type" : "object",
+        "properties" : {
+          "challengeId" : {
+            "type" : "string"
+          },
+          "imageDataUrl" : {
+            "type" : "string"
+          },
+          "expiresIn" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "challengeId", "expiresIn", "imageDataUrl" ]
+      },
+      "Aggregate" : {
+        "type" : "object",
+        "properties" : {
+          "statDate" : {
+            "type" : "string"
+          },
+          "tripCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "conversationCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ApiResponseAggregate" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Aggregate"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponseManualRunResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/ManualRunResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ManualRunResponse" : {
+        "type" : "object",
+        "description" : "手动执行定时任务的结果",
+        "properties" : {
+          "key" : {
+            "type" : "string",
+            "description" : "任务标识"
+          },
+          "success" : {
+            "type" : "boolean",
+            "description" : "是否执行成功"
+          },
+          "tookMillis" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "执行耗时（毫秒）",
+            "example" : 128
+          },
+          "message" : {
+            "type" : "string",
+            "description" : "说明"
+          }
+        }
+      },
+      "ReviewSubmitRequest" : {
+        "type" : "object",
+        "properties" : {
+          "targetType" : {
+            "type" : "string",
+            "example" : "ITINERARY",
+            "maxLength" : 50,
+            "minLength" : 0
+          },
+          "targetId" : {
+            "type" : "string",
+            "example" : 1024,
+            "maxLength" : 64,
+            "minLength" : 0
+          },
+          "title" : {
+            "type" : "string",
+            "example" : "成都三日游方案",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "summary" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "summary", "targetId", "targetType", "title" ]
+      },
+      "AdminReviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "targetType" : {
+            "type" : "string"
+          },
+          "targetId" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "submitterId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "submitterName" : {
+            "type" : "string"
+          },
+          "reviewerId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "reviewerName" : {
+            "type" : "string"
+          },
+          "reviewComment" : {
+            "type" : "string"
+          },
+          "submitTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "reviewTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "id", "reviewComment", "reviewTime", "reviewerId", "reviewerName", "status", "submitTime", "submitterId", "submitterName", "summary", "targetId", "targetType", "title" ]
+      },
+      "ApiResponseAdminReviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminReviewResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ReviewDecisionRequest" : {
+        "type" : "object",
+        "properties" : {
+          "decision" : {
+            "type" : "string",
+            "example" : "APPROVED",
+            "minLength" : 1,
+            "pattern" : "APPROVED|REJECTED"
+          },
+          "comment" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "comment", "decision" ]
+      },
       "ApiResponseHealthResponse" : {
         "type" : "object",
         "properties" : {
@@ -91,6 +2135,735 @@
           },
           "data" : {
             "type" : "string"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "AdminPageResponseAdminUserResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminUserResponse"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "page", "size", "total" ]
+      },
+      "ApiResponseAdminPageResponseAdminUserResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminPageResponseAdminUserResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponseTrend" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Trend"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "Trend" : {
+        "type" : "object",
+        "properties" : {
+          "days" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "points" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TrendPoint"
+            }
+          }
+        }
+      },
+      "TrendPoint" : {
+        "type" : "object",
+        "properties" : {
+          "statDate" : {
+            "type" : "string"
+          },
+          "uv" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "conversationCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tripCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "exportCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "conversionRate" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
+      "ApiResponseListRankItem" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankItem"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "RankItem" : {
+        "type" : "object",
+        "properties" : {
+          "name" : {
+            "type" : "string"
+          },
+          "value" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ApiResponseSegmentOverview" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/SegmentOverview"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "SegmentItem" : {
+        "type" : "object",
+        "description" : "画像分组",
+        "properties" : {
+          "segment" : {
+            "type" : "string",
+            "description" : "分组编码",
+            "example" : "ACTIVE"
+          },
+          "label" : {
+            "type" : "string",
+            "description" : "分组中文名",
+            "example" : "活跃"
+          },
+          "userCount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "用户数"
+          },
+          "eventCount" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "事件总数"
+          },
+          "avgEventCount" : {
+            "type" : "number",
+            "format" : "double",
+            "description" : "人均事件数"
+          },
+          "share" : {
+            "type" : "number",
+            "format" : "double",
+            "description" : "占全部用户的比例（百分比）",
+            "example" : 42.5
+          }
+        }
+      },
+      "SegmentOverview" : {
+        "type" : "object",
+        "description" : "用户画像分组总览",
+        "properties" : {
+          "totalUsers" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "参与分组的用户总数",
+            "example" : 128
+          },
+          "windowDays" : {
+            "type" : "integer",
+            "format" : "int32",
+            "description" : "统计窗口天数",
+            "example" : 90
+          },
+          "segments" : {
+            "type" : "array",
+            "description" : "分组明细，从高频到流失",
+            "items" : {
+              "$ref" : "#/components/schemas/SegmentItem"
+            }
+          }
+        }
+      },
+      "ApiResponseOverview" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/Overview"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "Overview" : {
+        "type" : "object",
+        "properties" : {
+          "statDate" : {
+            "type" : "string"
+          },
+          "uv" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "newUserCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "conversationCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "tripCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "exportCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "conversionRate" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "avgGenerateMs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "toolSuccessRate" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "degradedCnt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "topCities" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RankItem"
+            }
+          }
+        }
+      },
+      "ApiResponseListStepPerf" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/StepPerf"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "StepPerf" : {
+        "type" : "object",
+        "properties" : {
+          "step" : {
+            "type" : "string"
+          },
+          "count" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "avgMs" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "ApiResponseListScheduledJobResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ScheduledJobResponse"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ScheduledJobResponse" : {
+        "type" : "object",
+        "description" : "定时任务运行状态",
+        "properties" : {
+          "key" : {
+            "type" : "string",
+            "description" : "任务标识，形如 StatsRealtimePublisher.push",
+            "example" : "StatsRealtimePublisher.push"
+          },
+          "target" : {
+            "type" : "string",
+            "description" : "目标方法全名"
+          },
+          "trigger" : {
+            "type" : "string",
+            "description" : "触发规则，cron 表达式或固定间隔"
+          },
+          "lastStatus" : {
+            "type" : "string",
+            "description" : "上次执行状态：NONE / STARTED / SUCCESS / ERROR",
+            "example" : "SUCCESS"
+          },
+          "lastFireTime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "上次执行时间"
+          },
+          "lastError" : {
+            "type" : "string",
+            "description" : "上次失败原因，成功时为空"
+          },
+          "nextFireTime" : {
+            "type" : "string",
+            "format" : "date-time",
+            "description" : "下次预计执行时间"
+          }
+        }
+      },
+      "AdminPageResponseAdminReviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminReviewResponse"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "page", "size", "total" ]
+      },
+      "ApiResponseAdminPageResponseAdminReviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminPageResponseAdminReviewResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponseRbacOverviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/RbacOverviewResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "RbacOverviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "roles" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RbacRoleResponse"
+            }
+          },
+          "permissionGroups" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RbacPermissionGroupResponse"
+            }
+          },
+          "users" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RbacUserResponse"
+            }
+          }
+        },
+        "required" : [ "permissionGroups", "roles", "users" ]
+      },
+      "RbacPermissionGroupResponse" : {
+        "type" : "object",
+        "properties" : {
+          "module" : {
+            "type" : "string"
+          },
+          "permissions" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RbacPermissionResponse"
+            }
+          }
+        },
+        "required" : [ "module", "permissions" ]
+      },
+      "RbacPermissionResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "description", "id", "name" ]
+      },
+      "RbacRoleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "code" : {
+            "type" : "string"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "builtIn" : {
+            "type" : "boolean"
+          },
+          "userCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "permissionIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        },
+        "required" : [ "builtIn", "code", "description", "id", "name", "permissionIds", "userCount" ]
+      },
+      "RbacUserResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "email" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "roleIds" : {
+            "type" : "array",
+            "items" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          },
+          "roleCodes" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
+        "required" : [ "email", "id", "nickname", "roleCodes", "roleIds", "status", "username" ]
+      },
+      "AdminAuditLogResponse" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "actorId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "actorName" : {
+            "type" : "string"
+          },
+          "actorRole" : {
+            "type" : "string"
+          },
+          "action" : {
+            "type" : "string"
+          },
+          "targetType" : {
+            "type" : "string"
+          },
+          "targetId" : {
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "httpMethod" : {
+            "type" : "string"
+          },
+          "path" : {
+            "type" : "string"
+          },
+          "statusCode" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "clientIp" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        },
+        "required" : [ "action", "actorId", "actorName", "actorRole", "clientIp", "createTime", "detail", "httpMethod", "id", "path", "statusCode", "targetId", "targetType" ]
+      },
+      "AdminPageResponseAdminAuditLogResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/AdminAuditLogResponse"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "page", "size", "total" ]
+      },
+      "ApiResponseAdminPageResponseAdminAuditLogResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminPageResponseAdminAuditLogResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponseAdminAuditLogResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminAuditLogResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "AdminAuditOverviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "successCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "clientErrorCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "serverErrorCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "distinctActors" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "clientErrorCount", "distinctActors", "serverErrorCount", "successCount", "total" ]
+      },
+      "ApiResponseAdminAuditOverviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminAuditOverviewResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "AdminAccessResponse" : {
+        "type" : "object",
+        "properties" : {
+          "username" : {
+            "type" : "string"
+          },
+          "role" : {
+            "type" : "string"
+          },
+          "accessGranted" : {
+            "type" : "boolean"
+          },
+          "message" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "accessGranted", "message", "role", "username" ]
+      },
+      "ApiResponseAdminAccessResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminAccessResponse"
           }
         },
         "required" : [ "code", "data", "message" ]

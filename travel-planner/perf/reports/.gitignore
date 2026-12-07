@@ -1,0 +1,4 @@
+# 只保留目录结构，报告本体（HTML / JSON）不进版本库
+*
+!.gitkeep
+!.gitignore
