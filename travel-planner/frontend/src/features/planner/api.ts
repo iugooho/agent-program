@@ -198,6 +198,43 @@ export async function deletePlanningHistory(tripId: string): Promise<void> {
   await http.delete(`/v1/trips/${tripId}/history`)
 }
 
+/** 这次 run 命中的知识库节点：重开历史会话时右栏靠它恢复。 */
+export interface RunKnowledgeHit {
+  key: string
+  name: string
+  type: string
+  city: string
+  summary: string
+  via: string
+  /** 节点坐标，老 run 可能没有 */
+  lat?: number | null
+  lng?: number | null
+}
+
+export interface RunKnowledge {
+  calls: number
+  available: boolean | null
+  hits: RunKnowledgeHit[]
+}
+
+/**
+ * 按 runId 取知识库命中。
+ *
+ * 命中原本只活在事件流里，run 结束或服务重启就没了；重开旧会话时右栏靠这一份恢复，
+ * 拿不到（老 run 没存）就当没有，不报错。
+ */
+export async function fetchRunKnowledge(tripId: string, runId: string): Promise<RunKnowledge> {
+  const response = await http.get<{
+    data: { calls?: number; available?: boolean | null; hits?: RunKnowledgeHit[] }
+  }>(`/v1/trips/${tripId}/runs/${runId}/knowledge`)
+  const data = response.data.data ?? {}
+  return {
+    calls: data.calls ?? 0,
+    available: data.available ?? null,
+    hits: (data.hits ?? []).map((hit) => ({ ...hit, via: hit.via || '节点检索' }))
+  }
+}
+
 /** 高德 POI 详情：点图上的圆点时补实景图、评分、营业时间、电话。 */
 export interface PoiDetail {
   poiId: string

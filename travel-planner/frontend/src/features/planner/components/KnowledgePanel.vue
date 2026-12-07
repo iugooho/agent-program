@@ -35,12 +35,25 @@ const props = defineProps<{
 }>()
 
 /** 面板只在窄屏被藏起来，这里对外暴露高度由父级控制。 */
-const graphHeight = '210px'
+const graphHeight = '248px'
 
 const nodes = ref<KgNode[]>([])
 const edges = ref<KgEdge[]>([])
 const graphLoading = ref(false)
 const graphError = ref('')
+
+/** 图例搬出画布：画布本来就窄，ECharts 那一行图例吃掉近 30px 且把节点挤到下半屏。 */
+const typeLegend = computed(() => {
+  const seen = new Map<string, number>()
+  nodes.value.forEach((node) => {
+    const key = node.type || '未归类'
+    seen.set(key, (seen.get(key) ?? 0) + 1)
+  })
+  return [...seen.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 5)
+    .map(([name, count]) => ({ name, count, color: colorOf(name) }))
+})
 
 const selectedKey = ref('')
 const detail = ref<KgNodeDetail | null>(null)
@@ -48,7 +61,6 @@ const detailLoading = ref(false)
 const detailError = ref('')
 
 const hitKeys = computed(() => props.hits.map((hit) => hit.key).filter(Boolean))
-const hitKeySet = computed(() => new Set(hitKeys.value))
 
 let timer: number | null = null
 let requestSeq = 0
@@ -154,6 +166,12 @@ onBeforeUnmount(() => {
     </p>
 
     <template v-else>
+      <ul v-if="typeLegend.length" class="kg-legend">
+        <li v-for="item in typeLegend" :key="item.name">
+          <i class="kg-legend__dot" :style="{ background: item.color }" />
+          {{ item.name }} {{ item.count }}
+        </li>
+      </ul>
       <div class="kg-panel__graph">
         <KnowledgeGraph
           v-if="nodes.length > 0"
@@ -162,6 +180,7 @@ onBeforeUnmount(() => {
           :lit-nodes="hitKeys"
           :selected-key="selectedKey"
           :height="graphHeight"
+          :legend="false"
           @node-click="pickFromGraph"
           @blank="closeDetail"
         />
@@ -171,7 +190,7 @@ onBeforeUnmount(() => {
 
       <!-- 详情优先：点开一个节点时盖住列表，看完返回 -->
       <div v-if="selectedKey" class="kg-detail">
-        <button type="button" class="kg-detail__back" @click="closeDetail">← 返回列表</button>
+        <button type="button" class="kg-detail__back" @click="closeDetail">← 返回</button>
 
         <p v-if="detailLoading" class="kg-panel__hint">详情加载中…</p>
         <p v-else-if="detailError" class="kg-panel__warn">{{ detailError }}</p>
@@ -203,24 +222,6 @@ onBeforeUnmount(() => {
           </ul>
         </template>
       </div>
-
-      <ul v-else class="kg-list">
-        <li v-for="hit in hits" :key="hit.key || `${hit.name}-${hit.type}`">
-          <button type="button" class="kg-item" @click="openDetail(hit.key)">
-            <p class="kg-name">
-              <span class="kg-dot" :style="{ background: colorOf(hit.type) }" />
-              {{ hit.name }}
-              <span v-if="hitKeySet.has(hit.key)" class="kg-name__graph">图上已亮</span>
-            </p>
-            <p class="kg-meta">
-              <span class="kg-type" :style="{ color: colorOf(hit.type) }">{{ hit.type || '未归类' }}</span>
-              <span v-if="hit.city">· {{ hit.city }}</span>
-              <span class="kg-via">· {{ hit.via }}</span>
-            </p>
-            <p v-if="hit.summary" class="kg-summary">{{ hit.summary }}</p>
-          </button>
-        </li>
-      </ul>
     </template>
   </section>
 </template>
@@ -272,79 +273,36 @@ onBeforeUnmount(() => {
   gap: 6px;
 }
 
-.kg-list,
+/* 图例：一行小字，超出就换行，别再占画布高度 */
+.kg-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: #475569;
+  font-size: 10.5px;
+}
+
+.kg-legend li {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.kg-legend__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
 .kg-detail__list {
   flex: 1;
   margin: 0;
   padding: 0;
   list-style: none;
   overflow-y: auto;
-}
-
-.kg-list {
-  max-height: 42vh;
-}
-
-.kg-item {
-  display: block;
-  width: 100%;
-  padding: 8px 9px;
-  border: 1px solid transparent;
-  border-radius: 10px;
-  background: #f9fafb;
-  text-align: left;
-  cursor: pointer;
-}
-
-.kg-item:hover {
-  border-color: #c7d2fe;
-  background: #f5f7ff;
-}
-
-.kg-name {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0;
-  color: #111827;
-  font-size: 13px;
-  font-weight: 600;
-}
-
-.kg-name__graph {
-  padding: 0 5px;
-  border-radius: 999px;
-  background: #fef3c7;
-  color: #b45309;
-  font-size: 10px;
-  font-weight: 500;
-}
-
-.kg-dot {
-  flex: none;
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-}
-
-.kg-meta {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 3px 0 0;
-  color: #6b7280;
-  font-size: 11px;
-}
-
-.kg-summary {
-  display: -webkit-box;
-  margin: 5px 0 0;
-  color: #4b5563;
-  font-size: 11px;
-  line-height: 1.55;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
 }
 
 .kg-detail {

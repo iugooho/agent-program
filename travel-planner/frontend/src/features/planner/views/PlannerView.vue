@@ -8,6 +8,7 @@ import {
   fetchItinerary,
   fetchPlanningHistory,
   fetchPlanningSessions,
+  fetchRunKnowledge,
   generateTrip,
   resumeRun,
   reworkItinerary
@@ -187,10 +188,16 @@ const mapCounts = computed(() => {
   return counts
 })
 
-/** 点地图上的标记：把这一条的名字和天数显示在图上，确认点对了。 */
+/** 点地图上的标记：把这一条的名字和天数显示在图上，确认点对了。
+ *  同一个点再点一次就收起——想关掉卡片时不用去别处找地方点。
+ */
 const mapPicked = ref<MapPoint | null>(null)
 function pickMapPoint(point: MapPoint): void {
-  mapPicked.value = point
+  mapPicked.value = mapPicked.value?.key === point.key ? null : point
+}
+/** 点地图空白处同样收起详情卡。 */
+function clearMapPick(): void {
+  mapPicked.value = null
 }
 
 const phaseLabel = computed(() => PHASE_LABELS[phase.value])
@@ -299,6 +306,8 @@ async function openSession(session: PlanningSession) {
     // 聊天记录照常展示，不能因为拉不到成稿就把整条会话判成错误。
     if (history.latestRunId) {
       runId.value = history.latestRunId
+      // 右栏与成稿互不影响：命中回放失败不该挡住行程展示
+      void restoreKnowledge(session.tripId, history.latestRunId)
       try {
         const result = await fetchItinerary(session.tripId, history.latestRunId)
         if (result.itinerary) {
@@ -322,6 +331,21 @@ async function openSession(session: PlanningSession) {
     pushMessage('assistant', 'text', WELCOME)
   }
   await scrollToBottom()
+}
+
+/**
+ * 历史会话的知识库命中要单独回查：它原来只跟着 SSE 事件流走，
+ * 关掉页面就没了，右栏会以为"这轮没查过知识库"。
+ */
+async function restoreKnowledge(tripIdValue: string, runIdValue: string) {
+  try {
+    const knowledge = await fetchRunKnowledge(tripIdValue, runIdValue)
+    knowledgeHits.value = knowledge.hits
+    knowledgeCalls.value = knowledge.calls
+    knowledgeAvailable.value = knowledge.available
+  } catch {
+    // 老 run 没存命中就是没有，右栏保持空态即可，不打扰用户
+  }
 }
 
 /** 删掉一条历史会话。 */
@@ -1649,9 +1673,9 @@ onBeforeUnmount(closeStream)
         <div class="trip-head">
           <span>行程地图</span>
           <span v-if="mapPoints.length > 0" class="trip-legend">
-            <span><i class="dot dot--spot" />景点 {{ mapCounts['景点'] }}</span>
-            <span><i class="dot dot--food" />餐饮 {{ mapCounts['餐饮'] }}</span>
-            <span><i class="dot dot--stay" />住宿 {{ mapCounts['住宿'] }}</span>
+            <span><i class="legend-dot legend-dot--spot" />景点 {{ mapCounts['景点'] }}</span>
+            <span><i class="legend-dot legend-dot--food" />餐饮 {{ mapCounts['餐饮'] }}</span>
+            <span><i class="legend-dot legend-dot--stay" />住宿 {{ mapCounts['住宿'] }}</span>
           </span>
         </div>
         <TripMap
@@ -1659,6 +1683,7 @@ onBeforeUnmount(closeStream)
           :selected-key="mapPicked?.key ?? ''"
           height="240px"
           @pick="pickMapPoint"
+          @blank="clearMapPick"
         />
         <PoiCard v-if="mapPicked" :point="mapPicked" />
         <p v-else-if="mapPoints.length > 0" class="trip-tip">点地图上的圆点，这里显示这一站的详情和实景图。</p>
@@ -1858,24 +1883,26 @@ onBeforeUnmount(closeStream)
   font-weight: 500;
 }
 
-.trip-legend .dot {
+/* 图例圆点：颜色必须和地图标记同源（景点蓝、餐饮橙、住宿绿）。
+   别复用全局 .dot——那是步骤条的实心白点，写在后面会把这里盖成白底。 */
+.trip-legend .legend-dot {
   display: inline-block;
   width: 7px;
   height: 7px;
-  margin-right: 3px;
+  margin-right: 4px;
   border-radius: 50%;
   vertical-align: middle;
 }
 
-.dot--spot {
+.legend-dot--spot {
   background: #2563eb;
 }
 
-.dot--food {
+.legend-dot--food {
   background: #f97316;
 }
 
-.dot--stay {
+.legend-dot--stay {
   background: #10b981;
 }
 

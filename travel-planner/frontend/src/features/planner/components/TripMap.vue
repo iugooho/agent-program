@@ -50,7 +50,14 @@ const props = withDefaults(
   }
 )
 
-const emit = defineEmits<{ (e: 'pick', point: MapPoint): void }>()
+const emit = defineEmits<{
+  (e: 'pick', point: MapPoint): void
+  /** 点空白处：用来把下面那张详情卡收起来 */
+  (e: 'blank'): void
+}>()
+
+/** 点圆点时高德还会再冒一个 map click，用它把"空白点击"错开，否则卡片一显示就被收起 */
+let lastPickAt = 0
 
 const GROUPS: { kind: MapPoint['kind']; color: string }[] = [
   { kind: '景点', color: '#2563eb' },
@@ -162,7 +169,10 @@ function drawOverlays(amap: AmapNamespace): void {
       content: dot
     })
     // 高德自己派发的 click，绕开 DOM 复刻导致的监听丢失
-    marker.on('click', () => emit('pick', point))
+    marker.on('click', () => {
+      lastPickAt = Date.now()
+      emit('pick', point)
+    })
     return marker
   })
   amapMap.add(amapOverlays)
@@ -199,6 +209,12 @@ async function useAmap(): Promise<void> {
     })
     resizeObserver = new ResizeObserver(() => amapMap?.resize())
     resizeObserver.observe(container.value)
+    // 点地图空白处收起详情卡；点圆点时高德会同时触发 map click，靠 stopPropagation 拦不住，
+    // 所以在父级用"点空白才收"的语义处理，这里只管发事件
+    amapMap.on('click', () => {
+      if (Date.now() - lastPickAt < 350) return
+      emit('blank')
+    })
   } else {
     amapMap.setCenter(center())
   }

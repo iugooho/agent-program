@@ -32,13 +32,16 @@ const props = withDefaults(
     /** 当前选中的节点键，描一圈边 */
     selectedKey?: string
     height?: string
+    /** 画布内是否画图例；右栏小图由外面自己画一行，把空间全留给节点 */
+    legend?: boolean
   }>(),
   {
     litNodes: () => [],
     litEdges: () => [],
     dim: true,
     selectedKey: '',
-    height: '620px'
+    height: '620px',
+    legend: true
   }
 )
 
@@ -89,8 +92,11 @@ function nodeStyle(node: KgNode, lit: Set<string>, scale: number): Record<string
     label: {
       show: isLit || isSelected || node.degree >= 28,
       color: muted ? '#cbd5e1' : '#0f172a',
-      fontSize: 11,
-      fontWeight: isLit ? 700 : 400
+      fontSize: 10,
+      fontWeight: isLit ? 700 : 400,
+      // 小图里标签一多就互相压，交给 ECharts 自己躲：躲不开的宁可不画
+      textBorderColor: 'rgba(255,255,255,0.9)',
+      textBorderWidth: 2
     }
   }
 }
@@ -183,13 +189,15 @@ function buildSeries(scale = 1): Record<string, unknown> {
       : {
           // 先按环形铺开再解力，比纯随机初值收敛快得多，也不会出现大片空洞
           initLayout: 'circular',
-          repulsion: 180,
-          edgeLength: [45, 110],
+          repulsion: 260,
+          edgeLength: [60, 130],
           gravity: 0.12,
           friction: 0.22
         },
     categories: categories(),
     emphasis: { focus: 'adjacency', scale: 1.1 },
+    // 命中节点常常挨在一起（同一片区的景点+餐厅），标签必须自己避让
+    labelLayout: { hideOverlap: true },
     data: props.nodes.map((node) => {
       const p = positions?.get(node.nodeKey)
       return {
@@ -226,18 +234,20 @@ function fullOption(): echarts.EChartsCoreOption {
         return `<b>${String(data.name ?? '')}</b><br/>度 ${String(data.value ?? 0)}`
       }
     },
-    legend: [
-      {
-        type: 'scroll',
-        orient: 'horizontal',
-        left: 8,
-        right: 8,
-        top: 6,
-        itemWidth: 10,
-        itemHeight: 10,
-        textStyle: { fontSize: 11, color: '#475569' }
-      }
-    ],
+    legend: props.legend
+      ? [
+          {
+            type: 'scroll',
+            orient: 'horizontal',
+            left: 8,
+            right: 8,
+            top: 6,
+            itemWidth: 10,
+            itemHeight: 10,
+            textStyle: { fontSize: 11, color: '#475569' }
+          }
+        ]
+      : [],
     series: [buildSeries()]
   }
 }
