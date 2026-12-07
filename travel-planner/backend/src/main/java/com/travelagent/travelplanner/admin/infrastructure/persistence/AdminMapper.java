@@ -1,14 +1,16 @@
 package com.travelagent.travelplanner.admin.infrastructure.persistence;
 
+import com.travelagent.travelplanner.admin.application.AdminAuditService.AuditQuery;
 import com.travelagent.travelplanner.admin.domain.AdminModels.AdminTrip;
 import com.travelagent.travelplanner.admin.domain.AdminModels.AdminTripDetail;
 import com.travelagent.travelplanner.admin.domain.AdminModels.AdminUser;
 import com.travelagent.travelplanner.admin.domain.AdminModels.AuditLog;
+import com.travelagent.travelplanner.admin.domain.AdminModels.AuditOverview;
 import com.travelagent.travelplanner.admin.domain.AdminModels.ReviewRecord;
-import java.time.LocalDateTime;
 import java.util.List;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
+import org.apache.ibatis.annotations.Options;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
@@ -128,12 +130,25 @@ public interface AdminMapper {
     int insertAuditLog(@Param("log") AuditLog log);
 
     /**
+     * 按主键查询审计日志。
+     *
+     * @param id 日志主键
+     * @return 日志行，不存在时为 null
+     */
+    @Select("""
+            SELECT id, actor_id AS actorId, actor_name AS actorName, actor_role AS actorRole,
+                   action, target_type AS targetType, target_id AS targetId, detail,
+                   http_method AS httpMethod, path, status_code AS statusCode, client_ip AS clientIp,
+                   create_time AS createTime
+            FROM admin_audit_log
+            WHERE id = #{id}
+            """)
+    AuditLog findAuditLogById(@Param("id") long id);
+
+    /**
      * 分页查询操作日志。
      *
-     * @param actor 操作人账号模糊匹配，可为空
-     * @param action 动作模糊匹配，可为空
-     * @param from 起始时间，可为空
-     * @param to 结束时间，可为空
+     * @param query 规范化查询条件
      * @param limit 每页条数
      * @param offset 偏移量
      * @return 日志行
@@ -146,37 +161,38 @@ public interface AdminMapper {
                    create_time AS createTime
             FROM admin_audit_log
             WHERE 1 = 1
-            <if test="actor != null and actor != ''">
-                AND actor_name LIKE CONCAT('%', #{actor}, '%')
+            <if test="query.actor != null and query.actor != ''">
+                AND actor_name LIKE CONCAT('%', #{query.actor}, '%')
             </if>
-            <if test="action != null and action != ''">
-                AND action LIKE CONCAT('%', #{action}, '%')
+            <if test="query.action != null and query.action != ''">
+                AND action LIKE CONCAT('%', #{query.action}, '%')
             </if>
-            <if test="from != null">
-                AND create_time &gt;= #{from}
+            <if test="query.path != null and query.path != ''">
+                AND path LIKE CONCAT('%', #{query.path}, '%')
             </if>
-            <if test="to != null">
-                AND create_time &lt;= #{to}
+            <if test="query.targetType != null and query.targetType != ''">
+                AND target_type = #{query.targetType}
+            </if>
+            <if test="query.statusCode != null">
+                AND status_code = #{query.statusCode}
+            </if>
+            <if test="query.from != null">
+                AND create_time &gt;= #{query.from}
+            </if>
+            <if test="query.to != null">
+                AND create_time &lt;= #{query.to}
             </if>
             ORDER BY id DESC
             LIMIT #{limit} OFFSET #{offset}
             </script>
             """)
-    List<AuditLog> findAuditLogs(
-            @Param("actor") String actor,
-            @Param("action") String action,
-            @Param("from") LocalDateTime from,
-            @Param("to") LocalDateTime to,
-            @Param("limit") int limit,
-            @Param("offset") int offset);
+    List<AuditLog> findAuditLogs(@Param("query") AuditQuery query,
+            @Param("limit") int limit, @Param("offset") int offset);
 
     /**
      * 统计操作日志条数。
      *
-     * @param actor 操作人账号模糊匹配，可为空
-     * @param action 动作模糊匹配，可为空
-     * @param from 起始时间，可为空
-     * @param to 结束时间，可为空
+     * @param query 规范化查询条件
      * @return 总条数
      */
     @Select("""
@@ -184,25 +200,74 @@ public interface AdminMapper {
             SELECT COUNT(*)
             FROM admin_audit_log
             WHERE 1 = 1
-            <if test="actor != null and actor != ''">
-                AND actor_name LIKE CONCAT('%', #{actor}, '%')
+            <if test="query.actor != null and query.actor != ''">
+                AND actor_name LIKE CONCAT('%', #{query.actor}, '%')
             </if>
-            <if test="action != null and action != ''">
-                AND action LIKE CONCAT('%', #{action}, '%')
+            <if test="query.action != null and query.action != ''">
+                AND action LIKE CONCAT('%', #{query.action}, '%')
             </if>
-            <if test="from != null">
-                AND create_time &gt;= #{from}
+            <if test="query.path != null and query.path != ''">
+                AND path LIKE CONCAT('%', #{query.path}, '%')
             </if>
-            <if test="to != null">
-                AND create_time &lt;= #{to}
+            <if test="query.targetType != null and query.targetType != ''">
+                AND target_type = #{query.targetType}
+            </if>
+            <if test="query.statusCode != null">
+                AND status_code = #{query.statusCode}
+            </if>
+            <if test="query.from != null">
+                AND create_time &gt;= #{query.from}
+            </if>
+            <if test="query.to != null">
+                AND create_time &lt;= #{query.to}
             </if>
             </script>
             """)
-    long countAuditLogs(
-            @Param("actor") String actor,
-            @Param("action") String action,
-            @Param("from") LocalDateTime from,
-            @Param("to") LocalDateTime to);
+    long countAuditLogs(@Param("query") AuditQuery query);
+
+    /**
+     * 统计当前筛选条件下的审计概览。
+     *
+     * @param query 规范化查询条件
+     * @return 概览统计
+     */
+    @Select("""
+            <script>
+            SELECT
+                COUNT(*) AS total,
+                COALESCE(SUM(CASE WHEN status_code &gt;= 200 AND status_code &lt; 300 THEN 1 ELSE 0 END), 0)
+                    AS successCount,
+                COALESCE(SUM(CASE WHEN status_code &gt;= 400 AND status_code &lt; 500 THEN 1 ELSE 0 END), 0)
+                    AS clientErrorCount,
+                COALESCE(SUM(CASE WHEN status_code &gt;= 500 THEN 1 ELSE 0 END), 0)
+                    AS serverErrorCount,
+                COUNT(DISTINCT actor_id) AS distinctActors
+            FROM admin_audit_log
+            WHERE 1 = 1
+            <if test="query.actor != null and query.actor != ''">
+                AND actor_name LIKE CONCAT('%', #{query.actor}, '%')
+            </if>
+            <if test="query.action != null and query.action != ''">
+                AND action LIKE CONCAT('%', #{query.action}, '%')
+            </if>
+            <if test="query.path != null and query.path != ''">
+                AND path LIKE CONCAT('%', #{query.path}, '%')
+            </if>
+            <if test="query.targetType != null and query.targetType != ''">
+                AND target_type = #{query.targetType}
+            </if>
+            <if test="query.statusCode != null">
+                AND status_code = #{query.statusCode}
+            </if>
+            <if test="query.from != null">
+                AND create_time &gt;= #{query.from}
+            </if>
+            <if test="query.to != null">
+                AND create_time &lt;= #{query.to}
+            </if>
+            </script>
+            """)
+    AuditOverview auditOverview(@Param("query") AuditQuery query);
 
     /**
      * 分页查询审核记录。
@@ -292,14 +357,6 @@ public interface AdminMapper {
     int insertReview(@Param("record") ReviewRecord record);
 
     /**
-     * 读取当前事务连接最后一次插入生成的主键。
-     *
-     * @return 自增主键
-     */
-    @Select("SELECT LAST_INSERT_ID()")
-    long lastInsertId();
-
-    /**
      * 审核：只有待审状态的记录可以被处理，避免并发下重复决策。
      *
      * @param reviewId 记录主键
@@ -321,6 +378,14 @@ public interface AdminMapper {
             @Param("reviewerId") long reviewerId,
             @Param("reviewerName") String reviewerName,
             @Param("comment") String comment);
+
+    /**
+     * 读取当前事务连接最后一次插入生成的主键。
+     *
+     * @return 自增主键
+     */
+    @Select("SELECT LAST_INSERT_ID()")
+    long lastInsertId();
 
     /**
      * 分页查询全站行程。
