@@ -20,6 +20,7 @@ export interface NavigationItem {
 
 export const NAVIGATION_ITEMS: NavigationItem[] = [
   { label: '行程规划', to: '/planner', module: 'trip', requiresAuth: true },
+  { label: '景点检索', to: '/search', module: 'trip', requiresAuth: true },
   { label: '首页', to: '/' },
   {
     label: '个人中心',

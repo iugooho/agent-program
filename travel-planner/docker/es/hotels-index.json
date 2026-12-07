@@ -1,0 +1,198 @@
+{
+  "settings": {
+    "index": {
+      "number_of_shards": 1,
+      "number_of_replicas": 0,
+      "max_ngram_diff": 10,
+      "analysis": {
+        "filter": {
+          "edge_ngram_filter": {
+            "type": "edge_ngram",
+            "min_gram": 1,
+            "max_gram": 20
+          },
+          "pinyin_filter": {
+            "type": "pinyin",
+            "keep_first_letter": true,
+            "keep_separate_first_letter": true,
+            "keep_full_pinyin": true,
+            "keep_joined_full_pinyin": true,
+            "keep_original": true,
+            "limit_first_letter_length": 16,
+            "lowercase": true,
+            "remove_duplicated_term": true
+          },
+          "initials_filter": {
+            "type": "pinyin",
+            "keep_first_letter": true,
+            "keep_separate_first_letter": true,
+            "keep_full_pinyin": false,
+            "keep_joined_full_pinyin": false,
+            "keep_original": false,
+            "limit_first_letter_length": 32,
+            "lowercase": true,
+            "remove_duplicated_term": false
+          }
+        },
+        "analyzer": {
+          "cn_index_analyzer": {
+            "type": "custom",
+            "tokenizer": "ik_max_word",
+            "filter": [
+              "lowercase",
+              "pinyin_filter"
+            ]
+          },
+          "cn_search_analyzer": {
+            "type": "custom",
+            "tokenizer": "ik_smart",
+            "filter": [
+              "lowercase"
+            ]
+          },
+          "prefix_index_analyzer": {
+            "type": "custom",
+            "tokenizer": "keyword",
+            "filter": [
+              "lowercase",
+              "edge_ngram_filter"
+            ]
+          },
+          "prefix_search_analyzer": {
+            "type": "custom",
+            "tokenizer": "keyword",
+            "filter": [
+              "lowercase"
+            ]
+          },
+          "pinyin_analyzer": {
+            "type": "custom",
+            "tokenizer": "keyword",
+            "filter": [
+              "lowercase",
+              "pinyin_filter"
+            ]
+          },
+          "initials_index_analyzer": {
+            "type": "custom",
+            "tokenizer": "keyword",
+            "filter": [
+              "lowercase",
+              "initials_filter",
+              "edge_ngram_filter"
+            ]
+          },
+          "initials_search_analyzer": {
+            "type": "custom",
+            "tokenizer": "keyword",
+            "filter": [
+              "lowercase",
+              "initials_filter"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "mappings": {
+    "properties": {
+      "id": {
+        "type": "long"
+      },
+      "name": {
+        "type": "text",
+        "analyzer": "cn_index_analyzer",
+        "search_analyzer": "cn_search_analyzer",
+        "fields": {
+          "prefix": {
+            "type": "text",
+            "analyzer": "prefix_index_analyzer",
+            "search_analyzer": "prefix_search_analyzer"
+          },
+          "keyword": {
+            "type": "keyword",
+            "ignore_above": 256
+          },
+          "pinyin": {
+            "type": "text",
+            "analyzer": "pinyin_analyzer",
+            "search_analyzer": "pinyin_analyzer"
+          },
+          "initials": {
+            "type": "text",
+            "analyzer": "initials_index_analyzer",
+            "search_analyzer": "initials_search_analyzer"
+          }
+        }
+      },
+      "city": {
+        "type": "text",
+        "analyzer": "cn_index_analyzer",
+        "search_analyzer": "cn_search_analyzer",
+        "fields": {
+          "keyword": {
+            "type": "keyword",
+            "ignore_above": 128
+          }
+        }
+      },
+      "location": {
+        "type": "text",
+        "analyzer": "cn_index_analyzer",
+        "search_analyzer": "cn_search_analyzer"
+      },
+      "pricePerNight": {
+        "type": "scaled_float",
+        "scaling_factor": 100
+      },
+      "score": {
+        "type": "half_float"
+      },
+      "tags": {
+        "type": "text",
+        "analyzer": "cn_index_analyzer",
+        "search_analyzer": "cn_search_analyzer"
+      },
+      "recommendReason": {
+        "type": "text",
+        "index": false
+      },
+      "bookingUrl": {
+        "type": "keyword",
+        "index": false,
+        "ignore_above": 1024
+      },
+      "sourceId": {
+        "type": "keyword",
+        "ignore_above": 128
+      },
+      "sourceName": {
+        "type": "keyword",
+        "ignore_above": 128
+      },
+      "latitude": {
+        "type": "double"
+      },
+      "longitude": {
+        "type": "double"
+      },
+      "createTime": {
+        "type": "date",
+        "format": "yyyy-MM-dd HH:mm:ss||yyyy-MM-dd'T'HH:mm:ss||epoch_millis"
+      },
+      "updateTime": {
+        "type": "date",
+        "format": "yyyy-MM-dd HH:mm:ss||yyyy-MM-dd'T'HH:mm:ss||epoch_millis"
+      },
+      "suggest": {
+        "type": "completion",
+        "analyzer": "cn_search_analyzer",
+        "search_analyzer": "cn_search_analyzer"
+      },
+      "tagsFlat": {
+        "type": "keyword",
+        "ignore_above": 512
+      }
+    }
+  }
+}

@@ -21,11 +21,16 @@ import com.travelagent.travelplanner.domain.tool.dto.TransportSearchRequest;
 import com.travelagent.travelplanner.domain.tool.dto.WeatherForecast;
 import com.travelagent.travelplanner.domain.tool.dto.WeatherRequest;
 import com.travelagent.travelplanner.tool.application.ToolResultCache;
+import com.travelagent.travelplanner.tool.infrastructure.persistence.AttractionRow;
+import com.travelagent.travelplanner.tool.infrastructure.persistence.HotelRow;
+import com.travelagent.travelplanner.tool.infrastructure.persistence.SpatialQueryMapper;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
+import java.time.temporal.TemporalAdjusters;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -35,17 +40,59 @@ import static org.assertj.core.api.Assertions.assertThat;
  *
  * <p>演示数据是本地交付物，工具行为要在没有外部数据源的情况下也可断言，
  * 因此这里覆盖的是"契约"而不是"真实数据长什么样"。</p>
+ *
+ * <p>"先查库、库空回落"的行为统一由 {@link ToolDatabaseFirstTest} 覆盖；
+ * 这里给一个空库桩，专测回落路径本身。</p>
  */
 class MockToolsTest {
 
     private static final LocalDate DATE = LocalDate.now().plusDays(7);
+
+    /** 下一个周日：故宫「周一闭馆」，需要避开周一的用例都用它。 */
+    private static final LocalDate NEXT_SUNDAY = LocalDate.now().with(TemporalAdjusters.nextOrSame(DayOfWeek.SUNDAY));
+
+    /** 空库桩：所有查询都查不到，强制走演示数据分支。 */
+    private static final SpatialQueryMapper EMPTY_MAPPER = new SpatialQueryMapper() {
+        @Override
+        public List<AttractionRow> searchAttractions(String city, String keyword, int limit) {
+            return List.of();
+        }
+
+        @Override
+        public AttractionRow findAttraction(long id) {
+            return null;
+        }
+
+        @Override
+        public List<AttractionRow> findAttractionsNearby(
+                BigDecimal latitude, BigDecimal longitude, int radiusMeters, int limit) {
+            return List.of();
+        }
+
+        @Override
+        public List<HotelRow> searchHotels(String city, BigDecimal maxPrice, int limit) {
+            return List.of();
+        }
+
+        @Override
+        public List<HotelRow> findHotelsNearby(
+                BigDecimal latitude, BigDecimal longitude, int radiusMeters, int limit) {
+            return List.of();
+        }
+
+        @Override
+        public Double distanceMeters(
+                BigDecimal lat1, BigDecimal lon1, BigDecimal lat2, BigDecimal lon2) {
+            return 0d;
+        }
+    };
 
     private final ToolResultCache cache = new ToolResultCache();
 
     @Test
     @DisplayName("景点检索按城市返回并可限制条数")
     void searchAttractionsByCity() {
-        SearchAttractionsTool tool = new SearchAttractionsTool(cache);
+        SearchAttractionsTool tool = new SearchAttractionsTool(cache, EMPTY_MAPPER);
 
         ToolResult<List<AttractionSummary>> result =
                 tool.execute(new AttractionSearchRequest("杭州", DATE, List.of(), null, 2));
@@ -59,7 +106,7 @@ class MockToolsTest {
     @Test
     @DisplayName("景点检索按风格过滤")
     void searchAttractionsByStyle() {
-        SearchAttractionsTool tool = new SearchAttractionsTool(cache);
+        SearchAttractionsTool tool = new SearchAttractionsTool(cache, EMPTY_MAPPER);
 
         ToolResult<List<AttractionSummary>> result =
                 tool.execute(new AttractionSearchRequest("杭州", DATE, List.of("人文历史"), null, 10));
@@ -71,7 +118,7 @@ class MockToolsTest {
     @Test
     @DisplayName("未知城市返回空列表而不是异常")
     void unknownCityReturnsEmpty() {
-        SearchAttractionsTool tool = new SearchAttractionsTool(cache);
+        SearchAttractionsTool tool = new SearchAttractionsTool(cache, EMPTY_MAPPER);
 
         ToolResult<List<AttractionSummary>> result =
                 tool.execute(new AttractionSearchRequest("不存在的城市", DATE, List.of(), null, 10));
@@ -83,7 +130,7 @@ class MockToolsTest {
     @Test
     @DisplayName("景点详情带开放信息与预约字段")
     void attractionDetail() {
-        GetAttractionDetailTool tool = new GetAttractionDetailTool(cache);
+        GetAttractionDetailTool tool = new GetAttractionDetailTool(cache, EMPTY_MAPPER);
 
         ToolResult<AttractionDetail> result = tool.execute(new AttractionDetailRequest(2L, DATE));
 
@@ -96,7 +143,7 @@ class MockToolsTest {
     @Test
     @DisplayName("景点不存在时返回空数据加告警")
     void attractionDetailNotFound() {
-        GetAttractionDetailTool tool = new GetAttractionDetailTool(cache);
+        GetAttractionDetailTool tool = new GetAttractionDetailTool(cache, EMPTY_MAPPER);
 
         ToolResult<AttractionDetail> result = tool.execute(new AttractionDetailRequest(99999L, DATE));
 
@@ -145,7 +192,7 @@ class MockToolsTest {
     @Test
     @DisplayName("住宿按预算上限过滤")
     void hotelsFilteredByBudget() {
-        SearchHotelsTool tool = new SearchHotelsTool(cache);
+        SearchHotelsTool tool = new SearchHotelsTool(cache, EMPTY_MAPPER);
 
         ToolResult<List<HotelItem>> result = tool.execute(
                 new HotelSearchRequest("杭州", null, DATE, 1, new BigDecimal("500"), List.of(), 10));
@@ -158,7 +205,7 @@ class MockToolsTest {
     @Test
     @DisplayName("住宿按设施标签过滤")
     void hotelsFilteredByFacilities() {
-        SearchHotelsTool tool = new SearchHotelsTool(cache);
+        SearchHotelsTool tool = new SearchHotelsTool(cache, EMPTY_MAPPER);
 
         ToolResult<List<HotelItem>> result = tool.execute(
                 new HotelSearchRequest("杭州", null, DATE, 1, null, List.of("亲子"), 10));
@@ -268,8 +315,9 @@ class MockToolsTest {
     void reservationRequired() {
         CheckReservationTool tool = new CheckReservationTool(cache);
 
+        // 故宫「周一闭馆」，日期固定到周日，避免用例随执行日期漂移
         ToolResult<ReservationCheckResult> result =
-                tool.execute(new ReservationCheckRequest(4L, DATE, 2, true));
+                tool.execute(new ReservationCheckRequest(4L, NEXT_SUNDAY, 2, true));
 
         assertThat(result.data()).isNotNull();
         assertThat(result.data().reservationRequired()).isTrue();
@@ -294,8 +342,8 @@ class MockToolsTest {
     @DisplayName("所有演示工具都带降级标注")
     void everyMockToolIsMarkedDegraded() {
         List<ToolResult<?>> results = List.of(
-                new SearchAttractionsTool(cache).execute(new AttractionSearchRequest("杭州", DATE, List.of(), null, 1)),
-                new SearchHotelsTool(cache).execute(new HotelSearchRequest("杭州", null, DATE, 1, null, List.of(), 1)),
+                new SearchAttractionsTool(cache, EMPTY_MAPPER).execute(new AttractionSearchRequest("杭州", DATE, List.of(), null, 1)),
+                new SearchHotelsTool(cache, EMPTY_MAPPER).execute(new HotelSearchRequest("杭州", null, DATE, 1, null, List.of(), 1)),
                 new GetWeatherTool(cache).execute(new WeatherRequest("杭州", DATE, DATE)));
 
         assertThat(results).allMatch(result -> result.provenance() != null

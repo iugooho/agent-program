@@ -1,0 +1,17 @@
+# 检索服务配置
+#
+# 主检索：独立库 sc_national_5a（全国 5A 级旅游景区），走 MySQL ngram 全文索引 +
+# 拼音首字母字段，不依赖 Elasticsearch。
+# 下面的 es.* 配置仅为历史保留，装配已由 TourismSearchConfiguration 接管。
+app:
+  search:
+    tourism:
+      schema: ${APP_SEARCH_5A_SCHEMA:sc_national_5a}
+      table: ${APP_SEARCH_5A_TABLE:scenic_spot}
+    es:
+      enabled: ${APP_SEARCH_ES_ENABLED:false}
+      uris: ${APP_SEARCH_ES_URIS:http://localhost:9200}
+      username: ${APP_SEARCH_ES_USERNAME:}
+      password: ${APP_SEARCH_ES_PASSWORD:}
+      index-prefix: ${APP_SEARCH_ES_INDEX_PREFIX:travel_}
+      timeout: ${APP_SEARCH_ES_TIMEOUT:3s}

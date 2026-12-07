@@ -31,10 +31,16 @@ dist/
 
 # 日志与临时文件
 *.log
-logs/
 tmp/
 work/
 
 # Python（生成 Word 方案的脚本）
 __pycache__/
 *.pyc
+
+# 5A 景区库种子数据（保留：别人拉下来需要它建库）
+!travel-planner/db/sc-national-5a/*.sql
+
+# Elasticsearch / Canal 本地构建产物
+travel-planner/docker/canal-adapter/canal.adapter-*.tar.gz
+travel-planner/docker/elasticsearch/data/

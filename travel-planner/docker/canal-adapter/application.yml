@@ -1,0 +1,61 @@
+es.version: es7
+# canal-adapter config: Canal (canal-server tcp) -> Elasticsearch 8
+# mode tcp consumes from canal-server:11111 (no MQ)
+# flatMessage false keeps raw RowChange (es7 adapter needs field-level mapping)
+# srcDataSources is required for adapter-side lookups (single-table here)
+# es.version at top level is mandatory: ESSyncConfigLoader reads ../conf/<es.version>/*.yml
+
+server:
+  port: 8081
+
+spring:
+  jackson:
+    date-format: yyyy-MM-dd HH:mm:ss
+    time-zone: GMT+8
+    default-property-inclusion: non_null
+
+logging:
+  level:
+    com.alibaba.otter.canal: DEBUG
+    root: INFO
+
+canal.conf:
+  mode: tcp
+  flatMessage: false
+  syncBatchSize: 1000
+  retries: -1
+  timeout:
+  accessKey:
+  secretKey:
+
+  consumerProperties:
+    canal.tcp.server.host: travel-canal-server:11111
+    canal.tcp.zookeeper.hosts:
+    canal.tcp.batch.size: 500
+    canal.tcp.username:
+    canal.tcp.password:
+
+  srcDataSources:
+    defaultDS:
+      url: jdbc:mysql://host.docker.internal:3306/travel?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+      username: canal
+      password: canal123456
+
+  canalAdapters:
+    - instance: travel
+      groups:
+        - groupId: g1
+          outerAdapters:
+            # Only the es7 plugin may be active: the es8 plugin is also on the
+            # plugins dir and shades a different ES client, so loading both makes
+            # the JVM pick EITHER copy of RestHighLevelClient and one of the two
+            # adapters dies with NoSuchMethodError / ClassCastException.
+            # es7 with mode: rest talks plain HTTP to ES 8.15.3, which is fine
+            # because we only use _bulk / _search / _count.
+            - name: es7
+              key: es7
+              hosts: http://travel-es:9200
+              properties:
+                cluster.name: docker-cluster
+                mode: rest
+                es.version: es7

@@ -19,6 +19,7 @@ spring:
     import:
       - optional:classpath:application-local.yml
       - optional:classpath:application-prod.yml
+      - optional:classpath:application-search.yml
   ai:
     # Spring AI 1.1.x 对应 Spring Boot 3.5.x，密钥只从环境变量读取。
     model:

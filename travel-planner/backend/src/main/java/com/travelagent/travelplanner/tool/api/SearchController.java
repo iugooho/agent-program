@@ -1,0 +1,158 @@
+package com.travelagent.travelplanner.tool.api;
+
+import com.travelagent.travelplanner.api.ApiResponse;
+import com.travelagent.travelplanner.auth.infrastructure.security.AuthenticatedUserProvider;
+import com.travelagent.travelplanner.tool.application.CorrectionResult;
+import com.travelagent.travelplanner.tool.application.SearchFacade;
+import com.travelagent.travelplanner.tool.application.SearchQuery;
+import com.travelagent.travelplanner.tool.application.SearchResult;
+import com.travelagent.travelplanner.tool.application.Suggestion;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.util.List;
+
+/**
+ * 全文检索接口：联想、搜索、纠错。数据源为独立库 sc_national_5a。
+ *
+ * <p>与 {@code ToolCatalogController} 的区别：那一组是「按条件取数据」的工具接口，
+ * 这一组是面向搜索框的检索接口，返回高亮片段与相关性分数。</p>
+ */
+@RestController
+@RequestMapping("/api/v1/search")
+@Tag(name = "旅行检索-全文搜索与联想")
+public class SearchController {
+
+    private final SearchFacade searchFacade;
+    private final AuthenticatedUserProvider userProvider;
+
+    public SearchController(SearchFacade searchFacade, AuthenticatedUserProvider userProvider) {
+        this.searchFacade = searchFacade;
+        this.userProvider = userProvider;
+    }
+
+    /**
+     * 联想提示。
+     *
+     * @param q     已输入的片段
+     * @param limit 最多返回条数
+     * @return 候选词列表
+     */
+    @GetMapping("/suggest")
+    @PreAuthorize("hasAuthority('tool.attraction')")
+    @Operation(summary = "搜索联想提示", description = "支持中文前缀、拼音、拼音首字母")
+    public ApiResponse<List<Suggestion>> suggest(
+            @RequestParam("q") String q,
+            @RequestParam(value = "limit", defaultValue = "10") int limit) {
+        userProvider.require();
+        return ApiResponse.ok(searchFacade.suggest(q, limit));
+    }
+
+    /**
+     * 景点全文检索。
+     *
+     * @param request 检索条件
+     * @return 带高亮片段的命中
+     */
+    @PostMapping("/attractions")
+    @PreAuthorize("hasAuthority('tool.attraction')")
+    @Operation(summary = "景点全文检索", description = "返回高亮片段，关键词用 <em> 包裹")
+    public ApiResponse<SearchResult> searchAttractions(@RequestBody SearchRequest request) {
+        userProvider.require();
+        return ApiResponse.ok(searchFacade.searchAttractions(request.toQuery()));
+    }
+
+    /**
+     * 拼写纠正。
+     *
+     * @param term 用户原始输入
+     * @return 纠正结果
+     */
+    @GetMapping("/correct")
+    @PreAuthorize("hasAuthority('tool.attraction')")
+    @Operation(summary = "拼写纠正", description = "原词无命中时给出模糊匹配到的最近景点名")
+    public ApiResponse<CorrectionResult> correct(@RequestParam("term") String term) {
+        userProvider.require();
+        return ApiResponse.ok(searchFacade.correct(term));
+    }
+
+    /**
+     * 城市候选列表，供搜索页的「城市」下拉使用。
+     *
+     * @param limit 最多返回城市数量
+     * @return 城市 + 景区数量，按数量降序
+     */
+    @GetMapping("/cities")
+    @PreAuthorize("hasAuthority('tool.attraction')")
+    @Operation(summary = "城市候选列表", description = "返回库中城市及其 5A 景区数量，供下拉选择")
+    public ApiResponse<List<SearchFacade.CityFacet>> cities(
+            @RequestParam(value = "limit", defaultValue = "60") int limit) {
+        userProvider.require();
+        return ApiResponse.ok(searchFacade.listCities(limit));
+    }
+
+    /**
+     * 检索后端是否可用。
+     *
+     * @return 检索后端状态
+     */
+    @GetMapping("/status")
+    @PreAuthorize("hasAuthority('tool.attraction')")
+    @Operation(summary = "检索后端状态", description = "5A 景区库不可达时 available=false")
+    public ApiResponse<SearchStatus> status() {
+        userProvider.require();
+        return ApiResponse.ok(new SearchStatus(searchFacade.available()));
+    }
+
+    /**
+     * 检索后端状态响应。
+     *
+     * @param available 是否可用
+     */
+    public record SearchStatus(boolean available) {
+    }
+
+    /**
+     * 检索请求体。
+     *
+     * @param keyword  关键词
+     * @param city     城市
+     * @param tags     标签
+     * @param minPrice 最低价
+     * @param maxPrice 最高价
+     * @param page     页码
+     * @param size     每页条数
+     */
+    public record SearchRequest(
+            String keyword,
+            String city,
+            List<String> tags,
+            Double minPrice,
+            Double maxPrice,
+            Integer page,
+            Integer size) {
+
+        /**
+         * 转成领域查询对象。
+         *
+         * @return 检索条件
+         */
+        public SearchQuery toQuery() {
+            return new SearchQuery(
+                    keyword,
+                    city,
+                    tags == null ? List.of() : tags,
+                    minPrice,
+                    maxPrice,
+                    page == null ? 1 : page,
+                    size == null ? 10 : size);
+        }
+    }
+}
