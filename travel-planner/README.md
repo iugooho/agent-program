@@ -424,6 +424,12 @@ MyBatis Mapper（conversations / messages）          ChatStreamHub（内存回�
 | `done` | `PlanningProgressResponse` | 终态（完成或失败） |
 | 注释 `: keepalive` | — | 心跳，前端不需要处理 |
 
+### 日志
+
+会话创建/删除、消息落库失败、SSE 断线与重连都会写结构化日志（`event=` + `key=value`，
+不记消息正文），异步生成和心跳线程会带上原请求的 `requestId`。事件名、结束原因、
+落库失败阶段与排查命令见 [`docs/logging/session-sse-logs.md`](docs/logging/session-sse-logs.md)。
+
 ### 配置
 
 | 配置 | 默认值 | 说明 |

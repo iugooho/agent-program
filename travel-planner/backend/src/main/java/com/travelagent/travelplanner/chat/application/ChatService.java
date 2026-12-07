@@ -17,6 +17,7 @@ import com.travelagent.travelplanner.chat.domain.MessageType;
 import com.travelagent.travelplanner.chat.domain.TripRequestRepository;
 import com.travelagent.travelplanner.common.error.BusinessException;
 import com.travelagent.travelplanner.common.error.ErrorCode;
+import com.travelagent.travelplanner.common.request.RequestContext;
 import java.time.LocalDateTime;
 import java.util.List;
 import org.springframework.context.ApplicationEventPublisher;
@@ -73,6 +74,7 @@ public class ChatService {
             normalized = configured == null || configured.isBlank() ? "新的对话" : configured;
         }
         Conversation conversation = conversationRepository.create(userId, normalized);
+        ChatLogs.sessionCreated(userId, conversation.id(), normalized.length());
         return toResponse(conversation);
     }
 
@@ -118,6 +120,7 @@ public class ChatService {
     public void deleteConversation(long userId, long conversationId) {
         requireConversation(userId, conversationId);
         conversationRepository.softDelete(conversationId);
+        ChatLogs.sessionDeleted(userId, conversationId);
     }
 
     /**
@@ -174,29 +177,44 @@ public class ChatService {
         }
 
         long existingMessages = messageRepository.countByConversation(conversationId);
-        ChatMessage userMessage = messageRepository.create(
-                conversationId,
-                MessageRole.USER,
-                MessageType.TEXT,
-                normalized,
-                MessageStatus.COMPLETED,
-                null,
-                null);
-        ChatMessage reply = messageRepository.create(
-                conversationId,
-                MessageRole.ASSISTANT,
-                MessageType.STREAM,
-                "",
-                MessageStatus.PENDING,
-                null,
-                null);
+        ChatMessage userMessage;
+        try {
+            userMessage = messageRepository.create(
+                    conversationId,
+                    MessageRole.USER,
+                    MessageType.TEXT,
+                    normalized,
+                    MessageStatus.COMPLETED,
+                    null,
+                    null);
+        } catch (RuntimeException exception) {
+            ChatLogs.messagePersistFailed(
+                    "insert_user_message", "USER", userId, conversationId, null, exception);
+            throw exception;
+        }
+        ChatMessage reply;
+        try {
+            reply = messageRepository.create(
+                    conversationId,
+                    MessageRole.ASSISTANT,
+                    MessageType.STREAM,
+                    "",
+                    MessageStatus.PENDING,
+                    null,
+                    null);
+        } catch (RuntimeException exception) {
+            ChatLogs.messagePersistFailed(
+                    "insert_reply_placeholder", "ASSISTANT", userId, conversationId, null, exception);
+            throw exception;
+        }
         LocalDateTime now = LocalDateTime.now();
         conversationRepository.touch(conversationId, now);
         if (existingMessages == 0) {
             conversationRepository.rename(conversationId, titleFrom(normalized));
         }
 
-        eventPublisher.publishEvent(new ChatReplyRequested(conversationId, reply.id()));
+        eventPublisher.publishEvent(new ChatReplyRequested(
+                conversationId, reply.id(), userId, RequestContext.currentRequestId()));
         Conversation refreshed = requireConversation(userId, conversationId);
         return new ChatExchangeResponse(
                 toResponse(refreshed),

@@ -2,12 +2,14 @@ package com.travelagent.travelplanner.chat.api;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travelagent.travelplanner.auth.infrastructure.security.AuthenticatedUser;
+import com.travelagent.travelplanner.chat.application.ChatLogs;
 import com.travelagent.travelplanner.chat.application.PlanningProgressSource;
 import com.travelagent.travelplanner.chat.application.TripPlanningService;
 import com.travelagent.travelplanner.chat.config.ChatProperties;
 import com.travelagent.travelplanner.chat.domain.PlanningProgress;
 import com.travelagent.travelplanner.common.error.BusinessException;
 import com.travelagent.travelplanner.common.error.ErrorCode;
+import com.travelagent.travelplanner.common.request.RequestContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.io.IOException;
@@ -18,6 +20,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Qualifier;
@@ -35,6 +38,10 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  * <p>事件协议：{@code ready} → 若干 {@code progress} → {@code done}，期间用 SSE 注释做心跳。
  * 进度是状态快照而不是增量，所以断线重连只需按 tripId 重新订阅，服务端直接推当前快照，
  * 不用回放历史事件。</p>
+ *
+ * <p>订阅建立与结束都写结构化日志（{@link ChatLogs}），打开时带上当时的阶段，
+ * 结束原因区分正常完成、客户端断开、超时和发送失败；因为进度流是快照式的，
+ * 重连在日志里表现为一次新的 {@code opened}，不带 Last-Event-ID。</p>
  */
 @RestController
 @RequestMapping("/api/v1/trips")
@@ -99,16 +106,18 @@ public class TripStreamController {
             Authentication authentication) {
         long userId = currentUser(authentication).id();
         // 提前做归属校验：不存在的 trip 直接返回 404，不建立空流。
-        tripPlanningService.progress(userId, tripId);
-        ProgressSession session = new ProgressSession(tripId, millis(properties.streamTimeout()));
-        planningScheduler.execute(() -> {
+        PlanningProgressResponse initial = tripPlanningService.progress(userId, tripId);
+        ProgressSession session = new ProgressSession(
+                tripId, userId, millis(properties.streamTimeout()), RequestContext.currentRequestId());
+        ChatLogs.progressStreamOpened(userId, tripId, initial.stage(), initial.status());
+        planningScheduler.execute(() -> session.runInRequest(() -> {
             try {
                 session.start();
             } catch (RuntimeException exception) {
                 log.warn("规划进度流初始化失败 tripId={}", tripId, exception);
-                session.finish();
+                session.finish(ChatLogs.SSE_ERROR);
             }
-        });
+        }));
         return session.emitter();
     }
 
@@ -128,19 +137,29 @@ public class TripStreamController {
     private final class ProgressSession {
 
         private final long tripId;
+        private final long userId;
+        private final String requestId;
         private final SseEmitter emitter;
         private final AtomicBoolean finished = new AtomicBoolean();
         private final AtomicInteger sequence = new AtomicInteger();
+        private final AtomicLong sentEvents = new AtomicLong();
+        private final long startedAtMillis = System.currentTimeMillis();
         private volatile PlanningProgress last;
         private volatile long lastHeartbeatAt = System.currentTimeMillis();
         private volatile ScheduledFuture<?> task;
 
-        private ProgressSession(long tripId, long timeout) {
+        private ProgressSession(long tripId, long userId, long timeout, String requestId) {
             this.tripId = tripId;
+            this.userId = userId;
+            this.requestId = requestId;
             this.emitter = new SseEmitter(timeout);
-            this.emitter.onTimeout(this::finish);
-            this.emitter.onError(ignored -> finish());
-            this.emitter.onCompletion(this::finish);
+            this.emitter.onTimeout(() -> finish(ChatLogs.SSE_TIMEOUT));
+            this.emitter.onError(ignored -> finish(ChatLogs.SSE_ERROR));
+            this.emitter.onCompletion(() -> finish(ChatLogs.SSE_CLIENT_CLOSED));
+        }
+
+        private void runInRequest(Runnable action) {
+            RequestContext.runWith(requestId, action);
         }
 
         private SseEmitter emitter() {
@@ -150,10 +169,13 @@ public class TripStreamController {
         private void start() {
             sendEvent("ready", null, Map.of("tripId", tripId));
             pushSnapshot(true);
+            if (finished.get()) {
+                return;
+            }
             long pollMillis = Math.max(200L, millis(properties.progressPollInterval()));
             long heartbeatMillis = Math.max(1_000L, millis(properties.heartbeatInterval()));
             task = planningScheduler.scheduleWithFixedDelay(
-                    () -> tick(heartbeatMillis),
+                    () -> runInRequest(() -> tick(heartbeatMillis)),
                     pollMillis,
                     pollMillis,
                     TimeUnit.MILLISECONDS);
@@ -172,7 +194,7 @@ public class TripStreamController {
                 }
             } catch (RuntimeException exception) {
                 log.warn("规划进度推送失败 tripId={}", tripId, exception);
-                finish();
+                finish(ChatLogs.SSE_ERROR);
             }
         }
 
@@ -182,7 +204,7 @@ public class TripStreamController {
                 sendEvent("error", null, new ChatStreamErrorEvent(
                         ErrorCode.TRIP_REQUEST_NOT_FOUND.code(),
                         ErrorCode.TRIP_REQUEST_NOT_FOUND.message()));
-                finish();
+                finish(ChatLogs.SSE_SNAPSHOT_FAILED);
                 return;
             }
             if (!force && current.equals(last)) {
@@ -193,7 +215,7 @@ public class TripStreamController {
             sendEvent("progress", (long) sequence.incrementAndGet(), payload);
             if (current.status().terminal()) {
                 sendEvent("done", (long) sequence.incrementAndGet(), payload);
-                finish();
+                finish(ChatLogs.SSE_COMPLETED);
             }
         }
 
@@ -204,7 +226,8 @@ public class TripStreamController {
             try {
                 emitter.send(SseEmitter.event().comment("keepalive"));
             } catch (IOException | IllegalStateException exception) {
-                finish();
+                log.debug("规划进度心跳发送失败 tripId={}", tripId, exception);
+                finish(ChatLogs.SSE_SEND_FAILED);
             }
         }
 
@@ -219,13 +242,14 @@ public class TripStreamController {
                 }
                 builder.data(objectMapper.writeValueAsString(data));
                 emitter.send(builder);
+                sentEvents.incrementAndGet();
             } catch (IOException | IllegalStateException exception) {
                 log.debug("规划进度流发送失败 tripId={}", tripId, exception);
-                finish();
+                finish(ChatLogs.SSE_SEND_FAILED);
             }
         }
 
-        private void finish() {
+        private void finish(String reason) {
             if (!finished.compareAndSet(false, true)) {
                 return;
             }
@@ -238,6 +262,9 @@ public class TripStreamController {
             } catch (IllegalStateException ignored) {
                 // 已经完成或超时，无需重复处理。
             }
+            long durationMillis = System.currentTimeMillis() - startedAtMillis;
+            runInRequest(() -> ChatLogs.progressStreamClosed(
+                    userId, tripId, reason, durationMillis, sentEvents.get()));
         }
     }
 }

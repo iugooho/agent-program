@@ -2,6 +2,7 @@ package com.travelagent.travelplanner.chat.api;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travelagent.travelplanner.auth.infrastructure.security.AuthenticatedUser;
+import com.travelagent.travelplanner.chat.application.ChatLogs;
 import com.travelagent.travelplanner.chat.application.ChatService;
 import com.travelagent.travelplanner.chat.application.ChatStreamHub;
 import com.travelagent.travelplanner.chat.config.ChatProperties;
@@ -11,6 +12,7 @@ import com.travelagent.travelplanner.chat.domain.MessageStatus;
 import com.travelagent.travelplanner.chat.domain.MessageType;
 import com.travelagent.travelplanner.common.error.BusinessException;
 import com.travelagent.travelplanner.common.error.ErrorCode;
+import com.travelagent.travelplanner.common.request.RequestContext;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import java.io.IOException;
@@ -20,6 +22,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicLong;
 import java.util.concurrent.atomic.AtomicReference;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -39,6 +42,10 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
  *
  * <p>接口只负责传输：用户消息和助手占位已经先落库，这里按 Last-Event-ID 回放
  * 或实时推送增量，完成后发送 done 事件。断线重连时带上最后收到的 id 即可续传。</p>
+ *
+ * <p>连接与断开都写结构化日志（{@link ChatLogs}）：打开时记录起始序号和消息状态，
+ * 回放时记录补了多少条，结束时记录原因（正常完成 / 客户端断开 / 超时 / 发送失败）
+ * 和送达条数，用于区分“用户关页面”和“服务端写不出去”。</p>
  */
 @RestController
 @RequestMapping("/api/v1/conversations")
@@ -112,30 +119,35 @@ public class ChatStreamController {
             throw new BusinessException(ErrorCode.CHAT_STATE_INVALID, "该消息不是流式回复");
         }
 
+        long afterSequence = after != null ? Math.max(0, after) : parseSequence(lastEventId);
+        // 生成中的消息、或带 Last-Event-ID 的请求都视为“接上已有流”，而不是第一次订阅。
+        boolean resumed = message.status() == MessageStatus.STREAMING || afterSequence > 0;
         long timeout = properties.streamTimeout() == null
                 ? DEFAULT_TIMEOUT_MILLIS
                 : properties.streamTimeout().toMillis();
-        StreamSession session = new StreamSession(userId, conversationId, messageId, timeout);
+        StreamSession session = new StreamSession(
+                userId, conversationId, messageId, timeout, RequestContext.currentRequestId());
+        ChatLogs.chatStreamOpened(
+                userId, conversationId, messageId, afterSequence, resumed, message.status().name());
         if (message.status() == MessageStatus.COMPLETED) {
             return defer(session, () -> {
                 session.sendCompleted(message);
-                session.finish();
+                session.finish(ChatLogs.SSE_SNAPSHOT_COMPLETED);
             });
         }
         if (message.status() == MessageStatus.FAILED) {
             return defer(session, () -> {
                 session.sendError(ErrorCode.CHAT_GENERATION_FAILED.code(), failureMessage(message));
-                session.finish();
+                session.finish(ChatLogs.SSE_SNAPSHOT_FAILED);
             });
         }
         if (message.status() == MessageStatus.STREAMING && !streamHub.isActive(messageId)) {
             return defer(session, () -> {
                 session.sendError(ErrorCode.CHAT_STATE_INVALID.code(), "回复生成状态已失效，请重新发送");
-                session.finish();
+                session.finish(ChatLogs.SSE_STALE);
             });
         }
 
-        long afterSequence = after != null ? Math.max(0, after) : parseSequence(lastEventId);
         return defer(session, () -> session.start(afterSequence));
     }
 
@@ -143,14 +155,14 @@ public class ChatStreamController {
      * 交给调度线程发送首帧/终止帧，避免在控制器返回前完成 emitter 导致响应长度计算异常。
      */
     private SseEmitter defer(StreamSession session, Runnable action) {
-        heartbeatScheduler.execute(() -> {
+        heartbeatScheduler.execute(() -> session.runInRequest(() -> {
             try {
                 action.run();
             } catch (RuntimeException exception) {
                 log.warn("SSE 初始化失败 messageId={}", session.messageId, exception);
-                session.finish();
+                session.finish(ChatLogs.SSE_ERROR);
             }
-        });
+        }));
         return session.emitter();
     }
 
@@ -185,20 +197,34 @@ public class ChatStreamController {
         private final long userId;
         private final long conversationId;
         private final long messageId;
+        private final String requestId;
         private final SseEmitter emitter;
         private final AtomicReference<ChatStreamHub.Subscription> subscription =
                 new AtomicReference<>();
         private final AtomicBoolean finished = new AtomicBoolean();
+        private final AtomicLong sentChunks = new AtomicLong();
+        private final AtomicLong lastSequence = new AtomicLong();
+        private final long startedAtMillis = System.currentTimeMillis();
         private volatile ScheduledFuture<?> heartbeat;
 
-        private StreamSession(long userId, long conversationId, long messageId, long timeout) {
+        private StreamSession(
+                long userId,
+                long conversationId,
+                long messageId,
+                long timeout,
+                String requestId) {
             this.userId = userId;
             this.conversationId = conversationId;
             this.messageId = messageId;
+            this.requestId = requestId;
             this.emitter = new SseEmitter(timeout);
-            this.emitter.onTimeout(this::finish);
-            this.emitter.onError(ignored -> finish());
-            this.emitter.onCompletion(this::finish);
+            this.emitter.onTimeout(() -> finish(ChatLogs.SSE_TIMEOUT));
+            this.emitter.onError(ignored -> finish(ChatLogs.SSE_ERROR));
+            this.emitter.onCompletion(() -> finish(ChatLogs.SSE_CLIENT_CLOSED));
+        }
+
+        private void runInRequest(Runnable action) {
+            RequestContext.runWith(requestId, action);
         }
 
         private SseEmitter emitter() {
@@ -207,8 +233,16 @@ public class ChatStreamController {
 
         private void start(long afterSequence) {
             sendEvent("ready", null, Map.of("messageId", messageId));
+            if (finished.get()) {
+                return;
+            }
             ChatStreamHub.Subscription handle = streamHub.subscribe(messageId, afterSequence, this);
             subscription.set(handle);
+            long replayed = sentChunks.get();
+            if (replayed > 0) {
+                ChatLogs.chatStreamReplayed(
+                        userId, conversationId, messageId, afterSequence, replayed);
+            }
             if (finished.get()) {
                 handle.close();
                 return;
@@ -218,7 +252,7 @@ public class ChatStreamController {
                     ? DEFAULT_HEARTBEAT_MILLIS
                     : Math.max(1_000L, interval.toMillis());
             heartbeat = heartbeatScheduler.scheduleAtFixedRate(
-                    this::sendHeartbeat,
+                    () -> runInRequest(this::sendHeartbeat),
                     heartbeatMillis,
                     heartbeatMillis,
                     TimeUnit.MILLISECONDS);
@@ -226,32 +260,39 @@ public class ChatStreamController {
 
         @Override
         public void onChunk(long sequence, String content) {
-            sendEvent(
-                    "delta",
-                    sequence,
-                    new ChatDeltaEvent(messageId, sequence, content));
+            runInRequest(() -> {
+                sendEvent("delta", sequence, new ChatDeltaEvent(messageId, sequence, content));
+                if (!finished.get()) {
+                    sentChunks.incrementAndGet();
+                    lastSequence.set(sequence);
+                }
+            });
         }
 
         @Override
         public void onComplete() {
-            ChatMessage message;
-            try {
-                message = chatService.getOwnedMessage(userId, conversationId, messageId);
-            } catch (RuntimeException exception) {
-                log.warn("读取流式回复最终状态失败 messageId={}", messageId, exception);
-                sendError(ErrorCode.CHAT_GENERATION_FAILED.code(),
-                        ErrorCode.CHAT_GENERATION_FAILED.message());
-                finish();
-                return;
-            }
-            sendCompleted(message);
-            finish();
+            runInRequest(() -> {
+                ChatMessage message;
+                try {
+                    message = chatService.getOwnedMessage(userId, conversationId, messageId);
+                } catch (RuntimeException exception) {
+                    log.warn("读取流式回复最终状态失败 messageId={}", messageId, exception);
+                    sendError(ErrorCode.CHAT_GENERATION_FAILED.code(),
+                            ErrorCode.CHAT_GENERATION_FAILED.message());
+                    finish(ChatLogs.SSE_GENERATION_FAILED);
+                    return;
+                }
+                sendCompleted(message);
+                finish(ChatLogs.SSE_COMPLETED);
+            });
         }
 
         @Override
         public void onError(int code, String message) {
-            sendError(code, message);
-            finish();
+            runInRequest(() -> {
+                sendError(code, message);
+                finish(ChatLogs.SSE_GENERATION_FAILED);
+            });
         }
 
         private void sendCompleted(ChatMessage message) {
@@ -269,7 +310,8 @@ public class ChatStreamController {
             try {
                 emitter.send(SseEmitter.event().comment("keepalive"));
             } catch (IOException | IllegalStateException exception) {
-                finish();
+                log.debug("SSE 心跳发送失败，关闭订阅 messageId={}", messageId, exception);
+                finish(ChatLogs.SSE_SEND_FAILED);
             }
         }
 
@@ -286,11 +328,11 @@ public class ChatStreamController {
                 emitter.send(builder);
             } catch (IOException | IllegalStateException exception) {
                 log.debug("SSE 发送失败，关闭订阅 messageId={}", messageId, exception);
-                finish();
+                finish(ChatLogs.SSE_SEND_FAILED);
             }
         }
 
-        private void finish() {
+        private void finish(String reason) {
             if (!finished.compareAndSet(false, true)) {
                 return;
             }
@@ -307,6 +349,15 @@ public class ChatStreamController {
             } catch (IllegalStateException ignored) {
                 // 已经完成或超时，无需重复处理。
             }
+            long durationMillis = System.currentTimeMillis() - startedAtMillis;
+            runInRequest(() -> ChatLogs.chatStreamClosed(
+                    userId,
+                    conversationId,
+                    messageId,
+                    reason,
+                    durationMillis,
+                    sentChunks.get(),
+                    lastSequence.get()));
         }
     }
 }

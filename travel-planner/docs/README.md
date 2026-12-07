@@ -62,3 +62,8 @@ npm --prefix frontend run build
 本次交付明确不包含微信扫码登录，目标接口数由 58 个缩减为 53 个；微信扫码 5 个接口作为后续
 迭代项。当前已实现集合仍以 `openapi.json` 的 `paths` 为准，范围决策见 `delivery-scope.md`。
 请求 ID、幂等、防重放和指标端点配置见 `request-protection.md`。
+
+## 运行日志
+
+会话与 SSE 的结构化日志（事件名、字段、断线/重连判定与排查命令）见
+[`logging/session-sse-logs.md`](logging/session-sse-logs.md)。
