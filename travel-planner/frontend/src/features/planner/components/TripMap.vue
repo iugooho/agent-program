@@ -199,8 +199,10 @@ defineExpose({ resize: () => chart.value?.resize() })
 
 <template>
   <div class="trip-map">
-    <div ref="container" class="trip-map__el" :style="{ height: height }" />
-    <p v-if="points.length === 0" class="trip-map__empty">这版行程还没有带坐标的点</p>
+    <div v-show="points.length > 0" ref="container" class="trip-map__el" :style="{ height: height }" />
+    <p v-if="points.length === 0" class="trip-map__empty">
+      这版行程里还没有带经纬度的点。生成一版新行程后，景点、餐厅、酒店会按三种颜色落到这里。
+    </p>
   </div>
 </template>
 

@@ -1635,10 +1635,10 @@ onBeforeUnmount(closeStream)
         :available="knowledgeAvailable"
       />
 
-      <section v-if="mapPoints.length > 0" class="trip" data-testid="planner-map">
+      <section class="trip" data-testid="planner-map">
         <div class="trip-head">
           <span>行程地图</span>
-          <span class="trip-legend">
+          <span v-if="mapPoints.length > 0" class="trip-legend">
             <span><i class="dot dot--spot" />景点 {{ mapCounts['景点'] }}</span>
             <span><i class="dot dot--food" />餐饮 {{ mapCounts['餐饮'] }}</span>
             <span><i class="dot dot--stay" />住宿 {{ mapCounts['住宿'] }}</span>
@@ -1765,13 +1765,20 @@ onBeforeUnmount(closeStream)
   color: #dc2626;
 }
 
-@media (max-width: 1280px) {
+@media (max-width: 1360px) {
   .planner-shell {
-    grid-template-columns: 220px minmax(0, 1fr);
+    grid-template-columns: 200px minmax(0, 1fr) 300px;
+  }
+}
+
+@media (max-width: 1120px) {
+  .planner-shell {
+    grid-template-columns: 190px minmax(0, 1fr);
   }
 
-  /* 右栏在窄屏收起：知识库内容属于"看得到更好"，不能挤掉聊天主区域。
-     基础 .kg 样式写在媒体查询之后，同权重会盖掉 display:none，这里加一层父选择器提权 */
+  /* 1120 以下右栏真的没地方放了才收起：知识库和地图属于"看得到更好"，
+     不能挤掉聊天主区域。基础 .kg 样式写在媒体查询之后，同权重会盖掉
+     display:none，这里加一层父选择器提权 */
   .planner-shell > .kg {
     display: none;
   }
