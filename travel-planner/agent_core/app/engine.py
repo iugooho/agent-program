@@ -11,11 +11,12 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import AIMessage, HumanMessage
 from rich.console import Console
 from rich.text import Text
 
 from app import memory
+from app.agents.common import history_text
 from app.checkpoint import get_checkpointer
 from app.config import settings
 from app.graph import build_graph
@@ -60,6 +61,13 @@ _TRAVEL_VERBS = (
 _GREETING_RE = re.compile(r"你好|您好|哈喽|嗨|在吗|在么|在不在|\bhi\b|\bhello\b|\bhey\b", re.I)
 _THANKS_RE = re.compile(r"谢谢|感谢|多谢|辛苦了")
 _BYE_RE = re.compile(r"再见|拜拜|\bbye\b", re.I)
+
+# 接话用的时间/人数表达："12月去""下个月""周末""两个人"
+_FOLLOWUP_TIME_RE = re.compile(
+    r"\d{1,2}\s*月|[上下这那]\s*个?\s*月|周末|假期|寒假|暑假|国庆|春节|五一|十一|"
+    r"春天|夏天|秋天|冬天|明[年春夏秋冬]|"
+    r"\d+\s*个?\s*人|[一二两三四五六七八九十]\s*(?:个)?\s*人"
+)
 
 _GREETING_REPLY = (
     "在的，我是小风，智旅的行程助手。\n"
@@ -361,13 +369,17 @@ class TripPlannerEngine:
             return self.snapshot()
 
         # 闲聊/身份提问：直接回复，不进图、不写状态，避免污染行程
-        if intent == "auto" and looks_like_smalltalk(text):
+        # 例外是"接话"（"12月去"这种）：闲聊分支看不到上文，会把刚聊过的目的地弄丢，
+        # 这类要进问答，让它带着历史去答，而不是反问"想去哪儿"
+        if intent == "auto" and looks_like_smalltalk(text) and not self._is_elliptical_followup(text):
             return self._smalltalk(text)
 
         state = self.snapshot()
 
         if intent == "auto":
-            if looks_like_place_lookup(text):
+            if self._is_elliptical_followup(text):
+                intent = "ask"
+            elif looks_like_place_lookup(text):
                 # "北京有什么景点"：查知识库直接答，进规划只会被追问天数/人数
                 intent = "ask"
             elif not state.get("draft"):
@@ -424,28 +436,68 @@ class TripPlannerEngine:
     def plan(self, text: str) -> dict[str, Any]:
         return self.chat(text, intent="plan")
 
+    def _recent_messages(self, limit: int = 6) -> list[Any]:
+        """图状态里的最近几轮消息；闲聊分支不走图，靠它接上文。"""
+        try:
+            return list((self.snapshot().get("messages") or [])[-limit:])
+        except Exception:  # noqa: BLE001 - 读不到存档就当没有历史
+            return []
+
     def _brief_context(self) -> str:
-        """给闲聊回复一点上下文，让"小风"知道现在排到哪一步了。"""
+        """给闲聊回复一点上下文，让"小风"知道现在排到哪一步了、刚在聊什么。"""
         state = self.snapshot()
         req = state.get("requirements") or {}
         draft = state.get("draft") or {}
         if draft:
             dests = "、".join(str(x) for x in (req.get("destinations") or [])) or "行程"
-            return (
+            brief = (
                 f"已有一份 {dests} {req.get('days') or ''}天{req.get('nights') or ''}晚 的行程，"
                 f"预计 ¥{float(draft.get('total_cost') or 0):.0f}，已经质检过，可以直接改。"
             )
-        if req:
-            return (
+        elif req:
+            brief = (
                 f"需求已解析到一半：{req.get('origin') or ''} → "
                 f"{'、'.join(str(x) for x in (req.get('destinations') or []))}，但还没排出行程。"
             )
-        return "还没有生成行程"
+        else:
+            brief = "还没有生成行程"
+        history = history_text(state.get("messages") or [], limit=6)
+        if history:
+            brief += f"\n最近几轮对话：\n{history}"
+        return brief
+
+    def _remember_exchange(self, question: str, answer: str) -> None:
+        """闲聊不进图，但这一问一答要写回图状态，否则下一轮完全看不到刚才聊过什么。"""
+        try:
+            self.graph.update_state(
+                self._config(),
+                {"messages": [HumanMessage(content=question), AIMessage(content=answer)]},
+            )
+        except Exception:  # noqa: BLE001 - 记不住不影响这次回复
+            pass
+
+    def _is_elliptical_followup(self, text: str) -> bool:
+        """短句接话：没有地名，但明显在接着上一轮说（"12月去""两个人""那春天吧"）。
+
+        这类句子本身信息不完整，绝不能当闲聊——闲聊分支没有上下文，
+        只能反问"想去哪儿"，等于把用户刚说过的目的地丢了。
+        """
+        t = (text or "").strip()
+        if not t or len(t) > 12:
+            return False
+        if any(name in t for name in _place_names()):
+            return False
+        if not _FOLLOWUP_TIME_RE.search(t):
+            return False
+        return bool(self._recent_messages(4))
 
     def _smalltalk(self, text: str) -> dict[str, Any]:
         # 感谢、告别这种一句话就能回的，用预置话术，省一次调用也不容易跑偏
         if _THANKS_RE.search(text) or _BYE_RE.search(text):
-            return {"intent": "smalltalk", "answer": _static_reply(text), "trace": ["[小风] 闲聊（预置话术）"]}
+            reply = _static_reply(text)
+            # 预置话术也要进状态：否则下一轮问"那你还记得我刚说去哪吗"就露馅了
+            self._remember_exchange(text, reply)
+            return {"intent": "smalltalk", "answer": reply, "trace": ["[小风] 闲聊（预置话术）"]}
         # 问候交给模型：固定成"报天数人数"的开场白太像表单说明
         try:
             reply = chat_text(
@@ -454,6 +506,7 @@ class TripPlannerEngine:
                 temperature=0.5,
                 max_tokens=400,
             )
+            self._remember_exchange(text, reply)
             return {"intent": "smalltalk", "answer": reply, "trace": ["[小风] 闲聊回复"]}
         except Exception as exc:  # noqa: BLE001
             static = _static_reply(text) or _FALLBACK_REPLY

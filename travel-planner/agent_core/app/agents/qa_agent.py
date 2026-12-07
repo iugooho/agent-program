@@ -92,15 +92,43 @@ def _place_in(text: str) -> tuple[str, str]:
     return best, kind
 
 
-def _knowledge(question: str) -> tuple[list[dict[str, Any]], str]:
+def _history_place(messages: list[Any]) -> tuple[str, str]:
+    """从最近几轮对话里倒着找最近提到的地名；"12月去"这种接话全靠它。
+
+    优先只看用户说过的话：助手上一轮往往一口气列了七八个城市，
+    拿它当"当前目的地"会把话题带偏（问湖南的事，却按张家界去查）。
+    """
+    recent = messages[-6:]
+    for msg in reversed(recent):
+        if getattr(msg, "type", "") != "human":
+            continue
+        place, kind = _place_in(str(getattr(msg, "content", "") or ""))
+        if place:
+            return place, kind
+    for msg in reversed(recent):
+        place, kind = _place_in(str(getattr(msg, "content", "") or ""))
+        if place:
+            return place, kind
+    return "", ""
+
+
+def _knowledge(question: str, messages: list[Any] | None = None) -> tuple[list[dict[str, Any]], str]:
     """查本地图谱里与问题地点相关的条目；返回 (条目, trace)。
 
     只做"召回 + 去重 + 裁短"，判断哪条最相关交给模型——图谱里的度只表示连接数，
     不等于"最值得去"，按度硬排会把省会节点排到第一。
+
+    问题本身没地名时（"12月去""那好玩吗"），从历史里沿用最近提到的地点，
+    否则这一轮就不查图谱，答案会飘回通用常识。
     """
     if not _wants_knowledge(question) or not kg.available():
         return [], ""
     place, kind = _place_in(question)
+    carried = ""
+    if not place and messages:
+        place, kind = _history_place(messages)
+        if place:
+            carried = f"[qa] 问句没带地名，沿用上文「{place}」"
     payloads = []
     try:
         if place:
@@ -136,8 +164,10 @@ def _knowledge(question: str) -> tuple[list[dict[str, Any]], str]:
             )
     items = items[:15]
     if not items:
-        return [], f"[qa] 知识库无「{place or question[:8]}」相关条目，按通用知识作答"
-    return items, f"[qa] 知识库命中 {len(items)} 条（{place or '关键词'}）"
+        trace = f"[qa] 知识库无「{place or question[:8]}」相关条目，按通用知识作答"
+        return [], "；".join(x for x in (carried, trace) if x)
+    trace = f"[qa] 知识库命中 {len(items)} 条（{place or '关键词'}）"
+    return items, "；".join(x for x in (carried, trace) if x)
 
 
 def _spots(draft: dict[str, Any], limit: int = 20) -> list[dict[str, Any]]:
@@ -171,7 +201,7 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
             local_notes.append(f"{city.get('name')}：{note}")
     local_notes.extend((research.get("source_note") and [research.get("source_note")]) or [])
 
-    knowledge, kb_trace = _knowledge(question)
+    knowledge, kb_trace = _knowledge(question, state.get("messages") or [])
     if kb_trace:
         trace.append(kb_trace)
 
