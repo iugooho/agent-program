@@ -99,8 +99,7 @@ export async function fetchRunStatus(
   return response.data.data
 }
 
-/** 取成稿。itinerary 可能为 null（还在跑或已失败），由页面按 status 决定展示什么。 */ export async function fetchItinerary(
-  tripId: string,
+/** 取成稿。itinerary 可能为 null（还在跑或已失败），由页面按 status 决定展示什么。 */ export async function fetchItinerary(  tripId: string,
   runId: string
 ): Promise<{ status: string; itinerary: Itinerary | null; error: string }> {
   const response = await http.get<{ data: AgentItineraryResponse }>(
@@ -197,4 +196,23 @@ export async function fetchPlanningHistory(tripId: string): Promise<PlanningHist
 /** 删除一个规划会话。 */
 export async function deletePlanningHistory(tripId: string): Promise<void> {
   await http.delete(`/v1/trips/${tripId}/history`)
+}
+
+/** 高德 POI 详情：点图上的圆点时补实景图、评分、营业时间、电话。 */
+export interface PoiDetail {
+  poiId: string
+  name?: string
+  type?: string
+  address?: string
+  tel?: string
+  rating?: string
+  cost?: string
+  openTime?: string
+  photos: string[]
+}
+
+export async function fetchPoiDetail(poiId: string): Promise<PoiDetail> {
+  const response = await http.get<{ data?: PoiDetail } & PoiDetail>('/v1/map/poi', { params: { poiId } })
+  const data = response.data.data ?? response.data
+  return { ...data, photos: data.photos ?? [] }
 }

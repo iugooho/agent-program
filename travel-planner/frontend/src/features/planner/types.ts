@@ -99,6 +99,8 @@ export interface ItinerarySegment {
   ticket_high?: number
   ticket_basis?: string
   poi_id?: string
+  /** 高德返回的电话，详情卡片直接展示 */
+  tel?: string
 }
 
 /** 住宿候选：换酒店从这几家里挑，不需要重新取数。 */

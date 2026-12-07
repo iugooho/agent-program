@@ -29,11 +29,26 @@ export interface MapPoint {
   lng: number
   note?: string
   address?: string
+  /** 下面是右栏详情卡片要用的：时间、时长、花费、营业时间、电话、怎么过去 */
+  slot?: string
+  start?: string
+  end?: string
+  durationMin?: number
+  cost?: number
+  openTime?: string
+  tel?: string
+  transfer?: string
+  /** 高德 POI id：详情卡片的实景图靠它查 */
+  poiId?: string
 }
 
-const props = withDefaults(defineProps<{ points: MapPoint[]; height?: string }>(), {
-  height: '280px'
-})
+const props = withDefaults(
+  defineProps<{ points: MapPoint[]; height?: string; selectedKey?: string }>(),
+  {
+    height: '280px',
+    selectedKey: ''
+  }
+)
 
 const emit = defineEmits<{ (e: 'pick', point: MapPoint): void }>()
 
@@ -57,20 +72,16 @@ let amapPromise: Promise<AmapNamespace> | null = null
 let amapNs: AmapNamespace | null = null
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let amapMap: any = null
-let amapInfo: { close: () => void; open: (map: unknown, position: [number, number]) => void } | null = null
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 let amapOverlays: any[] = []
-let pickBound = false
+/** 下一次重画要不要重新校准视野（换行程要，换选中点不要） */
+let fitViewOnNextDraw = true
 
 /* 高德 JS API 的全局对象只需要这几个，自己声明一个最小类型，免得为 any 到处加注释 */
 interface AmapNamespace {
   Map: new (el: HTMLElement | string, opts: Record<string, unknown>) => unknown
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   Marker: new (opts: Record<string, unknown>) => any
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  InfoWindow: new (opts: Record<string, unknown>) => any
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  Pixel: new (x: number, y: number) => any
 }
 
 /**
@@ -114,92 +125,61 @@ function center(): [number, number] {
 function clearOverlays(): void {
   if (amapMap && amapOverlays.length > 0) amapMap.remove(amapOverlays)
   amapOverlays = []
-  amapInfo?.close()
-  amapInfo = null
 }
 
-/** 点的点击交给容器做事件委托：高德会把 content 复刻成自己的节点，节点上的监听会丢。 */
-function onMapClick(event: MouseEvent): void {
-  const target = (event.target as HTMLElement | null)?.closest('[data-point-key]') as HTMLElement | null
-  if (!target || !amapNs) return
-  const point = props.points.find((item) => item.key === target.dataset.pointKey)
-  if (!point) return
-  event.stopPropagation()
-  // 先抛选中事件：气泡万一出问题，也不该让"点了没反应"
-  emit('pick', point)
-  try {
-    showInfo(amapNs, point)
-  } catch (error) {
-    // 气泡只是锦上添花，画不出来就算了
-    console.warn('[trip-map] 信息窗打开失败', error)
-  }
-}
-function bindPick(): void {
-  const el = container.value
-  if (!el || pickBound) return
-  el.addEventListener('click', onMapClick)
-  pickBound = true
-}
-
-/** 把点画到高德地图上：同色圆点（里面是第几天），点一下弹信息窗。 */
+/**
+ * 点圆点只负责"选中"，不再弹信息窗——详情就在图下面的卡片里，
+ * 气泡盖在图上反而挡住别的点。
+ *
+ * 点击用 Marker 自己的 click 事件，而不是在 content 的 DOM 上挂监听：
+ * 高德会把 content 的 HTML 复刻成自己的节点，原始节点的监听会丢；
+ * 而且多个 Marker 的容器会互相盖住，靠 DOM 命中还会点到隔壁的点。
+ */
+/** 把点画到高德地图上：同色圆点（里面是第几天），点一下下面的卡片换成这一站。 */
 function drawOverlays(amap: AmapNamespace): void {
   if (!amapMap) return
   clearOverlays()
   const colorOf = new Map(GROUPS.map((g) => [g.kind, g.color]))
   amapOverlays = props.points.map((point) => {
-    // 用 HTML content 而不是 CircleMarker：圆点能直接写"第几天"，点击也走 DOM 事件，好排查
+    // 用 HTML content 而不是 CircleMarker：圆点能直接写"第几天"、能放大高亮
     const dot = document.createElement('div')
+    const selected = props.selectedKey !== '' && point.key === props.selectedKey
+    const size = selected ? 24 : 18
     dot.style.cssText =
-      'width:18px;height:18px;border-radius:50%;box-sizing:border-box;' +
+      `width:${size}px;height:${size}px;border-radius:50%;box-sizing:border-box;` +
       `background:${colorOf.get(point.kind) ?? '#2563eb'};border:2px solid #fff;` +
-      'box-shadow:0 1px 4px rgba(15,23,42,.45);color:#fff;font-size:10px;font-weight:700;' +
-      'line-height:14px;text-align:center;font-family:system-ui,sans-serif;cursor:pointer'
+      `box-shadow:0 1px 5px rgba(15,23,42,${selected ? '.6' : '.45'})${selected ? ',0 0 0 3px rgba(37,99,235,.35)' : ''};` +
+      `color:#fff;font-size:${selected ? 12 : 10}px;font-weight:700;line-height:${selected ? 20 : 14}px;` +
+      'text-align:center;font-family:system-ui,sans-serif;cursor:pointer;transition:width .15s,height .15s'
     dot.textContent = String(point.day)
     dot.title = `${point.name}（第 ${point.day} 天 · ${point.kind}）`
-    // 高德是把 content 的 HTML 复刻进自己的节点里，直接 addEventListener 会丢；
-    // 所以只留标记属性，点击统一交给容器上的事件委托（见 bindPick）
     dot.dataset.pointKey = point.key
-    return new amap.Marker({
+    const marker = new amap.Marker({
       position: [point.lng, point.lat],
       anchor: 'center',
       zIndex: 130,
       cursor: 'pointer',
       content: dot
     })
+    // 高德自己派发的 click，绕开 DOM 复刻导致的监听丢失
+    marker.on('click', () => emit('pick', point))
+    return marker
   })
   amapMap.add(amapOverlays)
   // 开发时想在控制台里翻地图实例：window.__tripMap
   if (import.meta.env.DEV) {
     ;(window as unknown as { __tripMap?: unknown }).__tripMap = amapMap
   }
-  // 视野自动包住所有点；单点或点位极近时 setFitView 会顶到 18 级，这里收一下
-  if (amapOverlays.length > 1) {
-    amapMap.setFitView(amapOverlays, false, [28, 28, 28, 28], 16)
-  } else {
-    amapMap.setZoomAndCenter(14, [props.points[0].lng, props.points[0].lat])
+  // 只在点位集合变的时候校准视野；单独换选中点不该把地图重新拉一遍
+  if (fitViewOnNextDraw) {
+    fitViewOnNextDraw = false
+    // 视野自动包住所有点；单点或点位极近时 setFitView 会顶到 18 级，这里收一下
+    if (amapOverlays.length > 1) {
+      amapMap.setFitView(amapOverlays, false, [28, 28, 28, 28], 16)
+    } else {
+      amapMap.setZoomAndCenter(14, [props.points[0].lng, props.points[0].lat])
+    }
   }
-}
-
-/** 点上的小气泡：第几天、什么类型、叫啥，有地址就一起带上。 */
-function showInfo(amap: AmapNamespace, point: MapPoint): void {  const parts = [`<b>${escapeHtml(point.name)}</b>`, `第 ${point.day} 天 · ${point.kind}`]
-  if (point.address) parts.push(escapeHtml(point.address))
-  if (point.note) parts.push(escapeHtml(point.note))
-  const html =
-    `<div style="font-size:12px;line-height:1.6;color:#0f172a;padding:2px 4px">` +
-    `${parts.join('<br/>')}</div>`
-  amapInfo?.close()
-  amapInfo = new amap.InfoWindow({
-    content: html,
-    offset: new amap.Pixel(0, -12),
-    isCustom: false
-  })
-  // 高德 2.0 的打开方式是 infoWindow.open(map, position)，不是 map.open(info, position)
-  const window_ = amapInfo
-  if (window_) window_.open(amapMap, [point.lng, point.lat])
-}
-
-function escapeHtml(text: string): string {
-  return text.replace(/[&<>"]/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[ch] ?? ch))
 }
 
 /** 主路径：建地图 → 画点。 */
@@ -219,7 +199,6 @@ async function useAmap(): Promise<void> {
     })
     resizeObserver = new ResizeObserver(() => amapMap?.resize())
     resizeObserver.observe(container.value)
-    bindPick()
   } else {
     amapMap.setCenter(center())
   }
@@ -370,23 +349,32 @@ async function render(): Promise<void> {
   }
 }
 
-watch(() => props.points, () => void render(), { deep: true, immediate: true })
+watch(
+  () => props.points,
+  () => {
+    fitViewOnNextDraw = true
+    void render()
+  },
+  { deep: true, immediate: true }
+)
+
+/* 选中态只影响圆点大小：重画一遍覆盖物比改单点 DOM 更省心，点位数量也就十几个 */
+watch(
+  () => props.selectedKey,
+  () => {
+    if (mode.value === 'amap' && amapNs && amapMap) drawOverlays(amapNs)
+  }
+)
 
 onBeforeUnmount(() => {
   resizeObserver?.disconnect()
   resizeObserver = null
   geoChart.value?.dispose()
   geoChart.value = null
-  amapInfo?.close()
-  amapInfo = null
   amapOverlays = []
   amapMap?.destroy()
   amapMap = null
   amapNs = null
-  if (pickBound) {
-    container.value?.removeEventListener('click', onMapClick)
-    pickBound = false
-  }
 })
 
 defineExpose({ reload: () => render(), failure })

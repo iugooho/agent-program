@@ -21,6 +21,7 @@ import KnowledgePanel from '@/features/planner/components/KnowledgePanel.vue'
 import type { PlannerKnowledgeHit } from '@/features/planner/components/KnowledgePanel.vue'
 import TripMap from '@/features/planner/components/TripMap.vue'
 import type { MapPoint } from '@/features/planner/components/TripMap.vue'
+import PoiCard from '@/features/planner/components/PoiCard.vue'
 import {
   agentTitle,
   type ClarifyQuestion,
@@ -161,7 +162,16 @@ const mapPoints = computed<MapPoint[]>(() => {
         lat,
         lng,
         note: segment.note ?? '',
-        address: segment.address ?? ''
+        address: segment.address ?? '',
+        slot: segment.slot ?? '',
+        start: segment.start ?? '',
+        end: segment.end ?? '',
+        durationMin: segment.duration_min,
+        cost: segment.cost,
+        openTime: segment.open_time ?? '',
+        tel: segment.tel ?? '',
+        transfer: segment.transfer?.road ?? '',
+        poiId: segment.poi_id ?? ''
       })
     })
   })
@@ -1644,10 +1654,14 @@ onBeforeUnmount(closeStream)
             <span><i class="dot dot--stay" />住宿 {{ mapCounts['住宿'] }}</span>
           </span>
         </div>
-        <TripMap :points="mapPoints" height="240px" @pick="pickMapPoint" />
-        <p v-if="mapPicked" class="trip-picked">
-          第 {{ mapPicked.day }} 天 · {{ mapPicked.kind }} · {{ mapPicked.name }}
-        </p>
+        <TripMap
+          :points="mapPoints"
+          :selected-key="mapPicked?.key ?? ''"
+          height="240px"
+          @pick="pickMapPoint"
+        />
+        <PoiCard v-if="mapPicked" :point="mapPicked" />
+        <p v-else-if="mapPoints.length > 0" class="trip-tip">点地图上的圆点，这里显示这一站的详情和实景图。</p>
       </section>
     </aside>
   </div>
@@ -1822,6 +1836,8 @@ onBeforeUnmount(closeStream)
   border: 1px solid #e5e7eb;
   border-radius: 16px;
   background: #fff;
+  /* 换详情卡时高度会变，关掉滚动锚定，免得点一个点整块面板自己往上跳 */
+  overflow-anchor: none;
 }
 
 .trip-head {
@@ -1863,8 +1879,11 @@ onBeforeUnmount(closeStream)
   background: #10b981;
 }
 
-.trip-picked:empty {
-  display: none;
+.trip-tip {
+  margin: 0;
+  color: #94a3b8;
+  font-size: 11px;
+  line-height: 1.6;
 }
 
 .chat {
