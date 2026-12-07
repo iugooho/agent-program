@@ -30,11 +30,11 @@ public interface ToolCallMapper {
     @Insert("""
             INSERT INTO tool_calls
                 (conversation_id, message_id, user_id, tool_name, request_param, response_body,
-                 status, cost_ms, degraded, degrade_reason, error_message)
+                 status, cost_ms, degraded, degrade_reason, error_message, request_id)
             VALUES
                 (#{conversationId}, #{messageId}, #{userId}, #{toolName},
                  CAST(#{requestParam} AS JSON), CAST(#{responseBody} AS JSON),
-                 #{status}, #{costMs}, #{degraded}, #{degradeReason}, #{errorMessage})
+                 #{status}, #{costMs}, #{degraded}, #{degradeReason}, #{errorMessage}, #{requestId})
             """)
     @Options(useGeneratedKeys = true, keyProperty = "id")
     int insertCall(Map<String, Object> params);
@@ -66,7 +66,7 @@ public interface ToolCallMapper {
      */
     @Select("""
             SELECT id, conversation_id, message_id, user_id, tool_name, CAST(request_param AS CHAR) AS request_param,
-                   status, cost_ms, degraded, degrade_reason, error_message, create_time
+                   status, cost_ms, degraded, degrade_reason, error_message, request_id, create_time
             FROM tool_calls
             WHERE user_id = #{userId}
             ORDER BY id DESC
@@ -115,7 +115,7 @@ public interface ToolCallMapper {
      */
     @Select("""
             SELECT id, conversation_id, message_id, user_id, tool_name, CAST(request_param AS CHAR) AS request_param,
-                   status, cost_ms, degraded, degrade_reason, error_message, create_time
+                   status, cost_ms, degraded, degrade_reason, error_message, request_id, create_time
             FROM tool_calls
             ORDER BY id DESC
             LIMIT #{limit} OFFSET #{offset}

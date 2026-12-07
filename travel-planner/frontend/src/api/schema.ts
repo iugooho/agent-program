@@ -1747,6 +1747,7 @@ export interface ToolCallItemResponse {
   degraded?: boolean
   degradeReason?: string
   errorMessage?: string
+  requestId?: string
   createTime?: string
 }
 

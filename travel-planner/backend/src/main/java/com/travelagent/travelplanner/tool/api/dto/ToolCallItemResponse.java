@@ -20,6 +20,7 @@ import java.time.Instant;
  * @param degraded     是否降级返回
  * @param degradeReason 降级原因，未降级为空
  * @param errorMessage 告警或错误摘要，可为空
+ * @param requestId    本次调用所属请求的 requestId，与日志行里的同名字段对应，可为空
  * @param createTime   调用时间（UTC）
  */
 public record ToolCallItemResponse(
@@ -34,5 +35,6 @@ public record ToolCallItemResponse(
         boolean degraded,
         String degradeReason,
         String errorMessage,
+        String requestId,
         Instant createTime) {
 }

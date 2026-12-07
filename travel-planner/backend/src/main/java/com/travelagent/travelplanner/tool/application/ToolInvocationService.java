@@ -2,6 +2,7 @@ package com.travelagent.travelplanner.tool.application;
 
 import com.travelagent.travelplanner.common.error.BusinessException;
 import com.travelagent.travelplanner.common.error.ErrorCode;
+import com.travelagent.travelplanner.common.request.RequestContext;
 import com.travelagent.travelplanner.domain.tool.ToolProvenance;
 import com.travelagent.travelplanner.domain.tool.ToolResult;
 import com.travelagent.travelplanner.domain.tool.TravelTool;
@@ -14,6 +15,8 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.time.LocalDateTime;
@@ -23,6 +26,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.regex.Pattern;
 
 /**
  * 工具调用的统一入口：执行、记录、落证据、降级。
@@ -37,6 +41,9 @@ public class ToolInvocationService {
     private static final Logger log = LoggerFactory.getLogger(ToolInvocationService.class);
 
     private static final int MAX_EVIDENCE_BATCH = 50;
+
+    /** 日志字段里出现这些字符就加双引号，与 C 的 {@code _NEEDS_QUOTE} 一致。 */
+    private static final Pattern NEEDS_QUOTE = Pattern.compile("[\\s，。；：、！？（）【】「」]");
 
     private final ToolRegistry registry;
     private final ToolExecutionGuard guard;
@@ -273,19 +280,24 @@ public class ToolInvocationService {
     }
 
     private void persist(ToolInvocationContext context, Object request, ToolResult<?> result, int costMs) {
+        String status = statusOf(result, costMs);
+        boolean degraded = result != null && result.isDegraded();
+        String requestParam = serialize(request);
+        String requestId = RequestContext.currentRequestId();
+
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("conversationId", context.conversationId());
         params.put("messageId", context.messageId());
         params.put("userId", context.userId());
         params.put("toolName", context.toolName());
-        params.put("requestParam", serialize(request));
+        params.put("requestParam", requestParam);
         params.put("responseBody", serialize(summarize(result)));
-        params.put("status", statusOf(result, costMs));
+        params.put("status", status);
         params.put("costMs", costMs);
-        boolean degraded = result != null && result.isDegraded();
         params.put("degraded", degraded);
         params.put("degradeReason", degradeReasonOf(result));
         params.put("errorMessage", firstWarning(result));
+        params.put("requestId", requestId);
         try {
             toolCallMapper.insertCall(params);
             Object generatedId = params.get("id");
@@ -296,6 +308,92 @@ public class ToolInvocationService {
         } catch (RuntimeException ex) {
             log.warn("工具调用记录写入失败，不影响业务返回: tool={}, cause={}",
                     context.toolName(), ex.getMessage());
+        }
+        logInvocation(context, status, costMs, degraded, requestParam, requestId);
+    }
+
+    /**
+     * 打一行结构化的工具调用日志。
+     *
+     * <p>格式与成员 C 的 {@code agent_core.app.agent_logs} 保持一致：{@code event=} 开头、
+     * 空格分隔的 {@code key=value}，带空格或中文标点的值加双引号。这样 A 的统一采集器
+     * 只需一套解析规则就能同时吃 Python 与 Java 两边的轨迹。</p>
+     *
+     * <p>正文不落日志：入参只留长度与 sha256 前 16 位指纹。完整入参在
+     * {@code tool_calls.request_param} 里，供审计查询，不进日志文件。</p>
+     *
+     * <p>级别口径照 C 的规范：成功 INFO，降级或失败 WARN。</p>
+     *
+     * @param context 调用上下文
+     * @param status 调用状态
+     * @param costMs 耗时毫秒
+     * @param degraded 是否降级
+     * @param requestParam 入参序列化结果，仅用于算长度与指纹
+     * @param requestId 本次请求的 requestId，用于把日志行与库记录串起来
+     */
+    private void logInvocation(
+            ToolInvocationContext context,
+            String status,
+            int costMs,
+            boolean degraded,
+            String requestParam,
+            String requestId) {
+        // 不在这里按级别提前返回：日志行的级别由状态决定，只查 isInfoEnabled 会把降级调用的
+        // WARN 一起吞掉（root 配成 WARN 时 isInfoEnabled 为 false）。交给 log.info/log.warn 自己判。
+        String line = "event=tool.call"
+                + " tool=" + kv(context.toolName())
+                + " status=" + kv(status)
+                + " costMs=" + costMs
+                + " degraded=" + degraded
+                + " userRef=" + (context.userId() == null ? "-" : context.userId())
+                + " rowId=" + (context.toolCallId() == null ? "-" : context.toolCallId())
+                + " argsChars=" + (requestParam == null ? 0 : requestParam.length())
+                + " argsDigest=" + digest(requestParam)
+                + " requestId=" + kv(requestId);
+        if ("SUCCESS".equals(status) && !degraded) {
+            log.info(line);
+        } else {
+            log.warn(line);
+        }
+    }
+
+    /**
+     * 按 C 的 {@code _kv} 规则拼一个字段：空值写 {@code -}，含空白或中文标点的加双引号。
+     *
+     * @param value 字段值
+     * @return 可直接拼进日志行的字符串
+     */
+    private static String kv(Object value) {
+        if (value == null) {
+            return "-";
+        }
+        String text = String.valueOf(value);
+        if (text.isBlank()) {
+            return "-";
+        }
+        return NEEDS_QUOTE.matcher(text).find() ? "\"" + text + "\"" : text;
+    }
+
+    /**
+     * 算 sha256 前 16 位十六进制指纹，算法与 C 的 {@code _digest} 完全一致。
+     *
+     * @param text 原文
+     * @return 16 位十六进制串；入参为空时返回 {@code -}
+     */
+    private static String digest(String text) {
+        if (text == null) {
+            return "-";
+        }
+        try {
+            byte[] hash = MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder(64);
+            for (byte b : hash) {
+                hex.append(Character.forDigit((b >> 4) & 0xF, 16));
+                hex.append(Character.forDigit(b & 0xF, 16));
+            }
+            return hex.substring(0, 16);
+        } catch (java.security.NoSuchAlgorithmException ex) {
+            return "-";
         }
     }
 
@@ -472,6 +570,7 @@ public class ToolInvocationService {
                     booleanValue(row.get("degraded")),
                     stringValue(row.get("degrade_reason")),
                     stringValue(row.get("error_message")),
+                    stringValue(row.get("request_id")),
                     instantValue(row.get("create_time"))));
         }
         return items;

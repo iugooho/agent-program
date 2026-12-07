@@ -9369,6 +9369,9 @@
           "errorMessage" : {
             "type" : "string"
           },
+          "requestId" : {
+            "type" : "string"
+          },
           "createTime" : {
             "type" : "string",
             "format" : "date-time"

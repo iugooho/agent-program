@@ -206,6 +206,17 @@ class DatabaseMigrationTest {
                 assertEquals(0, row.getInt(1), "V4 应删除旧的 users.role 字段");
             }
 
+            try (ResultSet row = statement.executeQuery("""
+                    SELECT COUNT(*)
+                    FROM information_schema.columns
+                    WHERE LOWER(table_schema) = 'public'
+                      AND LOWER(table_name) = 'tool_calls'
+                      AND LOWER(column_name) = 'request_id'
+                    """)) {
+                assertTrue(row.next());
+                assertEquals(1, row.getInt(1), "V35 应为 tool_calls 补 request_id 列，供日志与库对账");
+            }
+
             statement.executeUpdate("""
                     INSERT INTO user_preferences (user_id, forbidden_list)
                     VALUES (1, '["不购物"]')
