@@ -9,6 +9,7 @@ from typing import Any
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
+from app import agent_logs
 from app.config import settings
 from app.utils.text import extract_json
 
@@ -100,20 +101,47 @@ def chat_text(
     llm = get_llm(temperature=temperature, max_tokens=max_tokens)
     last_error: Exception | None = None
     for attempt in range(3):
+        started = time.perf_counter()
+        status, reason, text = "ok", "", ""
         try:
             resp = llm.invoke([SystemMessage(content=system), HumanMessage(content=user)])
             text = _content_to_text(resp.content).strip()
             if not text:
-                raise LLMError("大模型返回空内容")
-            return text
+                status, reason = "empty", "大模型返回空内容"
         except Exception as exc:  # noqa: BLE001
             last_error = exc
+            # 不可重试的失败立刻抛出：调用方本来就有一条"降级到规则"的路，
+            # 让它早点走，比在这里陪着退避更快也更诚实。
             if not retryable(exc):
-                # 不可重试的失败立刻抛出：调用方本来就有一条"降级到规则"的路，
-                # 让它早点走，比在这里陪着退避更快也更诚实。
+                agent_logs.llm_call(
+                    model=settings.deepseek_model, temperature=temperature, max_tokens=max_tokens,
+                    system=system, prompt=user, attempt=attempt + 1,
+                    status="no_retry", ms=agent_logs.now_ms(started), reason=str(exc),
+                )
+                agent_logs.llm_failed(node="", attempts=attempt + 1, reason=str(exc), retryable=False)
                 raise LLMError(f"大模型调用失败（不可重试）：{exc}") from exc
+            status, reason = "retry", str(exc)
+            agent_logs.llm_call(
+                model=settings.deepseek_model, temperature=temperature, max_tokens=max_tokens,
+                system=system, prompt=user, attempt=attempt + 1,
+                status=status, ms=agent_logs.now_ms(started), reason=reason,
+            )
             if attempt < 2:
                 time.sleep(1.5 * (attempt + 1) + 1)
+            continue
+
+        agent_logs.llm_call(
+            model=settings.deepseek_model, temperature=temperature, max_tokens=max_tokens,
+            system=system, prompt=user, attempt=attempt + 1,
+            status=status, ms=agent_logs.now_ms(started), reason=reason,
+        )
+        if status == "ok":
+            return text
+        # 空内容多半是偶发截断，值得再要一次
+        last_error = LLMError(reason)
+        if attempt < 2:
+            time.sleep(1.5 * (attempt + 1) + 1)
+    agent_logs.llm_failed(node="", attempts=3, reason=str(last_error), retryable=True)
     raise LLMError(f"大模型调用失败（已重试 3 次）：{last_error}") from last_error
 
 

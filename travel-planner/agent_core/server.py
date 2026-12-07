@@ -13,6 +13,7 @@ import json
 import logging
 import re
 import threading
+import time
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any
@@ -22,7 +23,7 @@ from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
 from adapter import to_itinerary
-from app import kg_report, memory, run_store
+from app import agent_logs, kg_report, memory, run_store
 from app.agents import clarify_agent
 from app.checkpoint import close_checkpointer, describe, get_checkpointer
 from app.config import settings as core_settings
@@ -97,6 +98,8 @@ class Run:
         self.questions: list[dict[str, str]] = []
         self.state: dict[str, Any] = {}
         self.cancelled = False
+        # 执行轨迹日志用：run.end 里的 durationMs 从这里算；从台账重建的旧 run 拿到的是近似值
+        self.started_at = time.perf_counter()
         # 本次运行的度量：几步、几降级、几失败、工具调了几次、修订了几轮。
         # 只放在内存与 run.end 里，不进台账——它是观测数据，重登后拿不到也不影响业务。
         self.metrics: dict[str, Any] = {
@@ -173,6 +176,16 @@ def _end(run: Run, status: str, **extra: Any) -> None:
     """
     run.metrics["revisions"] = int((run.state or {}).get("revisions") or 0)
     run.emit("run.end", {"status": status, "metrics": dict(run.metrics), **extra})
+    # 执行轨迹：run 维度的收口行，和上面的 SSE 事件同一个来源，不额外埋点
+    # 闲聊这类不进图的路径没有节点 update 来冲缓冲，收口时把残留的模型调用归到 chat
+    agent_logs.flush_llm("chat")
+    agent_logs.run_end(
+        run.run_id,
+        status,
+        run.metrics,
+        agent_logs.now_ms(getattr(run, "started_at", time.perf_counter())),
+        error=run.error or str(extra.get("reason") or ""),
+    )
 
 
 def _get_run(run_id: str) -> Run | None:
@@ -339,6 +352,9 @@ def _work(run: Run, text: str, intent: str) -> None:
     if run.user_id:
         engine.user_id = run.user_id
     run.emit("run.start", {"thread_id": run.thread_id, "intent": intent, "query": text})
+    # 执行轨迹日志的上下文挂在线程上：LangGraph 同步执行不换线程，节点里的模型调用能接上
+    agent_logs.bind(run.run_id, run.thread_id, intent)
+    agent_logs.run_start(run.run_id, run.thread_id, run.user_id, intent, text)
     try:
         with lock:
             def on_step(kind: str, agent: str, extra: dict[str, Any] | None = None) -> None:
@@ -351,7 +367,10 @@ def _work(run: Run, text: str, intent: str) -> None:
     except Exception as exc:  # noqa: BLE001
         run.patch(status="failed", error=str(exc), error_code="engine_error")
         run.emit("error", {"message": str(exc), "code": "engine_error"})
-        _end(run, "failed")
+        try:
+            _end(run, "failed")
+        finally:
+            agent_logs.unbind()
         return
     run.state = state or {}
     try:
@@ -359,7 +378,12 @@ def _work(run: Run, text: str, intent: str) -> None:
     except Exception as exc:  # noqa: BLE001
         run.patch(status="failed", error=f"成稿映射失败：{exc}", error_code="adapter_error")
         run.emit("error", {"message": run.error, "code": "adapter_error"})
-        _end(run, "failed")
+        try:
+            _end(run, "failed")
+        finally:
+            agent_logs.unbind()
+        return
+    agent_logs.unbind()
 
 
 def _resume_work(run: Run, answers: dict[str, Any]) -> None:
@@ -368,6 +392,8 @@ def _resume_work(run: Run, answers: dict[str, Any]) -> None:
     if run.user_id:
         engine.user_id = run.user_id
     run.emit("run.start", {"thread_id": run.thread_id, "intent": "resume", "query": str(answers.get("text") or "")})
+    agent_logs.bind(run.run_id, run.thread_id, "resume")
+    agent_logs.run_start(run.run_id, run.thread_id, run.user_id, "resume", str(answers.get("text") or ""))
     try:
         with lock:
             def on_step(kind: str, agent: str, extra: dict[str, Any] | None = None) -> None:
@@ -379,7 +405,10 @@ def _resume_work(run: Run, answers: dict[str, Any]) -> None:
     except Exception as exc:  # noqa: BLE001
         run.patch(status="failed", error=str(exc), error_code="engine_error")
         run.emit("error", {"message": str(exc), "code": "engine_error"})
-        _end(run, "failed")
+        try:
+            _end(run, "failed")
+        finally:
+            agent_logs.unbind()
         return
     run.state = state or {}
     try:
@@ -387,7 +416,12 @@ def _resume_work(run: Run, answers: dict[str, Any]) -> None:
     except Exception as exc:  # noqa: BLE001
         run.patch(status="failed", error=f"成稿映射失败：{exc}", error_code="adapter_error")
         run.emit("error", {"message": run.error, "code": "adapter_error"})
-        _end(run, "failed")
+        try:
+            _end(run, "failed")
+        finally:
+            agent_logs.unbind()
+        return
+    agent_logs.unbind()
 
 
 def create_app() -> FastAPI:

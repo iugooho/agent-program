@@ -15,7 +15,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from rich.console import Console
 from rich.text import Text
 
-from app import memory
+from app import agent_logs, memory
 from app.agents.common import history_text
 from app.checkpoint import get_checkpointer
 from app.config import settings
@@ -243,33 +243,47 @@ class TripPlannerEngine:
                         continue
                     nodes.append(node)
                     rounds[node] = rounds.get(node, 0) + 1
+                    # 这个节点跑的过程中发起的模型调用先补上节点名再落日志：
+                    # 节点在 LangGraph 的上下文里，自己拿不到 run 维度的事件通道
+                    agent_logs.flush_llm(node)
                     if self.on_event:
                         self.on_event("step.start", node)
                     if isinstance(update, dict):
                         for line in update.get("trace") or []:
                             if self.echo:
                                 self.console.print(Text(str(line), style="dim"))
+                    result = self._result_of(update, rounds[node], arrived - last_arrived)
+                    raw_calls = update.get("tool_calls") if isinstance(update, dict) else None
+                    calls = [call for call in (raw_calls or []) if isinstance(call, dict)]
+                    # 执行轨迹日志：一行一个节点，带耗时/状态/指纹/错误摘要
+                    agent_logs.step(
+                        node,
+                        rounds[node],
+                        str(result.get("status") or "ok"),
+                        int(result.get("ms") or 0),
+                        str(result.get("digest") or ""),
+                        str(result.get("reason") or ""),
+                        len(str(result.get("output") or "")),
+                        len(calls),
+                    )
+                    # 节点自己跑过工具循环时，把每次调用的载荷补发成 tool.result：
+                    # 工具跑在 LangGraph 的执行上下文里，自己发事件会丢，统一在这里发
+                    for call in calls:
+                        extra = {k: v for k, v in call.items() if k != "name"}
+                        agent_logs.tool_call(node, str(call.get("name") or "tool"), extra)
+                        if self.on_event:
+                            self.on_event("tool.result", str(call.get("name") or "tool"), extra)
                     if self.on_event:
                         self.on_event("step.end", node)
                         # 轨迹表认的是 agent.result：它带 status/ms/digest/reason，
                         # step.end 只有节点名，落不了库
-                        self.on_event(
-                            "agent.result",
-                            node,
-                            self._result_of(update, rounds[node], arrived - last_arrived),
-                        )
-                        # 节点自己跑过工具循环时，把每次调用的载荷补发成 tool.result：
-                        # 工具跑在 LangGraph 的执行上下文里，自己发事件会丢，统一在这里发
-                        if isinstance(update, dict):
-                            for call in update.get("tool_calls") or []:
-                                if not isinstance(call, dict):
-                                    continue
-                                extra = {k: v for k, v in call.items() if k != "name"}
-                                self.on_event("tool.result", str(call.get("name") or "tool"), extra)
+                        self.on_event("agent.result", node, result)
                 last_arrived = arrived
         except Exception as exc:  # noqa: BLE001
             if self.echo:
                 self.console.print(Text(f"[engine] 执行出错：{exc}", style="bold red"))
+            # 图在这里中断，节点没产出 update：攒着的模型调用不能丢，标成"未归属"
+            agent_logs.flush_llm("?")
             raise
 
         state = self.snapshot()
