@@ -3,6 +3,7 @@ package com.travelagent.travelplanner.map.api;
 import com.travelagent.travelplanner.itinerary.infrastructure.tool.AmapClient;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.CacheControl;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,9 +25,15 @@ public class MapConfigController {
 
     private final AmapClient amapClient;
 
+    /** 浏览器用的 Web 端(JS API) key；与 Web 服务 key 平台不同，混用会被高德拒绝、底图空白。 */
+    private final String jsKey;
+
     /** 构造。 */
-    public MapConfigController(AmapClient amapClient) {
+    public MapConfigController(
+            AmapClient amapClient,
+            @Value("${app.travel.amap.js-key:}") String jsKey) {
         this.amapClient = amapClient;
+        this.jsKey = jsKey;
     }
 
     /**
@@ -36,8 +43,10 @@ public class MapConfigController {
      */
     @GetMapping("/config")
     public ResponseEntity<Map<String, String>> config() {
+        // 优先给 JS key；没配 JS key 时退回 Web 服务 key（老环境可能同一把，能跑就不动）
+        String key = jsKey == null || jsKey.isBlank() ? amapClient.apiKey() : jsKey;
         Map<String, String> body = new LinkedHashMap<>();
-        body.put("key", amapClient.apiKey());
+        body.put("key", key == null ? "" : key);
         body.put("version", "2.0");
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noCache())

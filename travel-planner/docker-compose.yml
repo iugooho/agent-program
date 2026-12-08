@@ -165,6 +165,9 @@ services:
       DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-v4-flash}
       SPRING_AI_MODEL_CHAT: ${SPRING_AI_MODEL_CHAT:-none}
       AMAP_API_KEY: ${AMAP_API_KEY:-}
+      # 前端加载高德 JS API 用的 Key；留空时后端回落到 AMAP_API_KEY，
+      # 但 Web 服务 Key 与 JS API Key 在控制台是两种类型，回落通常在浏览器里加载失败
+      AMAP_JS_KEY: ${AMAP_JS_KEY:-}
       APP_AGENT_BASE_URL: http://agent-core:8100
       APP_AGENT_INTERNAL_TOKEN: ${APP_AGENT_INTERNAL_TOKEN:-dev-internal-token}
       APP_KNOWLEDGE_PG_URL: jdbc:postgresql://postgres:5432/${PG_DB:-tripstar_kg}
