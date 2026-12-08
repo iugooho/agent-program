@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest'
 
-import { NAVIGATION_ITEMS, visibleNavigation, type NavigationGuard } from '@/auth/navigation'
+import {
+  NAVIGATION_ITEMS,
+  audienceRedirect,
+  landingRoute,
+  visibleNavigation,
+  type NavigationGuard
+} from '@/auth/navigation'
 
 /** 造一个按权限码判定的守卫，模拟某个人登录后的授权。 */
 function guardOf(permissions: string[], authenticated = true): NavigationGuard {
@@ -10,7 +16,9 @@ function guardOf(permissions: string[], authenticated = true): NavigationGuard {
     can: (code) => codes.has(code),
     canAccessModule: (moduleKey) =>
       codes.has(`catalog.${moduleKey}`) ||
-      [...codes].some((code) => code.startsWith(`${moduleKey}.`))
+      [...codes].some((code) => code.startsWith(`${moduleKey}.`)),
+    // 与 App.vue 的判定一致：能进运营后台就算后台账号
+    isAdmin: codes.has('admin.console.access')
   }
 }
 
@@ -44,19 +52,21 @@ const ADMIN_PERMISSIONS = [
   'knowledge.node.write'
 ]
 
-describe('导航按权限隐藏', () => {
+describe('导航按权限与身份隐藏', () => {
   it('未登录只剩公开的首页', () => {
     const visible = visibleNavigation(NAVIGATION_ITEMS, guardOf([], false))
     expect(visible.map((item) => item.label)).toEqual(['首页'])
   })
 
-  it('普通用户看不到后台模块', () => {
+  it('普通用户看得到行程、检索与首页，看不到后台模块', () => {
     const labels = visibleNavigation(NAVIGATION_ITEMS, guardOf(USER_PERMISSIONS)).map(
       (item) => item.label
     )
     expect(labels).toContain('行程规划')
-    expect(labels).not.toContain('实时对话')
+    expect(labels).toContain('景点检索')
+    expect(labels).toContain('首页')
     expect(labels).toContain('个人中心')
+    expect(labels).not.toContain('实时对话')
     expect(labels).not.toContain('智能规划')
     expect(labels).not.toContain('数据大屏')
     expect(labels).not.toContain('运营配置')
@@ -69,17 +79,15 @@ describe('导航按权限隐藏', () => {
     )
     const labels = visibleNavigation(NAVIGATION_ITEMS, guardOf(codes)).map((item) => item.label)
     expect(labels).not.toContain('行程规划')
+    expect(labels).not.toContain('景点检索')
     expect(labels).not.toContain('智能规划')
   })
 
-  it('管理员能看到全部后台入口', () => {
+  it('管理员只剩后台入口：行程规划、景点检索、首页都不出现', () => {
     const labels = visibleNavigation(NAVIGATION_ITEMS, guardOf(ADMIN_PERMISSIONS)).map(
       (item) => item.label
     )
     expect(labels).toEqual([
-      '行程规划',
-      '景点检索',
-      '首页',
       '个人中心',
       '用户画像',
       '数据大屏',
@@ -89,6 +97,15 @@ describe('导航按权限隐藏', () => {
       '智能体调试',
       '知识库'
     ])
+  })
+
+  it('管理员即使被直接授权了行程模块，也不会长出行程入口', () => {
+    // 后台账号被人顺手勾上 catalog.trip / tool.attraction 的情况：权限够了，身份不够
+    const codes = [...ADMIN_PERMISSIONS, 'catalog.trip', 'tool.attraction', 'trip.read']
+    const labels = visibleNavigation(NAVIGATION_ITEMS, guardOf(codes)).map((item) => item.label)
+    expect(labels).not.toContain('行程规划')
+    expect(labels).not.toContain('景点检索')
+    expect(labels).not.toContain('首页')
   })
 
   it('只有后台入口、没有图谱权限时知识库入口隐藏', () => {
@@ -103,5 +120,24 @@ describe('导航按权限隐藏', () => {
     const labels = visibleNavigation(NAVIGATION_ITEMS, guardOf(codes)).map((item) => item.label)
     expect(labels).toContain('运营配置')
     expect(labels).not.toContain('权限分配')
+  })
+})
+
+describe('前台页面的身份守卫', () => {
+  it('后台账号打开前台页面会被送回数据大屏', () => {
+    expect(audienceRedirect('user', true)).toBe('dashboard')
+  })
+
+  it('普通用户与没有身份标注的页面都放行', () => {
+    expect(audienceRedirect('user', false)).toBeNull()
+    expect(audienceRedirect(undefined, true)).toBeNull()
+    expect(audienceRedirect(undefined, false)).toBeNull()
+  })
+
+  it('登录落点：后台去大屏，普通用户优先去行程规划', () => {
+    expect(landingRoute(true, true)).toBe('dashboard')
+    expect(landingRoute(true, false)).toBe('dashboard')
+    expect(landingRoute(false, true)).toBe('planner')
+    expect(landingRoute(false, false)).toBe('home')
   })
 })

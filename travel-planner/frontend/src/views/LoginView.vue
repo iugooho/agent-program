@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 
 import { AuthApiError } from '@/api/auth'
 import type { CaptchaAnswer } from '@/api/captcha'
+import { landingRoute } from '@/auth/navigation'
 import CaptchaChallenge from '@/components/CaptchaChallenge.vue'
 import { useAuthStore } from '@/stores/auth'
 
@@ -65,8 +66,9 @@ async function submit(): Promise<void> {
     } else {
       await auth.loginWithEmailCode(form.email, form.emailCode)
     }
-    // 默认落点跟着权限走：没有行程查看权限就回首页，免得刚登录就被判 403。
-    const fallback = auth.can('trip.read') ? '/planner' : '/'
+    // 默认落点跟着身份与权限走：后台账号去数据大屏，普通用户能规划就规划，
+    // 免得刚登录就被自己的守卫弹到 403。
+    const fallback = `/${landingRoute(auth.can('admin.console.access'), auth.can('trip.read'))}`
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : fallback
     await router.replace(redirect)
   } catch (error: unknown) {

@@ -13,7 +13,9 @@ const navigation = computed(() =>
   visibleNavigation(NAVIGATION_ITEMS, {
     authenticated: auth.authenticated,
     can: auth.can,
-    canAccessModule: auth.canAccessModule
+    canAccessModule: auth.canAccessModule,
+    // 能进运营后台就算后台账号：行程规划、景点检索、首页只留给前台账号
+    isAdmin: auth.can('admin.console.access')
   })
 )
 

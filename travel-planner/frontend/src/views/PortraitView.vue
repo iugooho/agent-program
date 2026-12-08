@@ -597,7 +597,9 @@ onBeforeUnmount(() => {
                 </span>
               </li>
             </ul>
-            <button type="button" class="link-btn" @click="goSearch">去检索页看看</button>
+            <button v-if="!adminMode" type="button" class="link-btn" @click="goSearch">
+              去检索页看看
+            </button>
           </template>
         </section>
 

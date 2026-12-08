@@ -1,5 +1,6 @@
 import { createRouter, createWebHistory, type RouteRecordRaw } from 'vue-router'
 
+import { audienceRedirect, landingRoute } from '@/auth/navigation'
 import { getAccessToken } from '@/auth/tokenStorage'
 import { useAuthStore } from '@/stores/auth'
 import HomeView from '@/views/HomeView.vue'
@@ -9,18 +10,22 @@ import HomeView from '@/views/HomeView.vue'
  *
  * meta.module 是模块闸门（catalog.xxx），meta.permission 是方法闸门，
  * 两个都要满足才放行；菜单按同一套配置隐藏，所以正常情况下用户看不到进不去的入口。
+ *
+ * meta.audience 是身份闸门：'user' 表示前台页面，后台账号进来会被送回数据大屏。
+ * 后台账号也有行程与检索的权限，但后台不做游客的事，门得从这里关。
  */
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'home',
-    component: HomeView
+    component: HomeView,
+    meta: { audience: 'user' }
   },
   {
     path: '/planner',
     name: 'planner',
     component: () => import('@/features/planner/views/PlannerView.vue'),
-    meta: { requiresAuth: true, module: 'trip' }
+    meta: { requiresAuth: true, module: 'trip', audience: 'user' }
   },
   {
     path: '/dashboard',
@@ -98,7 +103,7 @@ const routes: RouteRecordRaw[] = [
     path: '/search',
     name: 'search',
     component: () => import('@/views/SearchView.vue'),
-    meta: { requiresAuth: true, module: 'trip', permission: 'tool.attraction' }
+    meta: { requiresAuth: true, module: 'trip', permission: 'tool.attraction', audience: 'user' }
   },
   {
     path: '/403',
@@ -138,10 +143,14 @@ router.beforeEach(async (to) => {
   if (requiredPermission && !auth.can(requiredPermission)) {
     return { name: 'forbidden' }
   }
+  // 后台账号进前台页面不算错，只是走错了门：送回数据大屏，别甩 403
+  const audienceTarget = audienceRedirect(to.meta.audience, auth.can('admin.console.access'))
+  if (audienceTarget) {
+    return { name: audienceTarget }
+  }
   if ((to.name === 'login' || to.name === 'register') && getAccessToken()) {
-    // 登录后落到用户真能进的首页面：只有行程权限才去行程规划，否则回首页，
-    // 避免一登录就被自己的权限守卫弹到 403。
-    return auth.can('trip.read') ? { name: 'planner' } : { name: 'home' }
+    // 登录后落到用户真能进的首页面：避免一登录就被自己的权限守卫弹到 403
+    return { name: landingRoute(auth.can('admin.console.access'), auth.can('trip.read')) }
   }
   return true
 })
