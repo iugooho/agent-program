@@ -5,14 +5,15 @@ import com.travelagent.travelplanner.auth.domain.EmailCodeSender;
 import com.travelagent.travelplanner.auth.domain.EmailCodeStore;
 import com.travelagent.travelplanner.auth.domain.EmailPurpose;
 import com.travelagent.travelplanner.auth.domain.CaptchaPurpose;
+import com.travelagent.travelplanner.auth.domain.SecurityEventType;
 import com.travelagent.travelplanner.auth.domain.SessionRevocationStore;
 import com.travelagent.travelplanner.auth.domain.UserAccount;
 import com.travelagent.travelplanner.auth.domain.UserRepository;
 import com.travelagent.travelplanner.common.error.BusinessException;
 import com.travelagent.travelplanner.common.error.ErrorCode;
 import java.security.SecureRandom;
-import java.util.Locale;
 import java.time.Duration;
+import java.util.Locale;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DuplicateKeyException;
@@ -25,6 +26,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AuthService {
 
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final int MIN_PASSWORD_LENGTH = 6;
     private static final Logger log = LoggerFactory.getLogger(AuthService.class);
 
     private final UserRepository userRepository;
@@ -100,6 +102,7 @@ public class AuthService {
         requireText(password, "password");
         requireText(email, "email");
         requireText(emailCode, "emailCode");
+        requirePasswordLength(password);
         String normalizedUsername = username.strip();
         String normalizedEmail = normalizeEmail(email);
         if (userRepository.findByUsername(normalizedUsername).isPresent()) {
@@ -153,17 +156,28 @@ public class AuthService {
             ClientContext context) {
         requireText(username, "username");
         requireText(password, "password");
+        requirePasswordLength(password);
         String normalizedUsername = username.strip();
-        if (riskControlService.requiresCaptcha(normalizedUsername, clientKey)) {
-            captchaService.validate(
-                    captchaChallengeId,
-                    captchaAnswer,
-                    CaptchaPurpose.LOGIN.name(),
-                    clientKey);
-        }
         UserAccount user = userRepository.findByUsername(normalizedUsername).orElse(null);
+        if (riskControlService.requiresCaptcha(normalizedUsername, clientKey)) {
+            try {
+                captchaService.validate(
+                        captchaChallengeId,
+                        captchaAnswer,
+                        CaptchaPurpose.LOGIN.name(),
+                        clientKey);
+            } catch (BusinessException exception) {
+                if (user != null) {
+                    recordFailureEvent(user.id(), "登录人机验证失败", context);
+                }
+                throw exception;
+            }
+        }
         if (user == null || !passwordEncoder.matches(password, user.passwordHash())) {
             riskControlService.recordFailure(normalizedUsername, clientKey);
+            if (user != null) {
+                recordFailureEvent(user.id(), "密码登录失败", context);
+            }
             throw new BusinessException(ErrorCode.BAD_CREDENTIALS);
         }
         requireActive(user);
@@ -303,6 +317,28 @@ public class AuthService {
     private void requireText(String value, String field) {
         if (value == null || value.isBlank()) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, field + " 不能为空");
+        }
+    }
+
+    private void requirePasswordLength(String password) {
+        if (password.length() < MIN_PASSWORD_LENGTH) {
+            throw new BusinessException(
+                    ErrorCode.PARAM_INVALID,
+                    "password 至少需要 " + MIN_PASSWORD_LENGTH + " 位");
+        }
+    }
+
+    private void recordFailureEvent(long userId, String description, ClientContext context) {
+        try {
+            accountSecurityService.recordFailureEvent(
+                    userId,
+                    description.contains("人机验证")
+                            ? SecurityEventType.CAPTCHA_FAILED
+                            : SecurityEventType.LOGIN_FAILED,
+                    description,
+                    context);
+        } catch (RuntimeException exception) {
+            log.warn("安全事件写入失败 userId={} description={}", userId, description, exception);
         }
     }
 

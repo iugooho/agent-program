@@ -12,7 +12,10 @@ import com.travelagent.travelplanner.common.error.ErrorCode;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
 import java.util.List;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 /** 登录会话和账号安全事件用例。 */
@@ -20,6 +23,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class AccountSecurityService {
 
     private static final int SECURITY_EVENT_LIMIT = 20;
+    private static final Logger SECURITY_LOG = LoggerFactory.getLogger("SECURITY_AUDIT");
 
     private final AuthSessionRepository sessionRepository;
     private final SecurityEventRepository eventRepository;
@@ -178,11 +182,41 @@ public class AccountSecurityService {
             SecurityEventType type,
             String description,
             ClientContext context) {
+        persistEvent(userId, type, description, context);
+    }
+
+    /**
+     * 在独立事务中记录失败类安全事件，避免登录事务回滚时丢失审计记录。
+     *
+     * @param userId 用户主键
+     * @param type 事件类型
+     * @param description 描述
+     * @param context 客户端信息
+     */
+    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    public void recordFailureEvent(
+            long userId,
+            SecurityEventType type,
+            String description,
+            ClientContext context) {
+        persistEvent(userId, type, description, context);
+    }
+
+    private void persistEvent(
+            long userId,
+            SecurityEventType type,
+            String description,
+            ClientContext context) {
         eventRepository.create(
                 userId,
                 type.name(),
                 description,
                 context.clientIp(),
                 context.userAgent());
+        SECURITY_LOG.info(
+                "event={} userId={} clientIp={}",
+                type.name(),
+                userId,
+                context.clientIp());
     }
 }

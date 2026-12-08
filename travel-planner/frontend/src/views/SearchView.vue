@@ -370,7 +370,7 @@ void loadCities()
     </header>
 
     <div class="panel">
-            <div class="search-box">
+      <div class="search-box">
         <div class="keyword-wrap">
           <input
             v-model="keyword"
@@ -640,7 +640,10 @@ void loadCities()
   font: inherit;
   font-size: 13px;
   cursor: pointer;
-  transition: background 0.15s, border-color 0.15s, color 0.15s;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
 }
 
 .mode-btn:hover {

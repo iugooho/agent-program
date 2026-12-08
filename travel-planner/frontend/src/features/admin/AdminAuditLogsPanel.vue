@@ -299,7 +299,9 @@ defineExpose({ load })
           </dd>
           <dt>目标</dt>
           <dd>
-            <span v-if="selected.targetType">{{ selected.targetType }} / {{ selected.targetId || '—' }}</span>
+            <span v-if="selected.targetType"
+              >{{ selected.targetType }} / {{ selected.targetId || '—' }}</span
+            >
             <span v-else>—</span>
           </dd>
           <dt>来源 IP</dt>

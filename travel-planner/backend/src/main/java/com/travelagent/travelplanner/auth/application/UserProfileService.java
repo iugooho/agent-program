@@ -24,6 +24,8 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 public class UserProfileService {
 
+    private static final int MIN_PASSWORD_LENGTH = 6;
+
     private final UserRepository userRepository;
     private final UserPreferencesRepository preferencesRepository;
     private final EmailCodeStore emailCodeStore;
@@ -76,6 +78,12 @@ public class UserProfileService {
         String email = hasText(request.newEmail())
                 ? normalizeEmail(request.newEmail())
                 : current.email();
+        if (hasText(request.newPassword())
+                && request.newPassword().length() < MIN_PASSWORD_LENGTH) {
+            throw new BusinessException(
+                    ErrorCode.PARAM_INVALID,
+                    "newPassword 至少需要 " + MIN_PASSWORD_LENGTH + " 位");
+        }
         String passwordHash = hasText(request.newPassword())
                 ? passwordEncoder.encode(request.newPassword())
                 : current.passwordHash();

@@ -23,6 +23,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
@@ -39,6 +40,9 @@ class AuthIntegrationTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     @DisplayName("本地用户完成登录、查询资料、刷新与退出闭环")
@@ -96,6 +100,7 @@ class AuthIntegrationTest {
     @Test
     @DisplayName("错误密码返回 1003 且不签发令牌")
     void wrongPasswordReturnsDocumentedCode() throws Exception {
+        int before = failedLoginEvents();
         mockMvc.perform(post("/api/v1/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -104,6 +109,20 @@ class AuthIntegrationTest {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value(ErrorCode.BAD_CREDENTIALS.code()))
                 .andExpect(jsonPath("$.data").doesNotExist());
+
+        org.junit.jupiter.api.Assertions.assertEquals(before + 1, failedLoginEvents());
+    }
+
+    @Test
+    @DisplayName("密码少于 6 位返回参数错误")
+    void rejectsTooShortPassword() throws Exception {
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"loginType":"PASSWORD","username":"demo","password":"12345"}
+                                """))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ErrorCode.PARAM_INVALID.code()));
     }
 
     @Test
@@ -311,6 +330,17 @@ class AuthIntegrationTest {
                 .reduce((previous, current) -> current)
                 .map(line -> line.substring(line.lastIndexOf("| ") + 2).strip())
                 .orElseThrow(() -> new IllegalStateException("测试验证码没有写入本地发件箱"));
+    }
+
+    private int failedLoginEvents() {
+        Integer count = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*)
+                FROM auth_security_event e
+                JOIN users u ON u.id = e.user_id
+                WHERE u.username = 'demo'
+                  AND e.event_type = 'LOGIN_FAILED'
+                """, Integer.class);
+        return count == null ? 0 : count;
     }
 
     /** 固定测试验证码，生产环境仍使用随机 SVG 验证码。 */

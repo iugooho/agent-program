@@ -24,7 +24,7 @@ public record ProfileUpdateRequest(
         @Size(min = 4, max = 32)
         @Pattern(regexp = "^$|^[A-Za-z0-9_]+$")
         String newUsername,
-        @Size(min = 8, max = 64) String newPassword,
+        @Size(min = 6, max = 64) String newPassword,
         @Email @Size(max = 254) String newEmail,
         @Size(max = 6) String verificationCode,
         @Size(max = 6) String newEmailCode) {

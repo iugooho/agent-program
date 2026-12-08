@@ -406,9 +406,7 @@ defineExpose({ reload: () => render(), failure })
       :style="{ height: height }"
       data-testid="trip-map-canvas"
     />
-    <p v-if="mode === 'loading'" class="trip-map__hint" :style="{ height: height }">
-      地图加载中…
-    </p>
+    <p v-if="mode === 'loading'" class="trip-map__hint" :style="{ height: height }">地图加载中…</p>
     <p v-else-if="mode === 'empty'" class="trip-map__hint" :style="{ height: height }">
       这版行程里还没有带经纬度的点。生成一版新行程后，景点、餐厅、酒店会按三种颜色落到这里。
     </p>

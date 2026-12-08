@@ -30,6 +30,7 @@ public class AuditTrail {
     private static final int MAX_SNAPSHOT_LENGTH = 2000;
 
     private static final Logger log = LoggerFactory.getLogger(AuditTrail.class);
+    private static final Logger AUDIT_LOG = LoggerFactory.getLogger("BUSINESS_AUDIT");
 
     private final RbacRepository repository;
     private final AuthenticatedUserProvider userProvider;
@@ -80,6 +81,14 @@ public class AuditTrail {
                     clientIp(),
                     RequestContext.currentRequestId(),
                     null));
+            AUDIT_LOG.info(
+                    "targetType={} targetId={} action={} operatorId={} clientIp={} requestId={}",
+                    targetType,
+                    targetId,
+                    action,
+                    user.id(),
+                    clientIp(),
+                    RequestContext.currentRequestId());
         } catch (RuntimeException exception) {
             // 审计是旁路，不能因为它让业务失败。
             log.warn("业务审计写入失败 target={} action={} targetId={}",

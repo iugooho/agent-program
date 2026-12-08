@@ -46,6 +46,17 @@ spring:
       thread-name-prefix: stats-sched-
 
 app:
+  logging:
+    retention:
+      # 默认关闭，生产确认保留周期后再开启；避免开发误删审计数据。
+      enabled: ${APP_LOG_RETENTION_ENABLED:false}
+      security-event-days: ${APP_LOG_SECURITY_EVENT_DAYS:180}
+      audit-days: ${APP_LOG_AUDIT_DAYS:365}
+      tool-call-days: ${APP_LOG_TOOL_CALL_DAYS:180}
+      agent-trace-days: ${APP_LOG_AGENT_TRACE_DAYS:180}
+      batch-size: ${APP_LOG_RETENTION_BATCH_SIZE:1000}
+      max-batches: ${APP_LOG_RETENTION_MAX_BATCHES:20}
+      cron: ${APP_LOG_RETENTION_CRON:0 30 3 * * *}
   profile:
     avatar-dir: ${APP_PROFILE_AVATAR_DIR:uploads/avatars}
   bootstrap-admin:

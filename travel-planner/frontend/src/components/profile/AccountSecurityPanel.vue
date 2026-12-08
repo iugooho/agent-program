@@ -67,6 +67,8 @@ function clientLabel(userAgent: string | null | undefined): string {
 function eventLabel(value: string): string {
   const labels: Record<string, string> = {
     LOGIN: '登录',
+    LOGIN_FAILED: '登录失败',
+    CAPTCHA_FAILED: '人机验证失败',
     LOGOUT: '退出登录',
     SESSION_REVOKED: '撤销会话',
     SECURITY_PROFILE_UPDATED: '安全资料更新',

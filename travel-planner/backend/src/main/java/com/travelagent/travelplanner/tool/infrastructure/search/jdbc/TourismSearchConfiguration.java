@@ -1,11 +1,11 @@
 package com.travelagent.travelplanner.tool.infrastructure.search.jdbc;
 
 import com.travelagent.travelplanner.tool.application.SearchFacade;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.context.annotation.Primary;
 
 import javax.sql.DataSource;
 
@@ -20,9 +20,9 @@ import javax.sql.DataSource;
  *       {@code sc_national_5a}（FULLTEXT ngram + 拼音字段）。</li>
  * </ol>
  *
- * <p>用 {@code @ConditionalOnMissingBean} 而不是 {@code @Primary} 是为了让两种实现真正互斥：
- * 之前两个 Bean 同时存在时靠 {@code @Primary} 压过 ES，导致 {@code app.search.es.enabled=true}
- * 也无法切到 ES。</p>
+ * <p>ES 开启时本配置整体不加载。MySQL 实现无条件注册并标记为 {@code @Primary}，避免兜底
+ * {@link com.travelagent.travelplanner.tool.infrastructure.search.es.NoopSearchFacade}
+ * 因配置类注册顺序先被创建后，反而让真正的检索实现被条件跳过。</p>
  */
 @Configuration
 @EnableConfigurationProperties(TourismSearchProperties.class)
@@ -41,7 +41,7 @@ public class TourismSearchConfiguration {
      * @return 检索实现
      */
     @Bean
-    @ConditionalOnMissingBean(SearchFacade.class)
+    @Primary
     public SearchFacade tourismSearchFacade(TourismSearchProperties properties, DataSource dataSource) {
         return new JdbcTravelSearchFacade(properties, dataSource);
     }

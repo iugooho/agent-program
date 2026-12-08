@@ -6,6 +6,12 @@ public enum SecurityEventType {
     /** 登录成功。 */
     LOGIN,
 
+    /** 登录失败。 */
+    LOGIN_FAILED,
+
+    /** 登录人机验证失败。 */
+    CAPTCHA_FAILED,
+
     /** 主动退出。 */
     LOGOUT,
 

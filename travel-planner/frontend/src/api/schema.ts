@@ -864,6 +864,17 @@ export interface CityFacet {
   count?: number
 }
 
+export interface ClientErrorRequest {
+  kind: string
+  message: string
+  source?: string
+  stack?: string
+  route?: string
+  line?: number
+  column?: number
+  clientTime?: string
+}
+
 export interface ConversationCreateRequest {
   title?: string
 }

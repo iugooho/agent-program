@@ -99,7 +99,8 @@ export async function fetchRunStatus(
   return response.data.data
 }
 
-/** 取成稿。itinerary 可能为 null（还在跑或已失败），由页面按 status 决定展示什么。 */ export async function fetchItinerary(  tripId: string,
+/** 取成稿。itinerary 可能为 null（还在跑或已失败），由页面按 status 决定展示什么。 */ export async function fetchItinerary(
+  tripId: string,
   runId: string
 ): Promise<{ status: string; itinerary: Itinerary | null; error: string }> {
   const response = await http.get<{ data: AgentItineraryResponse }>(
@@ -249,7 +250,9 @@ export interface PoiDetail {
 }
 
 export async function fetchPoiDetail(poiId: string): Promise<PoiDetail> {
-  const response = await http.get<{ data?: PoiDetail } & PoiDetail>('/v1/map/poi', { params: { poiId } })
+  const response = await http.get<{ data?: PoiDetail } & PoiDetail>('/v1/map/poi', {
+    params: { poiId }
+  })
   const data = response.data.data ?? response.data
   return { ...data, photos: data.photos ?? [] }
 }

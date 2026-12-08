@@ -22,7 +22,7 @@ COPY server.py main.py adapter.py events.py rework.py ./
 COPY data ./data
 
 RUN useradd --create-home --uid 10001 agent \
-    && mkdir -p /app/state /app/cache /app/outputs \
+    && mkdir -p /app/state /app/cache /app/outputs /app/logs/agent-core \
     && chown -R agent:agent /app
 USER agent
 

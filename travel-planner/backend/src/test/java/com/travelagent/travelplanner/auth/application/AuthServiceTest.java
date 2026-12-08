@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -13,6 +15,7 @@ import com.travelagent.travelplanner.auth.config.AuthProperties;
 import com.travelagent.travelplanner.auth.domain.EmailCodeSender;
 import com.travelagent.travelplanner.auth.domain.EmailCodeStore;
 import com.travelagent.travelplanner.auth.domain.EmailPurpose;
+import com.travelagent.travelplanner.auth.domain.SecurityEventType;
 import com.travelagent.travelplanner.auth.domain.SessionRevocationStore;
 import com.travelagent.travelplanner.auth.domain.UserAccount;
 import com.travelagent.travelplanner.auth.domain.UserRepository;
@@ -110,6 +113,49 @@ class AuthServiceTest {
 
         assertEquals(ErrorCode.BAD_CREDENTIALS, exception.errorCode());
         verify(riskControlService).recordFailure("demo", "client-key");
+        verify(accountSecurityService).recordFailureEvent(
+                eq(user.id()),
+                eq(SecurityEventType.LOGIN_FAILED),
+                eq("密码登录失败"),
+                eq(context()));
+    }
+
+    @Test
+    @DisplayName("CAPTCHA 失败写入安全事件但继续返回验证错误")
+    void captchaFailureIsAudited() {
+        UserAccount user = user("ACTIVE");
+        ClientContext context = context();
+        when(userRepository.findByUsername("demo")).thenReturn(Optional.of(user));
+        when(riskControlService.requiresCaptcha("demo", "client-key")).thenReturn(true);
+        doThrow(new BusinessException(ErrorCode.CAPTCHA_INVALID))
+                .when(captchaService)
+                .validate("challenge", "wrong", "LOGIN", "client-key");
+
+        BusinessException exception = assertThrows(BusinessException.class,
+                () -> authService.loginWithPassword(
+                        "demo", "Demo123456", "client-key",
+                        "challenge", "wrong", context));
+
+        assertEquals(ErrorCode.CAPTCHA_INVALID, exception.errorCode());
+        verify(accountSecurityService).recordFailureEvent(
+                eq(user.id()),
+                eq(SecurityEventType.CAPTCHA_FAILED),
+                eq("登录人机验证失败"),
+                eq(context));
+    }
+
+    @Test
+    @DisplayName("登录和注册密码少于 6 位直接拒绝")
+    void rejectsTooShortPassword() {
+        BusinessException loginException = assertThrows(BusinessException.class,
+                () -> authService.loginWithPassword(
+                        "demo", "12345", "client-key", null, null, context()));
+        BusinessException registerException = assertThrows(BusinessException.class,
+                () -> authService.register(
+                        "new_user", "12345", "new@example.com", "123456", context()));
+
+        assertEquals(ErrorCode.PARAM_INVALID, loginException.errorCode());
+        assertEquals(ErrorCode.PARAM_INVALID, registerException.errorCode());
     }
 
     @Test

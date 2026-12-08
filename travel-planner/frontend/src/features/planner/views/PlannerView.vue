@@ -145,7 +145,13 @@ const mapPoints = computed<MapPoint[]>(() => {
       if (typeof lat !== 'number' || typeof lng !== 'number') return
       if (!Number.isFinite(lat) || !Number.isFinite(lng)) return
       const kind =
-        segment.type === 'attraction' ? '景点' : segment.type === 'food' ? '餐饮' : segment.type === 'hotel' ? '住宿' : null
+        segment.type === 'attraction'
+          ? '景点'
+          : segment.type === 'food'
+            ? '餐饮'
+            : segment.type === 'hotel'
+              ? '住宿'
+              : null
       if (!kind) return
       const name = (segment.name ?? '').trim()
       if (!name) return
@@ -643,8 +649,7 @@ function handleEvent(event: RunEvent) {
     case 'tool.result': {
       // 知识库类工具：右栏也跟着更新，不用等整轮跑完
       const knowledge = event.knowledge as
-        | { hits?: unknown[]; total?: number; available?: boolean; edges?: number }
-        | undefined
+        { hits?: unknown[]; total?: number; available?: boolean; edges?: number } | undefined
       if (!knowledge) break
       knowledgeCalls.value += 1
       if (knowledge.available === false) {
@@ -1686,7 +1691,9 @@ onBeforeUnmount(closeStream)
           @blank="clearMapPick"
         />
         <PoiCard v-if="mapPicked" :point="mapPicked" />
-        <p v-else-if="mapPoints.length > 0" class="trip-tip">点地图上的圆点，这里显示这一站的详情和实景图。</p>
+        <p v-else-if="mapPoints.length > 0" class="trip-tip">
+          点地图上的圆点，这里显示这一站的详情和实景图。
+        </p>
       </section>
     </aside>
   </div>

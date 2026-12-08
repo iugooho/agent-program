@@ -131,6 +131,8 @@ Compose 主要配置项：
 | `REDIS_PORT` | `6381` | 宿主机 Redis 端口 |
 | `BACKEND_PORT` | `8080` | 宿主机后端端口 |
 | `FRONTEND_PORT` | `5174` | 宿主机前端端口 |
+| `LOG_PATH` | `/app/logs` | Docker 后端日志目录 |
+| `APP_LOG_RETENTION_ENABLED` | `false` | 是否启用数据库日志留存清理 |
 
 `.env` 已被 Git 忽略，不能提交真实密码。生产环境需要替换所有默认凭据。
 
@@ -230,6 +232,35 @@ mvn -f backend/pom.xml spring-boot:run
 ```
 
 自动化测试会强制关闭 Redis，继续使用内存实现，因此不依赖开发机上的 Redis 服务。
+
+### 日志、审计与留存
+
+日志会按用途拆分并写入 `LOG_PATH` 指定目录：
+
+- `application.log`：普通运行日志，保留 30 天。
+- `security.log`：登录、验证码、账号锁定等安全事件，保留 180 天。
+- `audit.log`：RBAC 和业务操作审计，保留 365 天。
+- `access.log`：HTTP 方法、路径、状态、耗时和请求 ID，保留 30 天。
+- `client-error.log`：已登录浏览器运行时错误，保留 30 天。
+
+文件日志按天和 100 MB 滚动，历史文件自动 gzip 压缩。所有编码器都会对密码、验证码、
+Access Token、Refresh Token、Authorization、手机号和邮箱进行脱敏。每个请求包含
+`X-Request-Id`，同一请求的应用日志、安全日志和审计记录可以相互关联。
+
+数据库日志默认不自动删除。需要启用留存清理时配置：
+
+```powershell
+$env:APP_LOG_RETENTION_ENABLED = "true"
+$env:APP_LOG_SECURITY_EVENT_DAYS = "180"
+$env:APP_LOG_AUDIT_DAYS = "365"
+$env:APP_LOG_TOOL_CALL_DAYS = "180"
+$env:APP_LOG_AGENT_TRACE_DAYS = "180"
+```
+
+清理任务每天凌晨分批删除安全事件、业务审计、来源证据、工具调用和智能体轨迹。
+智能体轨迹同时写入 `agent-log-data` 卷并按 100 MB 轮转。生产可每小时运行
+`scripts/log-snapshot.sh`，把后端文件卷、智能体文件卷和全部容器 stdout 统一归档到
+`/opt/travel-planner-log-snapshots`，默认保留 7 天。
 
 ## 联调约定
 
@@ -524,6 +555,7 @@ user_profiles（活跃度快照）      GET /api/v1/users/me/profile（画像：
 | POST | `/api/v1/users/me/deletion` | 验证当前邮箱后注销并脱敏账号 |
 
 账号密码首次输入错误后必须完成人机验证。修改用户名、密码或邮箱时，必须验证当前邮箱；修改邮箱时还必须验证新邮箱。
+注册、登录和新密码设置的最短长度统一为 6 位。
 头像仅接受 JPEG/PNG，原图限制 2MB；本地默认保存在 `backend/uploads/avatars`，
 Docker Compose 使用独立 `avatar-data` volume。
 账号注销需要 `UPDATE_PROFILE` 用途的当前邮箱验证码。注销后全部登录会话立即失效，

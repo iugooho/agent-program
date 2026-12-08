@@ -29,6 +29,8 @@ import os
 import re
 import threading
 import time
+from logging.handlers import RotatingFileHandler
+from pathlib import Path
 from typing import Any
 
 LOGGER_NAME = "agent_core.agent.events"
@@ -39,6 +41,9 @@ _LEVEL = getattr(logging, os.getenv("APP_AGENT_LOG_LEVEL", "INFO").upper(), logg
 _LOG_PROMPT = os.getenv("APP_AGENT_LOG_PROMPT", "").strip() in {"1", "true", "yes", "on"}
 _PROMPT_HEAD = 200
 _REASON_LIMIT = 240
+_LOG_DIR = Path(os.getenv("APP_AGENT_LOG_DIR", str(Path(__file__).resolve().parent.parent / "logs")))
+_LOG_MAX_BYTES = max(1024 * 1024, int(os.getenv("APP_AGENT_LOG_MAX_BYTES", str(100 * 1024 * 1024))))
+_LOG_BACKUP_COUNT = max(1, int(os.getenv("APP_AGENT_LOG_BACKUP_COUNT", "30")))
 
 log = logging.getLogger(LOGGER_NAME)
 
@@ -55,11 +60,33 @@ def _instance() -> logging.Logger:
         return log
     with _INIT_LOCK:
         if not _READY:
-            handler = logging.StreamHandler()
-            handler.setFormatter(
-                logging.Formatter("%(asctime)s %(levelname)s " + LOGGER_NAME + " %(message)s")
-            )
-            log.handlers = [handler]
+            formatter = logging.Formatter("%(asctime)s %(levelname)s " + LOGGER_NAME + " %(message)s")
+            stream_handler = logging.StreamHandler()
+            stream_handler.setFormatter(formatter)
+            handlers: list[logging.Handler] = [stream_handler]
+            try:
+                _LOG_DIR.mkdir(parents=True, exist_ok=True)
+                file_handler = RotatingFileHandler(
+                    _LOG_DIR / "agent-core.log",
+                    maxBytes=_LOG_MAX_BYTES,
+                    backupCount=_LOG_BACKUP_COUNT,
+                    encoding="utf-8",
+                )
+                file_handler.setFormatter(formatter)
+                handlers.append(file_handler)
+            except OSError as exc:
+                stream_handler.handle(
+                    logging.LogRecord(
+                        LOGGER_NAME,
+                        logging.WARNING,
+                        __file__,
+                        0,
+                        "agent trace file logging unavailable: %s",
+                        (exc,),
+                        None,
+                    )
+                )
+            log.handlers = handlers
             log.setLevel(_LEVEL)
             log.propagate = False
             _READY = True

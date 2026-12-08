@@ -155,14 +155,17 @@ onBeforeUnmount(() => {
   <section class="kg-panel" data-testid="planner-knowledge">
     <header class="kg-panel__head">
       <span>知识库</span>
-      <span v-if="calls" class="kg-panel__count">{{ hits.length }} 个节点 · 调了 {{ calls }} 次</span>
+      <span v-if="calls" class="kg-panel__count"
+        >{{ hits.length }} 个节点 · 调了 {{ calls }} 次</span
+      >
     </header>
 
     <p v-if="available === false" class="kg-panel__empty">
       这轮没查到东西：知识库未启用或暂时不可用，Agent 会用地图实时检索替代。
     </p>
     <p v-else-if="hits.length === 0" class="kg-panel__empty">
-      等 Agent 查知识库。它一旦调用，命中的景点、餐饮、住宿会在这里铺成一张小图，亮起来的就是这次用到的。
+      等 Agent
+      查知识库。它一旦调用，命中的景点、餐饮、住宿会在这里铺成一张小图，亮起来的就是这次用到的。
     </p>
 
     <template v-else>
@@ -184,7 +187,9 @@ onBeforeUnmount(() => {
           @node-click="pickFromGraph"
           @blank="closeDetail"
         />
-        <p v-else class="kg-panel__hint">{{ graphError || (graphLoading ? '子图加载中…' : '暂无可画的节点') }}</p>
+        <p v-else class="kg-panel__hint">
+          {{ graphError || (graphLoading ? '子图加载中…' : '暂无可画的节点') }}
+        </p>
         <p v-if="graphError && nodes.length > 0" class="kg-panel__warn">{{ graphError }}</p>
       </div>
 
@@ -201,11 +206,15 @@ onBeforeUnmount(() => {
             {{ detail.node.name }}
           </h3>
           <p class="kg-detail__meta">
-            <span :style="{ color: colorOf(detail.node.type) }">{{ detail.node.type || '未归类' }}</span>
+            <span :style="{ color: colorOf(detail.node.type) }">{{
+              detail.node.type || '未归类'
+            }}</span>
             <span v-if="detail.node.city">· {{ detail.node.city }}</span>
             <span>· 度 {{ detail.node.degree }}</span>
           </p>
-          <p v-if="detail.node.description" class="kg-detail__desc">{{ detail.node.description }}</p>
+          <p v-if="detail.node.description" class="kg-detail__desc">
+            {{ detail.node.description }}
+          </p>
 
           <h4 class="kg-detail__sub">关联 {{ detail.neighbours.length }} 个</h4>
           <ul class="kg-detail__list">
@@ -215,8 +224,12 @@ onBeforeUnmount(() => {
                   <span class="kg-detail__dot" :style="{ background: colorOf(item.type) }" />
                   {{ item.name }}
                 </span>
-                <span class="kg-detail__rel-tag">{{ relationText(item.relation, item.km, item.weight) }}</span>
-                <span v-if="item.edgeDescription" class="kg-detail__rel-desc">{{ item.edgeDescription }}</span>
+                <span class="kg-detail__rel-tag">{{
+                  relationText(item.relation, item.km, item.weight)
+                }}</span>
+                <span v-if="item.edgeDescription" class="kg-detail__rel-desc">{{
+                  item.edgeDescription
+                }}</span>
               </button>
             </li>
           </ul>

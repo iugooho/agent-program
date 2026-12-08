@@ -1995,6 +1995,36 @@
         }
       }
     },
+    "/api/v1/client-errors" : {
+      "post" : {
+        "tags" : [ "客户端日志" ],
+        "summary" : "上报浏览器运行时错误",
+        "description" : "仅接收已登录页面产生的错误，正文会截断并脱敏",
+        "operationId" : "report",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ClientErrorRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/auth/register" : {
       "post" : {
         "tags" : [ "认证" ],
@@ -5387,7 +5417,7 @@
           "newPassword" : {
             "type" : "string",
             "maxLength" : 64,
-            "minLength" : 8
+            "minLength" : 6
           },
           "newEmail" : {
             "type" : "string",
@@ -8515,6 +8545,53 @@
         },
         "required" : [ "code", "data", "message" ]
       },
+      "ClientErrorRequest" : {
+        "type" : "object",
+        "description" : "浏览器运行时错误",
+        "properties" : {
+          "kind" : {
+            "type" : "string",
+            "maxLength" : 32,
+            "minLength" : 0
+          },
+          "message" : {
+            "type" : "string",
+            "maxLength" : 500,
+            "minLength" : 0
+          },
+          "source" : {
+            "type" : "string",
+            "maxLength" : 1000,
+            "minLength" : 0
+          },
+          "stack" : {
+            "type" : "string",
+            "maxLength" : 4000,
+            "minLength" : 0
+          },
+          "route" : {
+            "type" : "string",
+            "maxLength" : 200,
+            "minLength" : 0
+          },
+          "line" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          },
+          "column" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          },
+          "clientTime" : {
+            "type" : "string",
+            "maxLength" : 40,
+            "minLength" : 0
+          }
+        },
+        "required" : [ "kind", "message" ]
+      },
       "RegisterRequest" : {
         "type" : "object",
         "properties" : {
@@ -8611,7 +8688,9 @@
           "password" : {
             "type" : "string",
             "format" : "password",
-            "description" : "PASSWORD 模式下必填"
+            "description" : "PASSWORD 模式下必填，6-64 位",
+            "maxLength" : 64,
+            "minLength" : 6
           },
           "email" : {
             "type" : "string",

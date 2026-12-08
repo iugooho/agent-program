@@ -59,6 +59,16 @@ const noteText = computed(() => {
 const photos = computed(() => detail.value?.photos ?? [])
 const currentPhoto = computed(() => photos.value[imageIndex.value] ?? '')
 
+function showPreviousPhoto(): void {
+  imageIndex.value = (imageIndex.value - 1 + photos.value.length) % photos.value.length
+  imageBroken.value = false
+}
+
+function showNextPhoto(): void {
+  imageIndex.value = (imageIndex.value + 1) % photos.value.length
+  imageBroken.value = false
+}
+
 watch(
   () => props.point.key,
   async () => {
@@ -101,7 +111,7 @@ watch(
         type="button"
         class="poi-photo__nav poi-photo__nav--prev"
         title="上一张"
-        @click="imageIndex = (imageIndex - 1 + photos.length) % photos.length; imageBroken = false"
+        @click="showPreviousPhoto"
       >
         ‹
       </button>
@@ -110,7 +120,7 @@ watch(
         type="button"
         class="poi-photo__nav poi-photo__nav--next"
         title="下一张"
-        @click="imageIndex = (imageIndex + 1) % photos.length; imageBroken = false"
+        @click="showNextPhoto"
       >
         ›
       </button>
@@ -133,9 +143,7 @@ watch(
         📍 {{ point.address || detail?.address }}
       </p>
       <p v-if="hours" class="poi-line">🕘 {{ hours }}</p>
-      <p v-if="point.tel || detail?.tel" class="poi-line">
-        ☎ {{ point.tel || detail?.tel }}
-      </p>
+      <p v-if="point.tel || detail?.tel" class="poi-line">☎ {{ point.tel || detail?.tel }}</p>
       <p v-if="point.transfer" class="poi-line">🚕 {{ point.transfer }}</p>
       <p v-if="noteText" class="poi-note">{{ noteText }}</p>
 

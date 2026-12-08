@@ -34,7 +34,6 @@ class Settings:
     deepseek_model: str = os.getenv("DEEPSEEK_MODEL", "deepseek-chat")
     # 高德
     amap_key: str = os.getenv("AMAP_API_KEY", "")
-    amap_js_key: str = os.getenv("AMAP_JS_KEY", "")
     # 飞猪
     feizhu_key: str = os.getenv("FEIZHU_API_KEY", "")
     feizhu_base_url: str = os.getenv("FEIZHU_BASE_URL", "")

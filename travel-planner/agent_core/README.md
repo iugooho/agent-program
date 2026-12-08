@@ -193,7 +193,6 @@ TripPlanner Agent/
 | --- | --- |
 | `DEEPSEEK_API_KEY` / `DEEPSEEK_BASE_URL` / `DEEPSEEK_MODEL` | 大模型（OpenAI 兼容协议） |
 | `AMAP_API_KEY` | 高德 Web 服务 Key（POI/天气/路径） |
-| `AMAP_JS_KEY` | 高德 JS Key（预留给前端地图，终端版不调用） |
 | `FEIZHU_API_KEY` / `FEIZHU_BASE_URL` | 飞猪适配层；未配置网关时大交通走估算 |
 | `DEFAULT_ORIGIN` | 默认出发城市，默认成都 |
 | `MAX_REVISIONS` | 质检-修订最大轮数，默认 2 |

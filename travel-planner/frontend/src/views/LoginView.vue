@@ -188,7 +188,7 @@ onUnmounted(() => {
               type="password"
               autocomplete="current-password"
               required
-              minlength="8"
+              minlength="6"
               maxlength="64"
             />
           </label>

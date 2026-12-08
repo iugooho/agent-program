@@ -52,6 +52,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class RbacService {
 
     private static final Logger log = LoggerFactory.getLogger(RbacService.class);
+    private static final Logger AUDIT_LOG = LoggerFactory.getLogger("BUSINESS_AUDIT");
     private static final String ROLE_SUPER_ADMIN = "SUPER_ADMIN";
     private static final String PERMISSION_RBAC_MANAGE = "admin.rbac.manage";
     private static final String TARGET_PERMISSION = "PERMISSION";
@@ -1111,6 +1112,14 @@ public class RbacService {
                 operator.clientIp(),
                 RequestContext.currentRequestId(),
                 null));
+        AUDIT_LOG.info(
+                "targetType={} targetId={} action={} operatorId={} clientIp={} requestId={}",
+                targetType,
+                targetId,
+                action,
+                operator.id(),
+                operator.clientIp(),
+                RequestContext.currentRequestId());
     }
 
     private RbacAuditLogResponse auditResponse(RbacAuditLog log) {
