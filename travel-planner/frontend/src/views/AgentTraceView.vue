@@ -194,8 +194,8 @@ onMounted(async () => {
       <p class="eyebrow">AGENT TRACE</p>
       <h1>智能体调试台</h1>
       <p class="intro">
-        按行程或 runId 查看每个 Agent / 工具的耗时、状态与结构化降级原因；点开一条即可回放它所在
-        run 的完整时间线，也可以从「运行日志」带 runId / traceId 直接跳过来。
+        按行程或 runId 查看每个 Agent / 工具的耗时、状态与结构化降级原因；点开一条即可回放它所在 run
+        的完整时间线，也可以从「运行日志」带 runId / traceId 直接跳过来。
       </p>
       <div class="query-grid">
         <form class="query" @submit.prevent="searchByTrip">
@@ -221,7 +221,12 @@ onMounted(async () => {
     <section v-if="recentRuns.length" class="recent">
       <div class="recent__head">
         <span>最近运行（按 runId 聚合）</span>
-        <button type="button" class="recent__refresh" :disabled="recentLoading" @click="loadRecentRuns">
+        <button
+          type="button"
+          class="recent__refresh"
+          :disabled="recentLoading"
+          @click="loadRecentRuns"
+        >
           {{ recentLoading ? '加载中…' : '刷新' }}
         </button>
       </div>
@@ -275,7 +280,9 @@ onMounted(async () => {
               {{ kindLabel(trace.kind === 'tool' ? 'tool' : 'agent') }} · 第
               {{ trace.round ?? 1 }} 轮 · {{ trace.durationMs ?? 0 }} ms ·
               {{ formatTime(trace.createTime) }}
-              <template v-if="trace.seq !== null && trace.seq !== undefined"> · #{{ trace.seq }}</template>
+              <template v-if="trace.seq !== null && trace.seq !== undefined">
+                · #{{ trace.seq }}</template
+              >
             </span>
             <span v-if="trace.reasonCode" class="reason-code">{{ trace.reasonCode }}</span>
             <span v-if="trace.errorMsg" class="reason">{{ trace.errorMsg }}</span>

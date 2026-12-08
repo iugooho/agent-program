@@ -67,3 +67,8 @@ npm --prefix frontend run build
 
 会话与 SSE 的结构化日志（事件名、字段、断线/重连判定与排查命令）见
 [`logging/session-sse-logs.md`](logging/session-sse-logs.md)。
+
+Agent、工具和外部数据源的统一运行事件写入 `runtime_events`，后台入口是
+`/admin/console?tab=runtime`。页面支持按用户、行程、runId、工具、Agent、原因码、
+状态和时间窗筛选；同一工具、同一原因在 15 分钟内重复异常至少 3 次时，会在页面顶部
+形成运行告警。运行事件默认保留 90 天，可通过 `APP_LOG_RUNTIME_EVENT_DAYS` 调整。

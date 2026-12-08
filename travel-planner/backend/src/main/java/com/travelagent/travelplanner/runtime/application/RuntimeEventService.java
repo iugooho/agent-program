@@ -8,8 +8,10 @@ import java.util.Set;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.travelagent.travelplanner.common.error.BusinessException;
 import com.travelagent.travelplanner.common.error.ErrorCode;
+import com.travelagent.travelplanner.common.logging.SensitiveDataMasker;
 import com.travelagent.travelplanner.runtime.domain.RuntimeEventIds;
 import com.travelagent.travelplanner.runtime.domain.RuntimeEventModels.JavaToolCallSnapshot;
+import com.travelagent.travelplanner.runtime.domain.RuntimeEventModels.RuntimeAlertRow;
 import com.travelagent.travelplanner.runtime.domain.RuntimeEventModels.RuntimeEventPage;
 import com.travelagent.travelplanner.runtime.domain.RuntimeEventModels.RuntimeEventQuery;
 import com.travelagent.travelplanner.runtime.domain.RuntimeEventModels.RuntimeEventView;
@@ -132,9 +134,10 @@ public class RuntimeEventService {
             String reasonCode = blankToNull(snapshot.degradeReason());
             record.setReasonCode(reasonCode != null ? reasonCode : deriveReasonCode(record.getStatus(),
                     snapshot.errorMessage(), null));
-            record.setReasonText(truncate(joinText(snapshot.degradeReason(), snapshot.errorMessage()), 512));
+            record.setReasonText(maskedTruncate(
+                    joinText(snapshot.degradeReason(), snapshot.errorMessage()), 512));
             record.setErrorCode(blankToNull(snapshot.degradeReason()));
-            record.setDetail(truncate(joinText("args=" + snapshot.requestParam(),
+            record.setDetail(maskedTruncate(joinText("args=" + snapshot.requestParam(),
                     "response=" + snapshot.responseBody()), 1000));
             insertBestEffort(record);
         } catch (RuntimeException ex) {
@@ -178,7 +181,7 @@ public class RuntimeEventService {
         record.setSeq(RuntimeEventIds.seqOf(event));
         record.setAttempt(asIntOrDefault(event.get("attempt"), 1));
         String explicitReasonCode = blankToNull(asString(event.get("reason_code")));
-        String reasonText = truncate(asString(event.get("reason")), 512);
+        String reasonText = maskedTruncate(asString(event.get("reason")), 512);
         record.setReasonCode(explicitReasonCode != null
                 ? explicitReasonCode
                 : deriveReasonCode(record.getStatus(), reasonText, null));
@@ -195,10 +198,10 @@ public class RuntimeEventService {
 
     private String buildPythonDetail(Map<String, Object> event, boolean tool) {
         if (tool) {
-            return truncate(joinText("args=" + asString(event.get("args")),
+            return maskedTruncate(joinText("args=" + asString(event.get("args")),
                     "output=" + asString(event.get("output"))), 1000);
         }
-        return truncate(asString(event.get("output")), 1000);
+        return maskedTruncate(asString(event.get("output")), 1000);
     }
 
     // ============================ 查询 ============================
@@ -236,7 +239,7 @@ public class RuntimeEventService {
     }
 
     /**
-     * 同一 run 的完整时间线（按写入顺序，seq 单调）。
+     * 同一 run 的完整时间线（有 seq 时按 seq，缺失时按主键兜底）。
      *
      * @param runId run ID
      * @return 事件列表
@@ -247,6 +250,8 @@ public class RuntimeEventService {
         }
         List<RuntimeEventRecord> records = mapper.selectList(new QueryWrapper<RuntimeEventRecord>()
                 .eq("run_id", runId)
+                .orderByAsc("seq IS NULL")
+                .orderByAsc("seq")
                 .orderByAsc("id"));
         return records.stream().map(RuntimeEventService::toView).toList();
     }
@@ -276,6 +281,19 @@ public class RuntimeEventService {
         return mapper.selectGroups(column, q.from(), q.to(), q.userId(), q.tripId(), q.runId(),
                 q.agentName(), q.toolName(), q.status(), q.eventType(), q.eventSource(),
                 q.reasonCode(), q.degraded(), q.keyword());
+    }
+
+    /**
+     * 查询短时间窗口内重复出现的异常工具，作为后台运行告警。
+     *
+     * @param windowMinutes 时间窗口，限制在 1..1440 分钟
+     * @param threshold 最少异常次数，限制在 1..100
+     * @return 告警行
+     */
+    public List<RuntimeAlertRow> alerts(int windowMinutes, int threshold) {
+        int safeWindow = Math.max(1, Math.min(1440, windowMinutes));
+        int safeThreshold = Math.max(1, Math.min(100, threshold));
+        return mapper.selectAlerts(LocalDateTime.now().minusMinutes(safeWindow), safeThreshold);
     }
 
     private QueryWrapper<RuntimeEventRecord> buildWrapper(RuntimeEventQuery q) {
@@ -423,6 +441,10 @@ public class RuntimeEventService {
         }
         String collapsed = value.replaceAll("\\s+", " ").trim();
         return collapsed.length() <= max ? collapsed : collapsed.substring(0, max);
+    }
+
+    private static String maskedTruncate(String value, int max) {
+        return truncate(SensitiveDataMasker.mask(value), max);
     }
 
     private static String joinText(String first, String second) {

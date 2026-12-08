@@ -1,5 +1,7 @@
 package com.travelagent.travelplanner.runtime.api;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -29,7 +31,7 @@ import org.springframework.transaction.annotation.Transactional;
  * 统一运行事件接口集成测试：真实 H2 跑 V36 建表与 Mapper 动态 SQL，
  * 覆盖权限、写入幂等、分页筛选、分组聚合、最近运行、时间线与详情。
  */
-@SpringBootTest
+@SpringBootTest(properties = "app.auth.rate-limit.enabled=false")
 @AutoConfigureMockMvc
 @ActiveProfiles("local")
 @Transactional
@@ -59,6 +61,16 @@ class RuntimeEventControllerTest {
         // run-idem：同一 event_id（runId+seq）重复投递两次，只能落一行
         seedTool("run-idem", "trip-idem", 9001L, "get_city_weather", "degraded",
                 "EMPTY_RESULT", "空结果", 1L, "empty_casts");
+        // run-mask：原因中包含凭据和个人信息，落库前必须脱敏
+        seedTool("run-mask", "trip-mask", 9001L, "search_hotels", "failed",
+                "TOOL_ERROR", "password=PlainPassword email=traveler@example.com", 1L, "");
+        // run-order：按 seq 逆序写入，时间线仍必须按 seq 升序返回
+        seedTool("run-order", "trip-order", 9001L, "search_attractions", "ok",
+                "", "", 3L, "");
+        seedTool("run-order", "trip-order", 9001L, "search_attractions", "ok",
+                "", "", 1L, "");
+        seedTool("run-order", "trip-order", 9001L, "search_attractions", "ok",
+                "", "", 2L, "");
         seedTool("run-idem", "trip-idem", 9001L, "get_city_weather", "degraded",
                 "EMPTY_RESULT", "空结果", 1L, "empty_casts");
     }
@@ -183,6 +195,44 @@ class RuntimeEventControllerTest {
                 .andExpect(jsonPath("$.data.id").value(id))
                 .andExpect(jsonPath("$.data.runId").value("run-test-1"))
                 .andExpect(jsonPath("$.data.eventId").isNotEmpty());
+    }
+
+    @Test
+    @DisplayName("同 run 时间线按 seq 排序")
+    void timelineOrdersBySeq() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/runtime-events/runs/run-order/timeline")
+                        .header(HttpHeaders.AUTHORIZATION, adminBearer()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].seq").value(contains(1, 2, 3)));
+    }
+
+    @Test
+    @DisplayName("运行事件详情落库前脱敏密码和邮箱")
+    void detailMasksSensitiveData() throws Exception {
+        MvcResult result = mockMvc.perform(get("/api/v1/admin/runtime-events")
+                        .header(HttpHeaders.AUTHORIZATION, adminBearer())
+                        .param("runId", "run-mask"))
+                .andExpect(status().isOk())
+                .andReturn();
+
+        String body = result.getResponse().getContentAsString();
+        assertThat(body)
+                .doesNotContain("PlainPassword")
+                .doesNotContain("traveler@example.com")
+                .contains("password=***")
+                .contains("t***@example.com");
+    }
+
+    @Test
+    @DisplayName("短时间重复异常会形成运行告警")
+    void repeatedFailuresProduceAlerts() throws Exception {
+        mockMvc.perform(get("/api/v1/admin/runtime-events/alerts")
+                        .header(HttpHeaders.AUTHORIZATION, adminBearer())
+                        .param("windowMinutes", "60")
+                        .param("threshold", "2"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[?(@.toolName == 'get_city_weather')].abnormalCount")
+                        .value(hasItem(2)));
     }
 
     private String adminBearer() throws Exception {

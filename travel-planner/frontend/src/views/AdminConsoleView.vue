@@ -78,7 +78,10 @@ const runtimeInitial = computed<Partial<RuntimeEventQuery>>(() => {
     const value = query[key]
     return typeof value === 'string' && value ? value : undefined
   }
+  const rawUserId = pick('userId')
+  const parsedUserId = rawUserId ? Number(rawUserId) : NaN
   return {
+    userId: Number.isFinite(parsedUserId) && parsedUserId > 0 ? parsedUserId : undefined,
     status: pick('status'),
     runId: pick('runId'),
     tripId: pick('tripId'),

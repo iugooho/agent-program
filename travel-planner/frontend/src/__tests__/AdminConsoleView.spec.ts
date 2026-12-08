@@ -19,6 +19,7 @@ vi.mock('@/api/adminConsole', () => ({
   submitAdminReview: vi.fn(),
   decideAdminReview: vi.fn(),
   fetchAdminAuditLogs: vi.fn(),
+  fetchRuntimeAlerts: vi.fn(),
   fetchRuntimeEvents: vi.fn(),
   fetchRuntimeGroups: vi.fn(),
   fetchRuntimeRecentRuns: vi.fn(),

@@ -10,6 +10,7 @@ import com.travelagent.travelplanner.agent.infrastructure.persistence.AgentTrace
 import com.travelagent.travelplanner.agent.infrastructure.persistence.AgentTraceRecord;
 import com.travelagent.travelplanner.common.error.BusinessException;
 import com.travelagent.travelplanner.common.error.ErrorCode;
+import com.travelagent.travelplanner.common.logging.SensitiveDataMasker;
 import com.travelagent.travelplanner.runtime.domain.RuntimeEventIds;
 
 import org.slf4j.Logger;
@@ -91,9 +92,9 @@ public class AgentTraceService {
         record.setDurationMs(Math.max(0, intOf(event.get("ms"), 0)));
         record.setOutputDigest(cut(text(event.get("digest")), MAX_DIGEST_LEN));
         // 正文只留摘要：调试台看得懂"这一步产出了什么"就够，整份 draft 进库会把表撑爆
-        record.setOutputText(cut(text(event.get("output")), MAX_OUTPUT_LEN));
+        record.setOutputText(cut(SensitiveDataMasker.mask(text(event.get("output"))), MAX_OUTPUT_LEN));
         // degraded 也算"没干净完成"，把原因留下，否则排查时只看到 status 看不出为什么
-        record.setErrorMsg(cut(text(event.get("reason")), MAX_ERROR_LEN));
+        record.setErrorMsg(cut(SensitiveDataMasker.mask(text(event.get("reason"))), MAX_ERROR_LEN));
         applyEventIdentity(record, runId, event);
 
         try {
@@ -141,8 +142,8 @@ public class AgentTraceService {
         String args = text(event.get("args"));
         String output = text(event.get("output"));
         String body = args.isBlank() ? output : args + " → " + output;
-        record.setOutputText(cut(body, MAX_OUTPUT_LEN));
-        record.setErrorMsg(cut(text(event.get("reason")), MAX_ERROR_LEN));
+        record.setOutputText(cut(SensitiveDataMasker.mask(body), MAX_OUTPUT_LEN));
+        record.setErrorMsg(cut(SensitiveDataMasker.mask(text(event.get("reason"))), MAX_ERROR_LEN));
         applyEventIdentity(record, runId, event);
 
         try {

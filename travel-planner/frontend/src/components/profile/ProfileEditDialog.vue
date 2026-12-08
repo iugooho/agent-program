@@ -35,13 +35,14 @@ const baseline = reactive({
 })
 
 const avatarText = computed(
-  () => (form.nickname || props.user.username).trim().slice(0, 1).toUpperCase() || 'U'
+  () =>
+    (asText(form.nickname) || asText(props.user.username)).trim().slice(0, 1).toUpperCase() || 'U'
 )
 const dirty = computed(
   () =>
-    form.nickname.trim() !== baseline.nickname.trim() ||
-    form.phone.trim() !== baseline.phone.trim() ||
-    form.bio.trim() !== baseline.bio.trim()
+    asText(form.nickname).trim() !== asText(baseline.nickname).trim() ||
+    asText(form.phone).trim() !== asText(baseline.phone).trim() ||
+    asText(form.bio).trim() !== asText(baseline.bio).trim()
 )
 
 watch(
@@ -88,9 +89,9 @@ async function save(): Promise<void> {
   saving.value = true
   try {
     const updated = await updateCurrentUser({
-      nickname: form.nickname.trim(),
-      phone: form.phone.trim(),
-      bio: form.bio.trim()
+      nickname: asText(form.nickname).trim(),
+      phone: asText(form.phone).trim(),
+      bio: asText(form.bio).trim()
     })
     closeAfterSave = true
     emit('saved', updated)
@@ -171,9 +172,9 @@ function handleKeydown(event: KeyboardEvent): void {
 }
 
 function resetForm(): void {
-  form.nickname = props.user.nickname
-  form.phone = props.user.phone
-  form.bio = props.user.bio
+  form.nickname = asText(props.user.nickname)
+  form.phone = asText(props.user.phone)
+  form.bio = asText(props.user.bio)
   baseline.nickname = form.nickname
   baseline.phone = form.phone
   baseline.bio = form.bio
@@ -181,18 +182,23 @@ function resetForm(): void {
   error.value = ''
 }
 
-function resolveAvatarUrl(value: string): string {
-  if (!value) {
+function asText(value: unknown): string {
+  return typeof value === 'string' ? value : ''
+}
+
+function resolveAvatarUrl(value: unknown): string {
+  const normalized = asText(value)
+  if (!normalized) {
     return ''
   }
-  if (/^(https?:|data:|blob:)/.test(value)) {
-    return value
+  if (/^(https?:|data:|blob:)/.test(normalized)) {
+    return normalized
   }
   const baseUrl = import.meta.env.VITE_API_BASE_URL
   if (baseUrl && /^https?:\/\//.test(baseUrl)) {
-    return new URL(value, baseUrl).toString()
+    return new URL(normalized, baseUrl).toString()
   }
-  return value
+  return normalized
 }
 </script>
 

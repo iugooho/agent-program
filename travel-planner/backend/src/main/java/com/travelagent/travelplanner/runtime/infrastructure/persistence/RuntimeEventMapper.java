@@ -4,6 +4,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
+import com.travelagent.travelplanner.runtime.domain.RuntimeEventModels.RuntimeAlertRow;
 import com.travelagent.travelplanner.runtime.domain.RuntimeEventModels.RuntimeGroupRow;
 import com.travelagent.travelplanner.runtime.domain.RuntimeEventModels.RuntimeRunSummary;
 
@@ -120,4 +121,31 @@ public interface RuntimeEventMapper extends BaseMapper<RuntimeEventRecord> {
             </script>
             """)
     List<RuntimeRunSummary> selectRecentRuns(@Param("limit") int limit, @Param("keyword") String keyword);
+
+    /**
+     * 查询时间窗口内重复出现的工具异常，按工具和原因码聚合。
+     *
+     * @param since 起始时间
+     * @param threshold 最少异常次数
+     * @return 告警行
+     */
+    @Select("""
+            SELECT tool_name,
+                   COALESCE(reason_code, status) AS reason_code,
+                   COUNT(*) AS abnormal_count,
+                   SUM(CASE WHEN status = 'degraded' THEN 1 ELSE 0 END) AS degraded_count,
+                   SUM(CASE WHEN status IN ('failed', 'timeout') THEN 1 ELSE 0 END) AS failed_count,
+                   MAX(create_time) AS last_time
+            FROM runtime_events
+            WHERE create_time >= #{since}
+              AND event_type = 'TOOL_CALL'
+              AND status IN ('degraded', 'failed', 'timeout')
+            GROUP BY tool_name, COALESCE(reason_code, status)
+            HAVING COUNT(*) >= #{threshold}
+            ORDER BY abnormal_count DESC, last_time DESC
+            LIMIT 20
+            """)
+    List<RuntimeAlertRow> selectAlerts(
+            @Param("since") LocalDateTime since,
+            @Param("threshold") int threshold);
 }

@@ -54,6 +54,7 @@ app:
       audit-days: ${APP_LOG_AUDIT_DAYS:365}
       tool-call-days: ${APP_LOG_TOOL_CALL_DAYS:180}
       agent-trace-days: ${APP_LOG_AGENT_TRACE_DAYS:180}
+      runtime-event-days: ${APP_LOG_RUNTIME_EVENT_DAYS:90}
       batch-size: ${APP_LOG_RETENTION_BATCH_SIZE:1000}
       max-batches: ${APP_LOG_RETENTION_MAX_BATCHES:20}
       cron: ${APP_LOG_RETENTION_CRON:0 30 3 * * *}

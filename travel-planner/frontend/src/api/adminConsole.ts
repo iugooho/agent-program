@@ -289,6 +289,16 @@ export interface RuntimeGroupRow {
   avgDurationMs: number | null
 }
 
+/** 短时间重复异常形成的运行告警。 */
+export interface RuntimeAlert {
+  toolName: string | null
+  reasonCode: string | null
+  abnormalCount: number
+  degradedCount: number
+  failedCount: number
+  lastTime: string
+}
+
 /** 运行日志查询条件，所有字段可空。 */
 export interface RuntimeEventQuery {
   from?: string
@@ -339,6 +349,19 @@ export async function fetchRuntimeGroups(
   return requestData<RuntimeGroupRow[]>(
     http.get('/v1/admin/runtime-events/groups', { params: cleanParams(query) }),
     '分组统计加载失败'
+  )
+}
+
+/** 查询短时间窗口内重复降级、失败或超时的工具告警。 */
+export async function fetchRuntimeAlerts(
+  windowMinutes = 15,
+  threshold = 3
+): Promise<RuntimeAlert[]> {
+  return requestData<RuntimeAlert[]>(
+    http.get('/v1/admin/runtime-events/alerts', {
+      params: cleanParams({ windowMinutes, threshold })
+    }),
+    '运行告警加载失败'
   )
 }
 

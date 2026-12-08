@@ -439,6 +439,12 @@ export interface ApiResponseListRbacAuditLogResponse {
   data: RbacAuditLogResponse[]
 }
 
+export interface ApiResponseListRuntimeAlertRow {
+  code: number
+  message: string
+  data: RuntimeAlertRow[]
+}
+
 export interface ApiResponseListRuntimeEventView {
   code: number
   message: string
@@ -1672,6 +1678,15 @@ export interface RouteMatrixRequest {
   origins?: GeoPoint[]
   destinations?: GeoPoint[]
   mode?: string
+}
+
+export interface RuntimeAlertRow {
+  toolName?: string
+  reasonCode?: string
+  abnormalCount?: number
+  degradedCount?: number
+  failedCount?: number
+  lastTime?: string
 }
 
 export interface RuntimeEventPage {

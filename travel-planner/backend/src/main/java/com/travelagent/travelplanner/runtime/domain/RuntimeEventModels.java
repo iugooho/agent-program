@@ -130,6 +130,25 @@ public final class RuntimeEventModels {
     }
 
     /**
+     * 短时间内重复异常的运行告警行。
+     *
+     * @param toolName 工具名
+     * @param reasonCode 原因码
+     * @param abnormalCount 异常次数
+     * @param degradedCount 降级次数
+     * @param failedCount 失败或超时次数
+     * @param lastTime 最近发生时间
+     */
+    public record RuntimeAlertRow(
+            String toolName,
+            String reasonCode,
+            Long abnormalCount,
+            Long degradedCount,
+            Long failedCount,
+            LocalDateTime lastTime) {
+    }
+
+    /**
      * Java 原生工具（tool_calls）写入统一事件表所需的快照，由 tool 模块组装，
      * runtime 模块不反向依赖 tool 模块的实体。
      */

@@ -13,9 +13,11 @@ import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import {
+  fetchRuntimeAlerts,
   fetchRuntimeEvents,
   fetchRuntimeGroups,
   fetchRuntimeTimeline,
+  type RuntimeAlert,
   type RuntimeEvent,
   type RuntimeEventQuery,
   type RuntimeGroupRow
@@ -34,16 +36,19 @@ const router = useRouter()
 
 const events = ref<RuntimeEvent[]>([])
 const groups = ref<RuntimeGroupRow[]>([])
+const alerts = ref<RuntimeAlert[]>([])
 const total = ref(0)
 const page = ref(1)
 const loading = ref(false)
 const groupLoading = ref(false)
+const alertLoading = ref(false)
 const errorText = ref('')
 const selected = ref<RuntimeEvent | null>(null)
 const timeline = ref<RuntimeEvent[]>([])
 const timelineLoading = ref(false)
 
 const keyword = ref(str(props.initial?.keyword))
+const userId = ref<string | number>(props.initial?.userId ?? '')
 const runId = ref(str(props.initial?.runId))
 const tripId = ref(str(props.initial?.tripId))
 const toolName = ref(str(props.initial?.toolName))
@@ -61,6 +66,7 @@ const pageCount = computed(() => Math.max(1, Math.ceil(total.value / SIZE)))
 
 const queryParams = computed<RuntimeEventQuery>(() => ({
   keyword: keyword.value.trim(),
+  userId: parseUserId(userId.value),
   runId: runId.value.trim(),
   tripId: tripId.value.trim(),
   toolName: toolName.value.trim(),
@@ -84,6 +90,11 @@ function toIso(value: string): string | undefined {
     return undefined
   }
   return value.length === 16 ? `${value}:00` : value
+}
+
+function parseUserId(value: string | number): number | undefined {
+  const parsed = typeof value === 'number' ? value : Number(value.trim())
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined
 }
 
 function statusTone(value: string): string {
@@ -145,14 +156,27 @@ async function loadGroups(): Promise<void> {
   }
 }
 
+async function loadAlerts(): Promise<void> {
+  alertLoading.value = true
+  try {
+    alerts.value = await fetchRuntimeAlerts()
+  } catch {
+    alerts.value = []
+  } finally {
+    alertLoading.value = false
+  }
+}
+
 function search(): void {
   page.value = 1
   void load()
   void loadGroups()
+  void loadAlerts()
 }
 
 function reset(): void {
   keyword.value = ''
+  userId.value = ''
   runId.value = ''
   tripId.value = ''
   toolName.value = ''
@@ -197,6 +221,14 @@ function drillGroup(row: RuntimeGroupRow): void {
   search()
 }
 
+/** 点告警：直接按工具和原因码下钻明细。 */
+function drillAlert(alert: RuntimeAlert): void {
+  toolName.value = alert.toolName ?? ''
+  reasonCode.value = alert.reasonCode ?? ''
+  status.value = ''
+  search()
+}
+
 async function openDetail(event: RuntimeEvent): Promise<void> {
   selected.value = event
   timeline.value = []
@@ -232,6 +264,7 @@ function jumpToTrace(event: RuntimeEvent): void {
 onMounted(() => {
   void load()
   void loadGroups()
+  void loadAlerts()
 })
 
 defineExpose({ load })
@@ -243,6 +276,10 @@ defineExpose({ load })
       <label>
         <span>关键字</span>
         <input v-model="keyword" type="search" placeholder="原因 / 错误码 / 工具 / runId" />
+      </label>
+      <label>
+        <span>用户 ID</span>
+        <input v-model.number="userId" type="number" min="1" placeholder="9001" />
       </label>
       <label>
         <span>runId</span>
@@ -305,6 +342,30 @@ defineExpose({ load })
       <button type="submit" :disabled="loading">查询</button>
       <button type="button" class="ghost" @click="reset">重置</button>
     </form>
+
+    <section v-if="alerts.length || alertLoading" class="groups alerts" aria-label="运行告警">
+      <div class="groups__head">
+        <span>运行告警</span>
+        <span class="groups__hint">15 分钟内同一工具、同一原因重复异常至少 3 次</span>
+        <span v-if="alertLoading" class="groups__hint">检查中…</span>
+      </div>
+      <div v-if="alerts.length" class="chips">
+        <button
+          v-for="alert in alerts"
+          :key="`${alert.toolName ?? ''}:${alert.reasonCode ?? ''}`"
+          type="button"
+          class="chip"
+          @click="drillAlert(alert)"
+        >
+          <strong>{{ alert.toolName || '未知工具' }}</strong>
+          <span>{{ alert.reasonCode || 'UNKNOWN' }}</span>
+          <span class="chip__count">{{ alert.abnormalCount }} 次</span>
+          <span class="chip__deg">降级 {{ alert.degradedCount }}</span>
+          <span class="chip__fail">失败 {{ alert.failedCount }}</span>
+          <span class="chip__avg">{{ minuteText(alert.lastTime) }}</span>
+        </button>
+      </div>
+    </section>
 
     <section class="groups" aria-label="分组统计">
       <div class="groups__head">
@@ -388,7 +449,9 @@ defineExpose({ load })
             </span>
             <span v-else>—</span>
           </td>
-          <td class="nowrap">{{ event.durationMs !== null ? durationText(event.durationMs) : '—' }}</td>
+          <td class="nowrap">
+            {{ event.durationMs !== null ? durationText(event.durationMs) : '—' }}
+          </td>
           <td>
             <button type="button" class="link" @click="openDetail(event)">详情</button>
           </td>
@@ -414,7 +477,9 @@ defineExpose({ load })
         </header>
 
         <div class="drawer__actions">
-          <button type="button" class="link" @click="jumpToTrace(selected)">跳到智能体调试台</button>
+          <button type="button" class="link" @click="jumpToTrace(selected)">
+            跳到智能体调试台
+          </button>
         </div>
 
         <dl class="detail-grid">
@@ -464,7 +529,9 @@ defineExpose({ load })
 
         <h3 class="timeline-title">同 run 时间线</h3>
         <p v-if="timelineLoading" class="hint">正在加载时间线…</p>
-        <p v-else-if="timeline.length === 0" class="hint">该事件没有 runId，或同 run 暂无其它事件。</p>
+        <p v-else-if="timeline.length === 0" class="hint">
+          该事件没有 runId，或同 run 暂无其它事件。
+        </p>
         <ol v-else class="timeline">
           <li
             v-for="item in timeline"
@@ -476,7 +543,9 @@ defineExpose({ load })
               {{ statusLabel(item.status) }}
             </span>
             <span class="timeline__name">{{ item.toolName || item.agentName || '—' }}</span>
-            <span class="timeline__meta">{{ minuteText(item.createTime) }} · {{ item.durationMs ?? 0 }}ms</span>
+            <span class="timeline__meta"
+              >{{ minuteText(item.createTime) }} · {{ item.durationMs ?? 0 }}ms</span
+            >
           </li>
         </ol>
       </aside>
@@ -551,6 +620,15 @@ button:disabled {
   padding: 14px 16px;
   border: 1px solid #dbe3ef;
   background: #f8fafc;
+}
+
+.alerts {
+  border-color: #fecaca;
+  background: #fff7f7;
+}
+
+.alerts .chip__count {
+  background: #b91c1c;
 }
 
 .groups__head {

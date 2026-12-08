@@ -2,6 +2,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { updateCurrentUser, uploadAvatar } from '@/api/users'
+import type { UserResponse } from '@/api/schema'
 import ProfileEditDialog from '@/components/profile/ProfileEditDialog.vue'
 
 vi.mock('@/api/users', () => ({
@@ -61,5 +62,33 @@ describe('ProfileEditDialog', () => {
       bio: '新的简介'
     })
     expect(wrapper.emitted('update:open')?.[0]).toEqual([false])
+  })
+
+  it('接口可选字段为 null 时按空字符串处理', async () => {
+    const user = {
+      id: 1,
+      username: 'demo',
+      email: 'demo@example.com',
+      nickname: null,
+      phone: null,
+      avatarUrl: null,
+      bio: null,
+      role: 'USER',
+      roles: ['USER'],
+      permissions: ['user.profile.read', 'user.profile.update'],
+      status: 'ACTIVE',
+      createTime: '2026-11-10T00:00:00',
+      lastLoginTime: '2026-11-24T08:30:00'
+    } as unknown as UserResponse
+
+    const wrapper = mount(ProfileEditDialog, {
+      props: { open: true, user },
+      global: { stubs: { teleport: true } }
+    })
+    await flushPromises()
+
+    expect((wrapper.find('#dialog-nickname').element as HTMLInputElement).value).toBe('')
+    expect((wrapper.find('#dialog-phone').element as HTMLInputElement).value).toBe('')
+    expect((wrapper.find('#dialog-bio').element as HTMLTextAreaElement).value).toBe('')
   })
 })

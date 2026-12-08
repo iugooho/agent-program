@@ -1343,7 +1343,9 @@ onBeforeUnmount(() => {
             :role="canViewRuntime && RUNTIME_DRILL_KEYS.has(item.key) ? 'button' : undefined"
             :tabindex="canViewRuntime && RUNTIME_DRILL_KEYS.has(item.key) ? 0 : undefined"
             :title="
-              canViewRuntime && RUNTIME_DRILL_KEYS.has(item.key) ? '点击查看运行日志明细' : undefined
+              canViewRuntime && RUNTIME_DRILL_KEYS.has(item.key)
+                ? '点击查看运行日志明细'
+                : undefined
             "
             @click="openRuntimeLogs(item.key)"
             @keydown.enter="openRuntimeLogs(item.key)"
@@ -1351,10 +1353,7 @@ onBeforeUnmount(() => {
             <p class="kpi__label">{{ item.label }}</p>
             <p class="kpi__value">{{ item.value }}</p>
             <p class="kpi__sub">{{ item.sub }}</p>
-            <p
-              v-if="canViewRuntime && RUNTIME_DRILL_KEYS.has(item.key)"
-              class="kpi__more"
-            >
+            <p v-if="canViewRuntime && RUNTIME_DRILL_KEYS.has(item.key)" class="kpi__more">
               查看明细 →
             </p>
           </article>
@@ -2081,7 +2080,9 @@ onBeforeUnmount(() => {
 
 .kpi__card--link {
   cursor: pointer;
-  transition: border-color 0.15s ease, transform 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    transform 0.15s ease;
 }
 
 .kpi__card--link:hover,

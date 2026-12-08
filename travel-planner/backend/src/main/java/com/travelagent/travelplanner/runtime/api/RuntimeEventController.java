@@ -5,6 +5,7 @@ import java.util.List;
 
 import com.travelagent.travelplanner.api.ApiResponse;
 import com.travelagent.travelplanner.runtime.application.RuntimeEventService;
+import com.travelagent.travelplanner.runtime.domain.RuntimeEventModels.RuntimeAlertRow;
 import com.travelagent.travelplanner.runtime.domain.RuntimeEventModels.RuntimeEventPage;
 import com.travelagent.travelplanner.runtime.domain.RuntimeEventModels.RuntimeEventQuery;
 import com.travelagent.travelplanner.runtime.domain.RuntimeEventModels.RuntimeEventView;
@@ -151,6 +152,22 @@ public class RuntimeEventController {
         RuntimeEventQuery query = new RuntimeEventQuery(effectiveFrom, effectiveTo, userId, tripId, runId,
                 agentName, toolName, status, eventType, eventSource, reasonCode, degraded, keyword, 1, 50);
         return ApiResponse.ok(runtimeEventService.groups(query, groupBy));
+    }
+
+    /**
+     * 查询短时间窗口内重复异常的工具告警。
+     *
+     * @param windowMinutes 时间窗口，默认 15 分钟
+     * @param threshold 最少异常次数，默认 3 次
+     * @return 告警行
+     */
+    @GetMapping("/alerts")
+    @PreAuthorize("hasAuthority('runtime.log.read')")
+    @Operation(summary = "运行异常告警", description = "需要 runtime.log.read 权限；返回窗口内重复降级、失败或超时的工具")
+    public ApiResponse<List<RuntimeAlertRow>> alerts(
+            @RequestParam(defaultValue = "15") int windowMinutes,
+            @RequestParam(defaultValue = "3") int threshold) {
+        return ApiResponse.ok(runtimeEventService.alerts(windowMinutes, threshold));
     }
 
     /**

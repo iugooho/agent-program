@@ -133,6 +133,7 @@ Compose 主要配置项：
 | `FRONTEND_PORT` | `5174` | 宿主机前端端口 |
 | `LOG_PATH` | `/app/logs` | Docker 后端日志目录 |
 | `APP_LOG_RETENTION_ENABLED` | `false` | 是否启用数据库日志留存清理 |
+| `APP_LOG_RUNTIME_EVENT_DAYS` | `90` | 统一运行事件保留天数 |
 
 `.env` 已被 Git 忽略，不能提交真实密码。生产环境需要替换所有默认凭据。
 
@@ -255,6 +256,7 @@ $env:APP_LOG_SECURITY_EVENT_DAYS = "180"
 $env:APP_LOG_AUDIT_DAYS = "365"
 $env:APP_LOG_TOOL_CALL_DAYS = "180"
 $env:APP_LOG_AGENT_TRACE_DAYS = "180"
+$env:APP_LOG_RUNTIME_EVENT_DAYS = "90"
 ```
 
 清理任务每天凌晨分批删除安全事件、业务审计、来源证据、工具调用和智能体轨迹。
