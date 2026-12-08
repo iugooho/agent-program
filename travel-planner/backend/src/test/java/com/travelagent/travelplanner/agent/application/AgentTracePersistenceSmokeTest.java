@@ -70,7 +70,8 @@ class AgentTracePersistenceSmokeTest {
             assertThat(trace.getOutputText()).isNotBlank();
         });
 
-        // 同一 (run, agent, round) 再写一次，唯一键应该把它挡回来
+        // 同一帧（相同 event_id，即相同 runId+seq）重复投递，event_id 唯一索引应把它挡回来；
+        // 注意：同一轮里不同 seq 的多次工具调用不再被吞，那是 V36 修复的核心。
         AgentTraceRecord first = traces.get(0);
         Map<String, Object> repeat = new HashMap<>();
         repeat.put("agent", first.getAgentName());
@@ -78,7 +79,8 @@ class AgentTracePersistenceSmokeTest {
         repeat.put("status", first.getStatus());
         repeat.put("digest", first.getOutputDigest());
         repeat.put("ms", first.getDurationMs());
-        assertThat(agentTraceService.recordAgentResult(tripId, runId, repeat)).isFalse();
+        repeat.put("seq", first.getSeq());
+        assertThat(agentTraceService.recordAgentResult(tripId, runId, repeat)).isNull();
     }
 
     /**

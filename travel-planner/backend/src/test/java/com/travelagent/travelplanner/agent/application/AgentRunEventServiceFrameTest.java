@@ -21,6 +21,7 @@ import java.util.concurrent.TimeUnit;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travelagent.travelplanner.agent.infrastructure.AgentEventStreamClient;
 import com.travelagent.travelplanner.agent.infrastructure.AgentEventStreamClient.SseSource;
+import com.travelagent.travelplanner.runtime.application.RuntimeEventService;
 import com.travelagent.travelplanner.stats.application.StatsEventRecorder;
 
 import org.junit.jupiter.api.DisplayName;
@@ -43,9 +44,12 @@ class AgentRunEventServiceFrameTest {
 
     private final StatsEventRecorder statsEventRecorder = mock(StatsEventRecorder.class);
 
+    private final RuntimeEventService runtimeEventService = mock(RuntimeEventService.class);
+
     private final AgentRunEventService service =
             new AgentRunEventService(
-                    streamClient, traceService, new ObjectMapper(), sessionService, statsEventRecorder);
+                    streamClient, traceService, new ObjectMapper(), sessionService, statsEventRecorder,
+                    runtimeEventService);
 
     /** 上游流读完（SseSource 被关闭）的信号，用来替代固定 sleep。 */
     private final CountDownLatch streamClosed = new CountDownLatch(1);
@@ -70,7 +74,8 @@ class AgentRunEventServiceFrameTest {
         verify(traceService).recordToolResult(eq("trip-1"), eq("run-1"),
                 argThat((Map<String, Object> event) -> "plan_driving_route".equals(event.get("agent"))));
         verify(statsEventRecorder).recordAgentStep("qa", 31, true);
-        verify(statsEventRecorder).recordToolCalled("plan_driving_route", true, true, 37);
+        verify(statsEventRecorder).recordToolCalled(eq("plan_driving_route"), eq(true), eq(true), eq(37), any());
+        verify(runtimeEventService).recordToolCall(eq("trip-1"), eq("run-1"), anyMap(), any());
     }
 
     @Test
@@ -134,7 +139,7 @@ class AgentRunEventServiceFrameTest {
         service.track("trip-5", "run-5");
 
         assertThat(awaitStream()).isTrue();
-        verify(statsEventRecorder).recordToolCalled("research.collect", true, true, 420);
+        verify(statsEventRecorder).recordToolCalled(eq("research.collect"), eq(true), eq(true), eq(420), any());
     }
 
     @Test
@@ -148,7 +153,8 @@ class AgentRunEventServiceFrameTest {
         service.track("trip-6", "run-6");
 
         assertThat(awaitStream()).isTrue();
-        verify(statsEventRecorder).recordDegraded("critic", 35);
+        verify(statsEventRecorder).recordDegraded(eq("critic"), eq(35), any());
+        verify(runtimeEventService).recordAgentStep(eq("trip-6"), eq("run-6"), anyMap(), any());
     }
 
     /**

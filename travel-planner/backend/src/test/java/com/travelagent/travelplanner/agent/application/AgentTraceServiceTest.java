@@ -64,15 +64,32 @@ class AgentTraceServiceTest {
     }
 
     @Test
-    @DisplayName("唯一键冲突当作重复事件吞掉，不让整条事件流挂")
+    @DisplayName("event_id 唯一键冲突当作重复事件吞掉，不让整条事件流挂")
     void duplicateIsSwallowed() {
         when(agentTraceMapper.insert(any(AgentTraceRecord.class)))
-                .thenThrow(new DuplicateKeyException("uk_trace_run_agent"));
+                .thenThrow(new DuplicateKeyException("uk_trace_event_id"));
 
-        boolean written = agentTraceService.recordAgentResult(
+        Long id = agentTraceService.recordAgentResult(
                 "trip-1", "run-1", event("route", 1, "ok", "aaa111", 10, ""));
 
-        assertThat(written).isFalse();
+        assertThat(id).isNull();
+    }
+
+    @Test
+    @DisplayName("同一轮连续两次工具调用靠不同 seq 各自留痕，不再被旧唯一键吞掉")
+    void repeatedToolCallsInSameRoundBothPersist() {
+        Map<String, Object> first = toolEvent("get_city_weather", 1, 1, "degraded", "第一次降级");
+        Map<String, Object> second = toolEvent("get_city_weather", 1, 2, "ok", "第二次成功");
+
+        agentTraceService.recordToolResult("trip-1", "run-1", first);
+        agentTraceService.recordToolResult("trip-1", "run-1", second);
+
+        ArgumentCaptor<AgentTraceRecord> captor = ArgumentCaptor.forClass(AgentTraceRecord.class);
+        verify(agentTraceMapper, org.mockito.Mockito.times(2)).insert(captor.capture());
+        assertThat(captor.getAllValues()).extracting(AgentTraceRecord::getEventId)
+                .containsExactly("run-1:1", "run-1:2");
+        assertThat(captor.getAllValues()).extracting(AgentTraceRecord::getSeq)
+                .containsExactly(1L, 2L);
     }
 
     @Test
@@ -81,9 +98,9 @@ class AgentTraceServiceTest {
         Map<String, Object> broken = new HashMap<>();
         broken.put("ms", 5);
 
-        boolean written = agentTraceService.recordAgentResult("trip-1", "run-1", broken);
+        Long id = agentTraceService.recordAgentResult("trip-1", "run-1", broken);
 
-        assertThat(written).isFalse();
+        assertThat(id).isNull();
         verify(agentTraceMapper, never()).insert(any(AgentTraceRecord.class));
     }
 
@@ -133,7 +150,7 @@ class AgentTraceServiceTest {
         Map<String, Object> payload = new HashMap<>();
         payload.put("agent", "geocode_place");
 
-        assertThat(agentTraceService.recordToolResult("trip-1", " ", payload)).isFalse();
+        assertThat(agentTraceService.recordToolResult("trip-1", " ", payload)).isNull();
         verify(agentTraceMapper, never()).insert(any(AgentTraceRecord.class));
     }
 
@@ -208,6 +225,18 @@ class AgentTraceServiceTest {
         event.put("status", status);
         event.put("digest", digest);
         event.put("ms", ms);
+        event.put("reason", reason);
+        return event;
+    }
+
+    private Map<String, Object> toolEvent(String tool, int round, long seq, String status, String reason) {
+        Map<String, Object> event = new HashMap<>();
+        event.put("type", "tool.result");
+        event.put("agent", tool);
+        event.put("round", round);
+        event.put("seq", seq);
+        event.put("status", status);
+        event.put("ms", 30);
         event.put("reason", reason);
         return event;
     }

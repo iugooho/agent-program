@@ -27,11 +27,11 @@
     "name" : "实时对话",
     "description" : "旅行规划多轮对话、消息历史与流式回复"
   }, {
-    "name" : "后台审计日志",
-    "description" : "管理员全量操作留痕查询"
-  }, {
     "name" : "定时任务",
     "description" : "查看定时任务运行状态，必要时手动补跑一次"
+  }, {
+    "name" : "运行日志",
+    "description" : "Agent、工具、外部数据源、降级、超时与失败的统一运行事件查询"
   }, {
     "name" : "用户",
     "description" : "当前登录用户资料"
@@ -62,6 +62,9 @@
   }, {
     "name" : "RBAC 权限管理",
     "description" : "超级管理员分配用户角色与角色权限"
+  }, {
+    "name" : "后台审计日志",
+    "description" : "管理员全量操作留痕查询、统计与导出"
   }, {
     "name" : "用户画像",
     "description" : "行为埋点采集、实时兴趣特征与画像"
@@ -3983,6 +3986,36 @@
         }
       }
     },
+    "/api/v1/agent/runs/{runId}/traces" : {
+      "get" : {
+        "tags" : [ "智能体调试" ],
+        "summary" : "按 runId 查智能体轨迹",
+        "description" : "返回一次运行的全部 Agent/工具轨迹，供调试台按 runId 检索",
+        "operationId" : "runTraces",
+        "parameters" : [ {
+          "name" : "runId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string",
+            "maxLength" : 64,
+            "minLength" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListAgentTraceView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/agent/replay/{traceId}" : {
       "get" : {
         "tags" : [ "智能体调试" ],
@@ -4393,6 +4426,358 @@
         }
       }
     },
+    "/api/v1/admin/runtime-events" : {
+      "get" : {
+        "tags" : [ "运行日志" ],
+        "summary" : "查询运行日志",
+        "description" : "需要 runtime.log.read 权限；默认只看今天，支持多维度筛选",
+        "operationId" : "list_7",
+        "parameters" : [ {
+          "name" : "from",
+          "in" : "query",
+          "description" : "起始时间，缺省为今天零点",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "description" : "结束时间，缺省为当前时间",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "userId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "tripId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "runId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "agentName",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "toolName",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "eventType",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "eventSource",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "reasonCode",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "degraded",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "keyword",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRuntimeEventPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/runtime-events/{id}" : {
+      "get" : {
+        "tags" : [ "运行日志" ],
+        "summary" : "运行事件详情",
+        "description" : "需要 runtime.log.detail 权限；含结构化原因与全部关联标识",
+        "operationId" : "detail_4",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseRuntimeEventView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/runtime-events/runs/{runId}/timeline" : {
+      "get" : {
+        "tags" : [ "运行日志" ],
+        "summary" : "运行时间线",
+        "description" : "需要 runtime.replay 权限；返回同一 run 的全部事件",
+        "operationId" : "timeline",
+        "parameters" : [ {
+          "name" : "runId",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListRuntimeEventView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/runtime-events/recent-runs" : {
+      "get" : {
+        "tags" : [ "运行日志" ],
+        "summary" : "最近运行列表",
+        "description" : "需要 runtime.log.read 权限；按 runId 聚合最近的运行",
+        "operationId" : "recentRuns",
+        "parameters" : [ {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        }, {
+          "name" : "keyword",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListRuntimeRunSummary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/runtime-events/groups" : {
+      "get" : {
+        "tags" : [ "运行日志" ],
+        "summary" : "运行事件分组统计",
+        "description" : "需要 runtime.log.read 权限；按工具/原因/Agent/来源/状态分组",
+        "operationId" : "groups",
+        "parameters" : [ {
+          "name" : "groupBy",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "default" : "toolName"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "userId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "tripId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "runId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "agentName",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "toolName",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "eventType",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "eventSource",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "reasonCode",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "degraded",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean"
+          }
+        }, {
+          "name" : "keyword",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListRuntimeGroupRow"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/rbac/users/{userId}/effective" : {
       "get" : {
         "tags" : [ "RBAC 权限管理" ],
@@ -4628,7 +5013,7 @@
         "tags" : [ "后台审计日志" ],
         "summary" : "查询操作日志",
         "description" : "需要 admin.audit.read 权限；只记录后台写操作",
-        "operationId" : "list_7",
+        "operationId" : "list_8",
         "parameters" : [ {
           "name" : "actor",
           "in" : "query",
@@ -4644,6 +5029,31 @@
           "required" : false,
           "schema" : {
             "type" : "string"
+          }
+        }, {
+          "name" : "path",
+          "in" : "query",
+          "description" : "请求路径关键字",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "targetType",
+          "in" : "query",
+          "description" : "目标类型，如 USER、REVIEW",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "statusCode",
+          "in" : "query",
+          "description" : "HTTP 状态码",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
           }
         }, {
           "name" : "from",
@@ -4689,6 +5099,182 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseAdminPageResponseAdminAuditLogResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit-logs/{id}" : {
+      "get" : {
+        "tags" : [ "后台审计日志" ],
+        "summary" : "查询操作日志详情",
+        "description" : "需要 admin.audit.read 权限",
+        "operationId" : "detail_5",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminAuditLogResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit-logs/overview" : {
+      "get" : {
+        "tags" : [ "后台审计日志" ],
+        "summary" : "审计概览统计",
+        "description" : "按当前筛选条件汇总成功、4xx、5xx 与操作人数",
+        "operationId" : "overview_3",
+        "parameters" : [ {
+          "name" : "actor",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "action",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "path",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "targetType",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "statusCode",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminAuditOverviewResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/audit-logs/export" : {
+      "get" : {
+        "tags" : [ "后台审计日志" ],
+        "summary" : "导出审计日志 CSV",
+        "description" : "最多导出 5000 条，字段与列表一致",
+        "operationId" : "export_2",
+        "parameters" : [ {
+          "name" : "actor",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "action",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "path",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "targetType",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "statusCode",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "type" : "string",
+                  "format" : "byte"
                 }
               }
             }
@@ -10002,6 +10588,26 @@
           "errorMsg" : {
             "type" : "string"
           },
+          "eventId" : {
+            "type" : "string"
+          },
+          "seq" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "attempt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "requestId" : {
+            "type" : "string"
+          },
+          "reasonCode" : {
+            "type" : "string"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
           "createTime" : {
             "type" : "string",
             "format" : "date-time"
@@ -10643,6 +11249,269 @@
           }
         }
       },
+      "ApiResponseRuntimeEventPage" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/RuntimeEventPage"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "RuntimeEventPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RuntimeEventView"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
+      },
+      "RuntimeEventView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "eventId" : {
+            "type" : "string"
+          },
+          "eventSource" : {
+            "type" : "string"
+          },
+          "eventType" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "runId" : {
+            "type" : "string"
+          },
+          "tripId" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "traceId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "toolCallId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "requestId" : {
+            "type" : "string"
+          },
+          "agentName" : {
+            "type" : "string"
+          },
+          "toolName" : {
+            "type" : "string"
+          },
+          "round" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "seq" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "attempt" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "reasonCode" : {
+            "type" : "string"
+          },
+          "reasonText" : {
+            "type" : "string"
+          },
+          "errorCode" : {
+            "type" : "string"
+          },
+          "sourceName" : {
+            "type" : "string"
+          },
+          "fallbackAction" : {
+            "type" : "string"
+          },
+          "city" : {
+            "type" : "string"
+          },
+          "adcode" : {
+            "type" : "string"
+          },
+          "durationMs" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseRuntimeEventView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/RuntimeEventView"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponseListRuntimeEventView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RuntimeEventView"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponseListRuntimeRunSummary" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RuntimeRunSummary"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "RuntimeRunSummary" : {
+        "type" : "object",
+        "properties" : {
+          "runId" : {
+            "type" : "string"
+          },
+          "tripId" : {
+            "type" : "string"
+          },
+          "userId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "startTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "eventCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "degradedCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "failedCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
+      "ApiResponseListRuntimeGroupRow" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/RuntimeGroupRow"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "RuntimeGroupRow" : {
+        "type" : "object",
+        "properties" : {
+          "groupKey" : {
+            "type" : "string"
+          },
+          "totalCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "degradedCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "failedCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "avgDurationMs" : {
+            "type" : "number",
+            "format" : "double"
+          }
+        }
+      },
       "AdminPageResponseAdminReviewResponse" : {
         "type" : "object",
         "properties" : {
@@ -11113,6 +11982,64 @@
           },
           "data" : {
             "$ref" : "#/components/schemas/AdminPageResponseAdminAuditLogResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponseAdminAuditLogResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminAuditLogResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "AdminAuditOverviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "successCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "clientErrorCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "serverErrorCount" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "distinctActors" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        },
+        "required" : [ "clientErrorCount", "distinctActors", "serverErrorCount", "successCount", "total" ]
+      },
+      "ApiResponseAdminAuditOverviewResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminAuditOverviewResponse"
           }
         },
         "required" : [ "code", "data", "message" ]

@@ -112,7 +112,10 @@ public class MyBatisStatsRepository implements StatsRepository {
     public void insertEvent(StatsModels.Event event) {
         try {
             statsMapper.insertEvent(event.eventId(), event.eventType(), event.userId(),
-                    event.durationMs(), event.success(), event.degraded(), event.dimKey());
+                    event.durationMs(), event.success(), event.degraded(), event.dimKey(),
+                    event.reasonCode(), event.reasonText(), event.errorCode(), event.source(),
+                    event.fallbackAction(), event.runId(), event.tripId(), event.requestId(),
+                    event.attempt());
         } catch (DuplicateKeyException exception) {
             // MQ 重投、或投递超时后本地兜底又写了一次：这条埋点已经落过库，跳过即可，不能算两次
             log.debug("重复埋点已忽略：eventId={}，type={}", event.eventId(), event.eventType());

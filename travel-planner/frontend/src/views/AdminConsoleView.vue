@@ -1,25 +1,35 @@
 <script setup lang="ts">
 /**
- * 企业后台管理台：把用户、审核、操作日志、定时任务四个面板收在一个页面里。
+ * 企业后台管理台：把用户、审核、行程、操作日志、运行日志、定时任务面板收在一个页面里。
  *
  * 面板懒挂载：第一次点开才发请求，之后用 v-show 保活，来回切不会重复拉数据。
+ * 运行日志 Tab 受 runtime.log.read 权限控制；支持
+ * /admin/console?tab=runtime&status=degraded 从大屏降级卡片等入口带筛选跳入。
  */
 
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
+import { useRoute } from 'vue-router'
 
+import type { RuntimeEventQuery } from '@/api/adminConsole'
 import AdminAuditLogsPanel from '@/features/admin/AdminAuditLogsPanel.vue'
 import AdminReviewsPanel from '@/features/admin/AdminReviewsPanel.vue'
+import AdminRuntimeLogsPanel from '@/features/admin/AdminRuntimeLogsPanel.vue'
 import AdminTripsPanel from '@/features/admin/AdminTripsPanel.vue'
 import AdminUsersPanel from '@/features/admin/AdminUsersPanel.vue'
 import ScheduledJobsPanel from '@/features/admin/ScheduledJobsPanel.vue'
+import { useAuthStore } from '@/stores/auth'
 
-type TabKey = 'users' | 'reviews' | 'trips' | 'logs' | 'jobs'
+type TabKey = 'users' | 'reviews' | 'trips' | 'logs' | 'runtime' | 'jobs'
 
 interface Tab {
   key: TabKey
   label: string
   hint: string
+  permission?: string
 }
+
+const route = useRoute()
+const auth = useAuthStore()
 
 const TABS: Tab[] = [
   { key: 'users', label: '用户管理', hint: '查账号、启停账号，禁用后该账号立刻无法登录' },
@@ -30,16 +40,58 @@ const TABS: Tab[] = [
     hint: '全站行程按账号和模式查，列表只给报文字符数，点开才加载整段 JSON'
   },
   { key: 'logs', label: '操作日志', hint: '后台每次写操作自动落一条，可按人和时间窗查' },
+  {
+    key: 'runtime',
+    label: '运行日志',
+    hint: 'Agent、工具与外部数据源的每次调用统一留痕，可按原因码 / runId 下钻',
+    permission: 'runtime.log.read'
+  },
   { key: 'jobs', label: '定时任务', hint: '查看调度状态，需要时手动补跑一次' }
 ]
 
-const tab = ref<TabKey>('users')
+const visibleTabs = computed(() =>
+  TABS.filter((item) => !item.permission || auth.can(item.permission))
+)
+
+function initialTab(): TabKey {
+  const wanted = String(route.query.tab ?? '') as TabKey
+  if (visibleTabs.value.some((item) => item.key === wanted)) {
+    return wanted
+  }
+  return 'users'
+}
+
+const tab = ref<TabKey>(initialTab())
 const visited = reactive<Record<TabKey, boolean>>({
-  users: true,
-  reviews: false,
-  trips: false,
-  logs: false,
-  jobs: false
+  users: tab.value === 'users',
+  reviews: tab.value === 'reviews',
+  trips: tab.value === 'trips',
+  logs: tab.value === 'logs',
+  runtime: tab.value === 'runtime',
+  jobs: tab.value === 'jobs'
+})
+
+/** 从路由 query 解析运行日志初始筛选（大屏下钻、调试台跳转共用）。 */
+const runtimeInitial = computed<Partial<RuntimeEventQuery>>(() => {
+  const query = route.query
+  const pick = (key: string): string | undefined => {
+    const value = query[key]
+    return typeof value === 'string' && value ? value : undefined
+  }
+  return {
+    status: pick('status'),
+    runId: pick('runId'),
+    tripId: pick('tripId'),
+    toolName: pick('toolName'),
+    agentName: pick('agentName'),
+    reasonCode: pick('reasonCode'),
+    eventType: pick('eventType'),
+    eventSource: pick('eventSource'),
+    keyword: pick('keyword'),
+    from: pick('from'),
+    to: pick('to'),
+    degraded: query.degraded === 'true'
+  }
 })
 
 function select(key: TabKey): void {
@@ -54,15 +106,15 @@ function select(key: TabKey): void {
       <p class="eyebrow">ADMIN CONSOLE</p>
       <h1>企业后台管理台</h1>
       <p>
-        用户、审核、日志、调度四个模块共用一套权限点：进页面要 <code>admin.console.access</code>，
-        具体操作再按 <code>admin.user.manage</code>、<code>admin.review.manage</code>
-        之类细粒度校验。
+        用户、审核、行程、操作日志、运行日志、调度共用一套权限点：进页面要
+        <code>admin.console.access</code>，具体操作再按 <code>admin.user.manage</code>、
+        <code>admin.review.manage</code>、<code>runtime.log.read</code> 之类细粒度校验。
       </p>
     </header>
 
     <nav class="tabs">
       <button
-        v-for="item in TABS"
+        v-for="item in visibleTabs"
         :key="item.key"
         type="button"
         class="tab"
@@ -73,13 +125,18 @@ function select(key: TabKey): void {
       </button>
     </nav>
 
-    <p class="tab-hint">{{ TABS.find((item) => item.key === tab)?.hint }}</p>
+    <p class="tab-hint">{{ visibleTabs.find((item) => item.key === tab)?.hint }}</p>
 
     <div class="panels">
       <AdminUsersPanel v-if="visited.users" v-show="tab === 'users'" />
       <AdminReviewsPanel v-if="visited.reviews" v-show="tab === 'reviews'" />
       <AdminTripsPanel v-if="visited.trips" v-show="tab === 'trips'" />
       <AdminAuditLogsPanel v-if="visited.logs" v-show="tab === 'logs'" />
+      <AdminRuntimeLogsPanel
+        v-if="visited.runtime"
+        v-show="tab === 'runtime'"
+        :initial="runtimeInitial"
+      />
       <ScheduledJobsPanel v-if="visited.jobs" v-show="tab === 'jobs'" />
     </div>
   </section>

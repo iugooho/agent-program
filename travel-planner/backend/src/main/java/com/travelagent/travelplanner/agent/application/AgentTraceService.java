@@ -10,6 +10,7 @@ import com.travelagent.travelplanner.agent.infrastructure.persistence.AgentTrace
 import com.travelagent.travelplanner.agent.infrastructure.persistence.AgentTraceRecord;
 import com.travelagent.travelplanner.common.error.BusinessException;
 import com.travelagent.travelplanner.common.error.ErrorCode;
+import com.travelagent.travelplanner.runtime.domain.RuntimeEventIds;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,9 +20,10 @@ import org.springframework.stereotype.Service;
 /**
  * 把 Agent 事件落成 {@code agent_traces} 的一行。
  *
- * <p>幂等不靠内存 Set：表上有 {@code (run_id, agent_name, round)} 唯一键，
- * 重复事件插入会抛 {@link DuplicateKeyException}，这里吞掉当作"已经记过"。
- * 这样多实例部署、进程重启都不会写出两行。</p>
+ * <p>幂等不靠内存 Set：V36 起唯一键改为 {@code event_id}（Python 帧为 {@code runId:seq}），
+ * 同一轮里连续多次工具调用（同 run/agent/round、不同 seq）会各自留痕，不再像旧键
+ * {@code (run_id, agent_name, round)} 那样把第二次调用整行吞掉；只有同一帧重复投递才会
+ * 撞 {@link DuplicateKeyException}，这里吞掉当作"已经记过"。</p>
  *
  * <p>只认 {@code agent.result}：它有 status / digest / ms / reason 四个字段，
  * 正好对上表结构；{@code step.start} 缺结果信息，{@code step.end} 丢状态，都不如它完整。</p>
@@ -66,17 +68,17 @@ public class AgentTraceService {
      * @param tripId 行程标识
      * @param runId run 标识
      * @param event 事件载荷（{@code agent.result}）
-     * @return true 表示新写入；false 表示重复事件或字段不全，已忽略
+     * @return 新写入行的主键；重复事件或字段不全被忽略时返回 null
      */
-    public boolean recordAgentResult(String tripId, String runId, Map<String, Object> event) {
+    public Long recordAgentResult(String tripId, String runId, Map<String, Object> event) {
         if (runId == null || runId.isBlank() || tripId == null || tripId.isBlank()) {
             log.warn("轨迹缺少 tripId/runId，跳过");
-            return false;
+            return null;
         }
         String agent = text(event.get("agent"));
         if (agent.isBlank()) {
             log.warn("轨迹事件没有 agent 字段，跳过 run={}", runId);
-            return false;
+            return null;
         }
 
         AgentTraceRecord record = new AgentTraceRecord();
@@ -92,14 +94,15 @@ public class AgentTraceService {
         record.setOutputText(cut(text(event.get("output")), MAX_OUTPUT_LEN));
         // degraded 也算"没干净完成"，把原因留下，否则排查时只看到 status 看不出为什么
         record.setErrorMsg(cut(text(event.get("reason")), MAX_ERROR_LEN));
+        applyEventIdentity(record, runId, event);
 
         try {
             agentTraceMapper.insert(record);
-            return true;
+            return record.getId();
         } catch (DuplicateKeyException duplicate) {
-            log.debug("轨迹已存在，按唯一键幂等忽略 run={} agent={} round={}",
-                    runId, record.getAgentName(), record.getRound());
-            return false;
+            log.debug("轨迹已存在，按 event_id 幂等忽略 run={} agent={} eventId={}",
+                    runId, record.getAgentName(), record.getEventId());
+            return null;
         }
     }
 
@@ -112,17 +115,17 @@ public class AgentTraceService {
      * @param tripId 行程标识
      * @param runId run 标识
      * @param event 事件载荷（{@code tool.result}）
-     * @return true 表示新写入；false 表示重复事件或字段不全，已忽略
+     * @return 新写入行的主键；重复事件或字段不全被忽略时返回 null
      */
-    public boolean recordToolResult(String tripId, String runId, Map<String, Object> event) {
+    public Long recordToolResult(String tripId, String runId, Map<String, Object> event) {
         if (runId == null || runId.isBlank() || tripId == null || tripId.isBlank()) {
             log.warn("工具轨迹缺少 tripId/runId，跳过");
-            return false;
+            return null;
         }
         String tool = text(event.get("agent"));
         if (tool.isBlank()) {
             log.warn("工具轨迹事件没有 agent 字段，跳过 run={}", runId);
-            return false;
+            return null;
         }
 
         AgentTraceRecord record = new AgentTraceRecord();
@@ -140,15 +143,45 @@ public class AgentTraceService {
         String body = args.isBlank() ? output : args + " → " + output;
         record.setOutputText(cut(body, MAX_OUTPUT_LEN));
         record.setErrorMsg(cut(text(event.get("reason")), MAX_ERROR_LEN));
+        applyEventIdentity(record, runId, event);
 
         try {
             agentTraceMapper.insert(record);
-            return true;
+            return record.getId();
         } catch (DuplicateKeyException duplicate) {
-            log.debug("工具轨迹已存在，按唯一键幂等忽略 run={} tool={} round={}",
-                    runId, record.getAgentName(), record.getRound());
-            return false;
+            log.debug("工具轨迹已存在，按 event_id 幂等忽略 run={} tool={} eventId={}",
+                    runId, record.getAgentName(), record.getEventId());
+            return null;
         }
+    }
+
+    /**
+     * 补事件唯一标识、seq、attempt、requestId 与结构化原因码。
+     *
+     * @param record 待落库实体
+     * @param runId run 标识
+     * @param event 事件载荷
+     */
+    private void applyEventIdentity(AgentTraceRecord record, String runId, Map<String, Object> event) {
+        record.setEventId(RuntimeEventIds.eventId(runId, event));
+        record.setSeq(RuntimeEventIds.seqOf(event));
+        record.setAttempt(Math.max(1, intOf(event.get("attempt"), 1)));
+        record.setRequestId(blankToNull(text(event.get("request_id"))));
+        record.setReasonCode(blankToNull(text(event.get("reason_code"))));
+        record.setErrorCode(blankToNull(text(event.get("error_code"))));
+    }
+
+    /**
+     * 空白转 null。
+     *
+     * @param value 原文
+     * @return 去空白后的文本，空白返回 null
+     */
+    private String blankToNull(String value) {
+        if (value == null || value.isBlank()) {
+            return null;
+        }
+        return value.trim();
     }
 
     /**
@@ -234,6 +267,12 @@ public class AgentTraceService {
                 record.getOutputDigest() == null ? "" : record.getOutputDigest(),
                 record.getOutputText() == null ? "" : record.getOutputText(),
                 record.getErrorMsg() == null ? "" : record.getErrorMsg(),
+                record.getEventId(),
+                record.getSeq(),
+                record.getAttempt() == null ? 1 : record.getAttempt(),
+                record.getRequestId(),
+                record.getReasonCode(),
+                record.getErrorCode(),
                 record.getCreateTime());
     }
 
@@ -306,6 +345,12 @@ public class AgentTraceService {
      * @param outputDigest 输出指纹
      * @param outputText 输出摘要正文
      * @param errorMsg 错误或降级原因
+     * @param eventId 事件唯一标识
+     * @param seq run 内单调序号
+     * @param attempt 第几次尝试
+     * @param requestId HTTP 请求 ID
+     * @param reasonCode 结构化原因码
+     * @param errorCode 外部错误码
      * @param createTime 写入时间
      */
     public record AgentTraceView(
@@ -320,7 +365,23 @@ public class AgentTraceService {
             @JsonProperty("outputDigest") String outputDigest,
             @JsonProperty("outputText") String outputText,
             @JsonProperty("errorMsg") String errorMsg,
+            @JsonProperty("eventId") String eventId,
+            @JsonProperty("seq") Long seq,
+            @JsonProperty("attempt") int attempt,
+            @JsonProperty("requestId") String requestId,
+            @JsonProperty("reasonCode") String reasonCode,
+            @JsonProperty("errorCode") String errorCode,
             @JsonProperty("createTime") LocalDateTime createTime) {
+
+        /**
+         * 兼容旧调用的 12 参构造：V36 新增的事件身份与结构化原因字段留空。
+         */
+        public AgentTraceView(long id, String tripId, String runId, String kind, String agentName,
+                              int round, String status, int durationMs, String outputDigest,
+                              String outputText, String errorMsg, LocalDateTime createTime) {
+            this(id, tripId, runId, kind, agentName, round, status, durationMs, outputDigest,
+                    outputText, errorMsg, null, null, 0, null, null, null, createTime);
+        }
     }
 
     /**

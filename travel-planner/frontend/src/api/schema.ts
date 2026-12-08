@@ -29,6 +29,14 @@ export interface AdminAuditLogResponse {
   createTime: string
 }
 
+export interface AdminAuditOverviewResponse {
+  total: number
+  successCount: number
+  clientErrorCount: number
+  serverErrorCount: number
+  distinctActors: number
+}
+
 export interface AdminPageResponseAdminAuditLogResponse {
   items: AdminAuditLogResponse[]
   total: number
@@ -147,6 +155,12 @@ export interface AgentTraceView {
   outputDigest?: string
   outputText?: string
   errorMsg?: string
+  eventId?: string
+  seq?: number
+  attempt?: number
+  requestId?: string
+  reasonCode?: string
+  errorCode?: string
   createTime?: string
 }
 
@@ -165,6 +179,18 @@ export interface ApiResponseAdminAccessResponse {
   code: number
   message: string
   data: AdminAccessResponse
+}
+
+export interface ApiResponseAdminAuditLogResponse {
+  code: number
+  message: string
+  data: AdminAuditLogResponse
+}
+
+export interface ApiResponseAdminAuditOverviewResponse {
+  code: number
+  message: string
+  data: AdminAuditOverviewResponse
 }
 
 export interface ApiResponseAdminPageResponseAdminAuditLogResponse {
@@ -413,6 +439,24 @@ export interface ApiResponseListRbacAuditLogResponse {
   data: RbacAuditLogResponse[]
 }
 
+export interface ApiResponseListRuntimeEventView {
+  code: number
+  message: string
+  data: RuntimeEventView[]
+}
+
+export interface ApiResponseListRuntimeGroupRow {
+  code: number
+  message: string
+  data: RuntimeGroupRow[]
+}
+
+export interface ApiResponseListRuntimeRunSummary {
+  code: number
+  message: string
+  data: RuntimeRunSummary[]
+}
+
 export interface ApiResponseListScheduledJobResponse {
   code: number
   message: string
@@ -549,6 +593,18 @@ export interface ApiResponseReplay {
   code: number
   message: string
   data: Replay
+}
+
+export interface ApiResponseRuntimeEventPage {
+  code: number
+  message: string
+  data: RuntimeEventPage
+}
+
+export interface ApiResponseRuntimeEventView {
+  code: number
+  message: string
+  data: RuntimeEventView
 }
 
 export interface ApiResponseSavedTravelPlanResponse {
@@ -1605,6 +1661,61 @@ export interface RouteMatrixRequest {
   origins?: GeoPoint[]
   destinations?: GeoPoint[]
   mode?: string
+}
+
+export interface RuntimeEventPage {
+  items?: RuntimeEventView[]
+  total?: number
+  page?: number
+  size?: number
+}
+
+export interface RuntimeEventView {
+  id?: number
+  eventId?: string
+  eventSource?: string
+  eventType?: string
+  status?: string
+  runId?: string
+  tripId?: string
+  userId?: number
+  traceId?: number
+  toolCallId?: number
+  requestId?: string
+  agentName?: string
+  toolName?: string
+  round?: number
+  seq?: number
+  attempt?: number
+  reasonCode?: string
+  reasonText?: string
+  errorCode?: string
+  sourceName?: string
+  fallbackAction?: string
+  city?: string
+  adcode?: string
+  durationMs?: number
+  detail?: string
+  createTime?: string
+}
+
+export interface RuntimeGroupRow {
+  groupKey?: string
+  totalCount?: number
+  degradedCount?: number
+  failedCount?: number
+  avgDurationMs?: number
+}
+
+export interface RuntimeRunSummary {
+  runId?: string
+  tripId?: string
+  userId?: number
+  startTime?: string
+  lastTime?: string
+  eventCount?: number
+  degradedCount?: number
+  failedCount?: number
 }
 
 export interface SavedTravelPlanResponse {

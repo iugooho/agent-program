@@ -6,6 +6,8 @@ import com.travelagent.travelplanner.common.request.RequestContext;
 import com.travelagent.travelplanner.domain.tool.ToolProvenance;
 import com.travelagent.travelplanner.domain.tool.ToolResult;
 import com.travelagent.travelplanner.domain.tool.TravelTool;
+import com.travelagent.travelplanner.runtime.application.RuntimeEventService;
+import com.travelagent.travelplanner.runtime.domain.RuntimeEventModels.JavaToolCallSnapshot;
 import com.travelagent.travelplanner.tool.api.dto.EvidenceItemResponse;
 import com.travelagent.travelplanner.tool.api.dto.PageResponse;
 import com.travelagent.travelplanner.tool.api.dto.ToolCallItemResponse;
@@ -49,20 +51,26 @@ public class ToolInvocationService {
     private final ToolExecutionGuard guard;
     private final ToolCallMapper toolCallMapper;
 
+    /** 统一运行事件：Java 工具调用同步写一份到 runtime_events，后台运行日志才能看到。 */
+    private final RuntimeEventService runtimeEventService;
+
     /**
      * 构造工具调用服务。
      *
      * @param registry 工具注册表
      * @param guard 熔断与限流
      * @param toolCallMapper 调用记录持久化
+     * @param runtimeEventService 统一运行事件写入
      */
     public ToolInvocationService(
             ToolRegistry registry,
             ToolExecutionGuard guard,
-            ToolCallMapper toolCallMapper) {
+            ToolCallMapper toolCallMapper,
+            RuntimeEventService runtimeEventService) {
         this.registry = registry;
         this.guard = guard;
         this.toolCallMapper = toolCallMapper;
+        this.runtimeEventService = runtimeEventService;
     }
 
     /**
@@ -298,16 +306,36 @@ public class ToolInvocationService {
         params.put("degradeReason", degradeReasonOf(result));
         params.put("errorMessage", firstWarning(result));
         params.put("requestId", requestId);
+        Long toolCallId = null;
         try {
             toolCallMapper.insertCall(params);
             Object generatedId = params.get("id");
-            if (generatedId instanceof Number number && context.toolCallId() == null) {
-                context.attachToolCallId(number.longValue());
-                persistEvidence(context, result);
+            if (generatedId instanceof Number number) {
+                toolCallId = number.longValue();
+                if (context.toolCallId() == null) {
+                    context.attachToolCallId(toolCallId);
+                    persistEvidence(context, result);
+                }
             }
         } catch (RuntimeException ex) {
             log.warn("工具调用记录写入失败，不影响业务返回: tool={}, cause={}",
                     context.toolName(), ex.getMessage());
+        }
+        // 同步写一份统一运行事件，让后台“运行日志”能查到 Java 工具（含降级原因）。
+        // 写入失败由 RuntimeEventService 内部吞掉，不影响工具主流程与 tool_calls 明细。
+        if (toolCallId != null) {
+            runtimeEventService.recordJavaToolCall(new JavaToolCallSnapshot(
+                    toolCallId,
+                    context.toolName(),
+                    context.userId(),
+                    requestId,
+                    status,
+                    costMs,
+                    degraded,
+                    degradeReasonOf(result),
+                    firstWarning(result),
+                    requestParam,
+                    String.valueOf(params.get("responseBody"))));
         }
         logInvocation(context, status, costMs, degraded, requestParam, requestId);
     }

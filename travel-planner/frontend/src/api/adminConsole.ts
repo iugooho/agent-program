@@ -238,6 +238,126 @@ export function auditLogExportUrl(query: AdminAuditQuery = {}): string {
   return `/v1/admin/audit-logs/export${suffix ? `?${suffix}` : ''}`
 }
 
+/** 统一运行事件（runtime_events）：Python Agent/工具与 Java 工具调用都在这一张表。 */
+export interface RuntimeEvent {
+  id: number
+  eventId: string | null
+  eventSource: string
+  eventType: string
+  status: string
+  runId: string | null
+  tripId: string | null
+  userId: number | null
+  traceId: number | null
+  toolCallId: number | null
+  requestId: string | null
+  agentName: string | null
+  toolName: string | null
+  round: number | null
+  seq: number | null
+  attempt: number | null
+  reasonCode: string | null
+  reasonText: string | null
+  errorCode: string | null
+  sourceName: string | null
+  fallbackAction: string | null
+  city: string | null
+  adcode: string | null
+  durationMs: number | null
+  detail: string | null
+  createTime: string
+}
+
+/** 最近运行汇总（按 runId 聚合）。 */
+export interface RuntimeRunSummary {
+  runId: string
+  tripId: string | null
+  userId: number | null
+  startTime: string | null
+  lastTime: string | null
+  eventCount: number
+  degradedCount: number
+  failedCount: number
+}
+
+/** 运行事件分组统计行。 */
+export interface RuntimeGroupRow {
+  groupKey: string | null
+  totalCount: number
+  degradedCount: number
+  failedCount: number
+  avgDurationMs: number | null
+}
+
+/** 运行日志查询条件，所有字段可空。 */
+export interface RuntimeEventQuery {
+  from?: string
+  to?: string
+  userId?: number
+  tripId?: string
+  runId?: string
+  agentName?: string
+  toolName?: string
+  status?: string
+  eventType?: string
+  eventSource?: string
+  reasonCode?: string
+  degraded?: boolean
+  keyword?: string
+  page?: number
+  size?: number
+}
+
+/** 分页查询统一运行事件。 */
+export async function fetchRuntimeEvents(
+  query: RuntimeEventQuery = {}
+): Promise<AdminPage<RuntimeEvent>> {
+  return requestPage<RuntimeEvent>(
+    '/v1/admin/runtime-events',
+    cleanParams(query),
+    '运行日志加载失败'
+  )
+}
+
+/** 最近运行列表，供调试台与日志面板选择 runId。 */
+export async function fetchRuntimeRecentRuns(
+  limit = 20,
+  keyword = ''
+): Promise<RuntimeRunSummary[]> {
+  return requestData<RuntimeRunSummary[]>(
+    http.get('/v1/admin/runtime-events/recent-runs', {
+      params: cleanParams({ limit, keyword })
+    }),
+    '最近运行加载失败'
+  )
+}
+
+/** 按工具/原因/Agent/来源/状态分组统计。 */
+export async function fetchRuntimeGroups(
+  query: RuntimeEventQuery & { groupBy: string }
+): Promise<RuntimeGroupRow[]> {
+  return requestData<RuntimeGroupRow[]>(
+    http.get('/v1/admin/runtime-events/groups', { params: cleanParams(query) }),
+    '分组统计加载失败'
+  )
+}
+
+/** 同一 run 的完整事件时间线。 */
+export async function fetchRuntimeTimeline(runId: string): Promise<RuntimeEvent[]> {
+  return requestData<RuntimeEvent[]>(
+    http.get(`/v1/admin/runtime-events/runs/${encodeURIComponent(runId)}/timeline`),
+    '运行时间线加载失败'
+  )
+}
+
+/** 单条运行事件详情。 */
+export async function fetchRuntimeEventDetail(id: number): Promise<RuntimeEvent> {
+  return requestData<RuntimeEvent>(
+    http.get(`/v1/admin/runtime-events/${id}`),
+    '运行事件详情加载失败'
+  )
+}
+
 /** 读取容器里注册的全部定时任务。 */
 export async function fetchScheduledJobs(): Promise<ScheduledJob[]> {
   return requestData<ScheduledJob[]>(http.get('/v1/admin/scheduled-jobs'), '定时任务加载失败')

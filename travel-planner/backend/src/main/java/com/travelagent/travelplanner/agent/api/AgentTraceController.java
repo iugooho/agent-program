@@ -59,6 +59,20 @@ public class AgentTraceController {
     }
 
     /**
+     * 按 runId 查一次运行的全部轨迹。
+     *
+     * <p>调试台支持直接粘贴 runId 或从“运行日志”跳转过来，不必先知道 tripId。</p>
+     *
+     * @param runId run 标识
+     * @return 轨迹列表，按写入顺序
+     */
+    @GetMapping("/runs/{runId}/traces")
+    @Operation(summary = "按 runId 查智能体轨迹", description = "返回一次运行的全部 Agent/工具轨迹，供调试台按 runId 检索")
+    public ApiResponse<List<AgentTraceView>> runTraces(@PathVariable @NotBlank @Size(max = 64) String runId) {
+        return ApiResponse.ok(agentTraceService.listByRun(runId));
+    }
+
+    /**
      * 回放一条轨迹。
      *
      * @param traceId 轨迹主键

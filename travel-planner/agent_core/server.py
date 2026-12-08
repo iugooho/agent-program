@@ -360,7 +360,7 @@ def _work(run: Run, text: str, intent: str) -> None:
             def on_step(kind: str, agent: str, extra: dict[str, Any] | None = None) -> None:
                 # agent.result 会带 status/ms/digest/reason/output，前端与 Java 轨迹表都按顶层取
                 run.observe(kind, agent, extra or {})
-                run.emit(kind, {"agent": agent, **(extra or {})})
+                run.emit(kind, {"agent": agent, **(extra or {}), "user_id": run.user_id})
 
             engine.on_event = on_step
             state = engine.chat(text, intent=intent)
@@ -398,7 +398,7 @@ def _resume_work(run: Run, answers: dict[str, Any]) -> None:
         with lock:
             def on_step(kind: str, agent: str, extra: dict[str, Any] | None = None) -> None:
                 run.observe(kind, agent, extra or {})
-                run.emit(kind, {"agent": agent, **(extra or {})})
+                run.emit(kind, {"agent": agent, **(extra or {}), "user_id": run.user_id})
 
             engine.on_event = on_step
             state = engine.resume(answers)

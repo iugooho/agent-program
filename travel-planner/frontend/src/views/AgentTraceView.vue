@@ -1,17 +1,29 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 
-import { fetchTraceReplay, fetchTripTraces } from '@/api/agent'
+import { fetchRunTraces, fetchTraceReplay, fetchTripTraces } from '@/api/agent'
+import { fetchRuntimeRecentRuns, type RuntimeRunSummary } from '@/api/adminConsole'
 import type { AgentReplayView, AgentTraceView } from '@/api/schema'
+import { useAuthStore } from '@/stores/auth'
+
+const route = useRoute()
+const auth = useAuthStore()
 
 /** 行程 ID：轨迹表里是 VARCHAR，页面按字符串传。 */
 const tripId = ref('')
+/** runId：一次运行的唯一标识，可从运行日志面板直接跳转过来。 */
+const runId = ref('')
 const traces = ref<AgentTraceView[]>([])
 const replay = ref<AgentReplayView | null>(null)
 const selectedId = ref<number | null>(null)
 const loading = ref(false)
 const replayLoading = ref(false)
 const error = ref('')
+
+/** 最近运行列表（需要 runtime.log.read，无权限时静默隐藏）。 */
+const recentRuns = ref<RuntimeRunSummary[]>([])
+const recentLoading = ref(false)
 
 const totals = computed(() => {
   const totalMs = traces.value.reduce((sum, item) => sum + (item.durationMs ?? 0), 0)
@@ -34,24 +46,82 @@ function kindLabel(kind?: string): string {
 }
 
 /**
- * 按行程查轨迹。
+ * 统一的轨迹加载：清空回放后拉列表，再按路由里的 traceId 自动展开回放。
+ *
+ * @param fetcher 按 tripId 或 runId 取轨迹的请求
  */
-async function search(): Promise<void> {
-  if (!tripId.value) {
-    return
-  }
+async function loadTraces(fetcher: () => Promise<AgentTraceView[]>): Promise<void> {
   loading.value = true
   error.value = ''
   replay.value = null
   selectedId.value = null
   try {
-    traces.value = await fetchTripTraces(tripId.value)
+    traces.value = await fetcher()
+    await maybeOpenTraceFromQuery()
   } catch (cause) {
     traces.value = []
     error.value = cause instanceof Error ? cause.message : '查询轨迹失败'
   } finally {
     loading.value = false
   }
+}
+
+/** 按行程查轨迹。 */
+async function searchByTrip(): Promise<void> {
+  const value = tripId.value.trim()
+  if (!value) {
+    return
+  }
+  await loadTraces(() => fetchTripTraces(value))
+}
+
+/** 按 runId 查一次运行的全部轨迹。 */
+async function searchByRun(): Promise<void> {
+  const value = runId.value.trim()
+  if (!value) {
+    return
+  }
+  await loadTraces(() => fetchRunTraces(value))
+}
+
+/** 加载最近运行，供调试台快速选择；无 runtime.log.read 权限时不打扰。 */
+async function loadRecentRuns(): Promise<void> {
+  if (!auth.can('runtime.log.read')) {
+    return
+  }
+  recentLoading.value = true
+  try {
+    recentRuns.value = await fetchRuntimeRecentRuns(12)
+  } catch {
+    recentRuns.value = []
+  } finally {
+    recentLoading.value = false
+  }
+}
+
+/** 点最近运行：回填 runId/tripId 并按 runId 查询。 */
+function pickRecentRun(run: RuntimeRunSummary): void {
+  runId.value = run.runId
+  tripId.value = run.tripId ?? ''
+  void searchByRun()
+}
+
+/** 从运行日志跳转带过来的 traceId，列表加载完后自动打开回放。 */
+async function maybeOpenTraceFromQuery(): Promise<void> {
+  const raw = route.query.traceId
+  const traceId = typeof raw === 'string' ? Number(raw) : Number.NaN
+  if (!Number.isFinite(traceId)) {
+    return
+  }
+  const target = traces.value.find((item) => item.id === traceId)
+  if (target) {
+    await openReplay(target)
+  }
+}
+
+/** runId 在最近运行列表里截断显示，完整值放 title。 */
+function shortRunId(value: string): string {
+  return value.length > 20 ? `${value.slice(0, 20)}…` : value
 }
 
 /**
@@ -100,6 +170,22 @@ function statusClass(status?: string): string {
   }
   return status === 'degraded' ? 'badge warn' : 'badge bad'
 }
+
+onMounted(async () => {
+  const query = route.query
+  if (typeof query.tripId === 'string') {
+    tripId.value = query.tripId
+  }
+  if (typeof query.runId === 'string') {
+    runId.value = query.runId
+  }
+  await loadRecentRuns()
+  if (runId.value.trim()) {
+    await searchByRun()
+  } else if (tripId.value.trim()) {
+    await searchByTrip()
+  }
+})
 </script>
 
 <template>
@@ -108,16 +194,54 @@ function statusClass(status?: string): string {
       <p class="eyebrow">AGENT TRACE</p>
       <h1>智能体调试台</h1>
       <p class="intro">
-        按行程查看每个 Agent 的耗时、状态与降级原因；点开一条即可回放它所在 run 的完整时间线。
+        按行程或 runId 查看每个 Agent / 工具的耗时、状态与结构化降级原因；点开一条即可回放它所在
+        run 的完整时间线，也可以从「运行日志」带 runId / traceId 直接跳过来。
       </p>
-      <form class="query" @submit.prevent="search">
-        <input v-model.trim="tripId" placeholder="输入行程 ID（tripId）" aria-label="行程 ID" />
-        <button type="submit" :disabled="loading || !tripId">
-          {{ loading ? '查询中…' : '查询轨迹' }}
-        </button>
-      </form>
+      <div class="query-grid">
+        <form class="query" @submit.prevent="searchByTrip">
+          <input v-model.trim="tripId" placeholder="输入行程 ID（tripId）" aria-label="行程 ID" />
+          <button type="submit" :disabled="loading || !tripId">
+            {{ loading ? '查询中…' : '按行程查询' }}
+          </button>
+        </form>
+        <form class="query" @submit.prevent="searchByRun">
+          <input
+            v-model.trim="runId"
+            placeholder="输入 runId（可从运行日志跳转）"
+            aria-label="运行 ID"
+          />
+          <button type="submit" :disabled="loading || !runId">
+            {{ loading ? '查询中…' : '按 runId 查询' }}
+          </button>
+        </form>
+      </div>
       <p v-if="error" class="error" role="alert">{{ error }}</p>
     </header>
+
+    <section v-if="recentRuns.length" class="recent">
+      <div class="recent__head">
+        <span>最近运行（按 runId 聚合）</span>
+        <button type="button" class="recent__refresh" :disabled="recentLoading" @click="loadRecentRuns">
+          {{ recentLoading ? '加载中…' : '刷新' }}
+        </button>
+      </div>
+      <div class="recent__list">
+        <button
+          v-for="run in recentRuns"
+          :key="run.runId"
+          type="button"
+          class="recent__item"
+          :title="run.runId"
+          @click="pickRecentRun(run)"
+        >
+          <strong class="mono">{{ shortRunId(run.runId) }}</strong>
+          <span class="recent__meta">
+            {{ run.eventCount }} 事件 · 降级 {{ run.degradedCount }} · 失败 {{ run.failedCount }}
+          </span>
+          <span class="recent__trip mono">{{ run.tripId || '无 tripId' }}</span>
+        </button>
+      </div>
+    </section>
 
     <section v-if="traces.length > 0" class="summary">
       <span>{{ totals.count }} 条轨迹</span>
@@ -151,7 +275,9 @@ function statusClass(status?: string): string {
               {{ kindLabel(trace.kind === 'tool' ? 'tool' : 'agent') }} · 第
               {{ trace.round ?? 1 }} 轮 · {{ trace.durationMs ?? 0 }} ms ·
               {{ formatTime(trace.createTime) }}
+              <template v-if="trace.seq !== null && trace.seq !== undefined"> · #{{ trace.seq }}</template>
             </span>
+            <span v-if="trace.reasonCode" class="reason-code">{{ trace.reasonCode }}</span>
             <span v-if="trace.errorMsg" class="reason">{{ trace.errorMsg }}</span>
           </button>
         </li>
@@ -217,10 +343,15 @@ function statusClass(status?: string): string {
   line-height: 1.6;
 }
 
+.query-grid {
+  display: grid;
+  gap: 10px;
+  max-width: 640px;
+}
+
 .query {
   display: flex;
   gap: 8px;
-  max-width: 520px;
 }
 
 .query input {
@@ -323,6 +454,82 @@ function statusClass(status?: string): string {
   margin-top: 6px;
   font-size: 12px;
   color: #b45309;
+}
+
+.reason-code {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 1px 8px;
+  border-radius: 4px;
+  background: #fef3c7;
+  color: #b45309;
+  font-family: Consolas, Monaco, monospace;
+  font-size: 11px;
+}
+
+.recent {
+  margin: 18px 0 4px;
+  padding: 14px 16px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #f8fafc;
+}
+
+.recent__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 10px;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.recent__refresh {
+  padding: 4px 12px;
+  border: 1px solid #1f6feb;
+  border-radius: 6px;
+  background: #fff;
+  color: #1f6feb;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.recent__list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.recent__item {
+  display: grid;
+  gap: 3px;
+  min-width: 200px;
+  padding: 8px 12px;
+  border: 1px solid #dbe3ef;
+  border-radius: 8px;
+  background: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+
+.recent__item:hover {
+  border-color: #1f6feb;
+}
+
+.recent__item strong {
+  color: #1f2937;
+  font-size: 12px;
+}
+
+.recent__meta {
+  color: #6b7280;
+  font-size: 11px;
+}
+
+.recent__trip {
+  color: #9ca3af;
+  font-size: 11px;
 }
 
 .badge {

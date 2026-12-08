@@ -10,9 +10,10 @@ import com.baomidou.mybatisplus.annotation.TableName;
  * {@code agent_traces} 的一行：一个 Agent 在某一轮的一次执行记录。
  *
  * <p>表结构见 {@code db/migration/V17__agent_module.sql}，正文列由
- * {@code V21__agent_trace_output_text.sql} 补上。唯一键是
- * {@code (run_id, agent_name, round)}，所以同一 Agent 同一轮重复到达的事件不会写两行——
- * 幂等靠数据库约束，不靠 Java 内存去重。</p>
+ * {@code V24__agent_trace_output_text.sql} 补上，事件唯一标识与 seq/attempt 由
+ * {@code V36__runtime_events_and_trace_seq.sql} 补上。V36 起唯一键改为 {@code event_id}，
+ * 同一轮里连续多次工具调用（同 run/agent/round）靠不同 seq 各自留痕，不再互相吞掉；
+ * 真正重复投递的同一帧由 event_id 唯一索引挡掉。</p>
  */
 @TableName("agent_traces")
 public class AgentTraceRecord {
@@ -50,6 +51,24 @@ public class AgentTraceRecord {
 
     /** 错误或降级原因，最多 512 字符。 */
     private String errorMsg;
+
+    /** 事件唯一标识（Python 帧为 runId:seq），重复投递靠它幂等。 */
+    private String eventId;
+
+    /** 事件在 run 内的单调序号，来自 Python EventSink，保证同轮多次调用各自留痕。 */
+    private Long seq;
+
+    /** 第几次尝试，同一工具重试时递增。 */
+    private Integer attempt;
+
+    /** 触发本次事件的 HTTP 请求 ID，可与 tool_calls / 日志串联。 */
+    private String requestId;
+
+    /** 结构化原因码，例如 AMAP_TIMEOUT / EMPTY_RESULT。 */
+    private String reasonCode;
+
+    /** 结构化错误码，外部数据源返回的错误码。 */
+    private String errorCode;
 
     /** 写入时间：由数据库默认值填充，插入后不回读就不带值。 */
     private LocalDateTime createTime;
@@ -139,6 +158,54 @@ public class AgentTraceRecord {
     }
     public void setErrorMsg(String errorMsg) {
         this.errorMsg = errorMsg;
+    }
+
+    public String getEventId() {
+        return eventId;
+    }
+
+    public void setEventId(String eventId) {
+        this.eventId = eventId;
+    }
+
+    public Long getSeq() {
+        return seq;
+    }
+
+    public void setSeq(Long seq) {
+        this.seq = seq;
+    }
+
+    public Integer getAttempt() {
+        return attempt;
+    }
+
+    public void setAttempt(Integer attempt) {
+        this.attempt = attempt;
+    }
+
+    public String getRequestId() {
+        return requestId;
+    }
+
+    public void setRequestId(String requestId) {
+        this.requestId = requestId;
+    }
+
+    public String getReasonCode() {
+        return reasonCode;
+    }
+
+    public void setReasonCode(String reasonCode) {
+        this.reasonCode = reasonCode;
+    }
+
+    public String getErrorCode() {
+        return errorCode;
+    }
+
+    public void setErrorCode(String errorCode) {
+        this.errorCode = errorCode;
     }
 
     public LocalDateTime getCreateTime() {

@@ -127,6 +127,15 @@ public final class StatsModels {
      * @param success 是否成功
      * @param degraded 是否降级
      * @param dimKey 维度取值，可为空
+     * @param reasonCode 结构化原因码，例如 AMAP_TIMEOUT / EMPTY_RESULT
+     * @param reasonText 原因文本（已截断，不含密钥与完整 Prompt）
+     * @param errorCode 外部数据源错误码
+     * @param source 数据来源，例如 amap
+     * @param fallbackAction 降级后的兜底动作
+     * @param runId run 标识
+     * @param tripId 行程标识
+     * @param requestId HTTP 请求 ID
+     * @param attempt 第几次尝试
      */
     public record Event(
             String eventId,
@@ -135,7 +144,33 @@ public final class StatsModels {
             Integer durationMs,
             boolean success,
             boolean degraded,
-            String dimKey) {
+            String dimKey,
+            String reasonCode,
+            String reasonText,
+            String errorCode,
+            String source,
+            String fallbackAction,
+            String runId,
+            String tripId,
+            String requestId,
+            Integer attempt) {
+
+        /**
+         * 兼容旧调用的 7 参构造：结构化原因字段全部为空。
+         *
+         * @param eventId 事件唯一标识
+         * @param eventType 事件类型
+         * @param userId 用户主键
+         * @param durationMs 耗时毫秒
+         * @param success 是否成功
+         * @param degraded 是否降级
+         * @param dimKey 维度取值
+         */
+        public Event(String eventId, String eventType, Long userId, Integer durationMs,
+                     boolean success, boolean degraded, String dimKey) {
+            this(eventId, eventType, userId, durationMs, success, degraded, dimKey,
+                    null, null, null, null, null, null, null, null, null);
+        }
 
         /**
          * 构造一个成功事件，事件 ID 自动生成。
@@ -160,6 +195,36 @@ public final class StatsModels {
          */
         public static String newEventId() {
             return java.util.UUID.randomUUID().toString().replace("-", "");
+        }
+    }
+
+    /**
+     * 降级/失败的结构化原因上下文，随埋点事件一起落库。
+     *
+     * @param reasonCode 原因码
+     * @param reasonText 原因文本
+     * @param errorCode 外部错误码
+     * @param source 数据来源
+     * @param fallbackAction 兜底动作
+     * @param runId run 标识
+     * @param tripId 行程标识
+     * @param requestId 请求 ID
+     * @param attempt 尝试次数
+     */
+    public record DegradeReason(
+            String reasonCode,
+            String reasonText,
+            String errorCode,
+            String source,
+            String fallbackAction,
+            String runId,
+            String tripId,
+            String requestId,
+            Integer attempt) {
+
+        /** 空原因，用于旧调用方。 */
+        public static DegradeReason empty() {
+            return new DegradeReason(null, null, null, null, null, null, null, null, null);
         }
     }
 }

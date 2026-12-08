@@ -1,6 +1,7 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
 import {
   fetchAdminReviews,
@@ -18,9 +19,23 @@ vi.mock('@/api/adminConsole', () => ({
   submitAdminReview: vi.fn(),
   decideAdminReview: vi.fn(),
   fetchAdminAuditLogs: vi.fn(),
+  fetchRuntimeEvents: vi.fn(),
+  fetchRuntimeGroups: vi.fn(),
+  fetchRuntimeRecentRuns: vi.fn(),
+  fetchRuntimeTimeline: vi.fn(),
   fetchScheduledJobs: vi.fn(),
   runScheduledJob: vi.fn()
 }))
+
+// 控制台里的运行日志面板与大屏下钻都依赖 router，挂载时给一个最小内存路由。
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: [
+    { path: '/', component: { render: () => null } },
+    { path: '/admin/console', component: { render: () => null } },
+    { path: '/admin/agent-trace', component: { render: () => null } }
+  ]
+})
 
 const mockedFetchAdminUsers = vi.mocked(fetchAdminUsers)
 const mockedUpdateUserStatus = vi.mocked(updateUserStatus)
@@ -40,7 +55,7 @@ const USER = {
 }
 
 function mountConsole() {
-  return mount(AdminConsoleView, { global: { plugins: [createPinia()] } })
+  return mount(AdminConsoleView, { global: { plugins: [createPinia(), router] } })
 }
 
 describe('AdminConsoleView', () => {

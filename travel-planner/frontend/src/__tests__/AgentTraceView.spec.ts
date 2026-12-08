@@ -1,15 +1,32 @@
 import { flushPromises, mount } from '@vue/test-utils'
+import { createPinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { createMemoryHistory, createRouter } from 'vue-router'
 
-import { fetchTraceReplay, fetchTripTraces } from '@/api/agent'
+import { fetchRunTraces, fetchTraceReplay, fetchTripTraces } from '@/api/agent'
 import AgentTraceView from '@/views/AgentTraceView.vue'
 
 vi.mock('@/api/agent', () => ({
   fetchTripTraces: vi.fn(),
+  fetchRunTraces: vi.fn(),
   fetchTraceReplay: vi.fn()
 }))
 
+// 最近运行列表走运行日志接口；测试里没有 runtime.log.read 权限，组件不会真正调用。
+vi.mock('@/api/adminConsole', () => ({
+  fetchRuntimeRecentRuns: vi.fn()
+}))
+
+const router = createRouter({
+  history: createMemoryHistory(),
+  routes: [
+    { path: '/', component: { render: () => null } },
+    { path: '/admin/agent-trace', component: { render: () => null } }
+  ]
+})
+
 const mockedTripTraces = vi.mocked(fetchTripTraces)
+const mockedRunTraces = vi.mocked(fetchRunTraces)
 const mockedReplay = vi.mocked(fetchTraceReplay)
 
 const AGENT_ROW = {
@@ -46,7 +63,9 @@ const TOOL_ROW = {
  * 输入行程 ID 并点查询，等请求落地。
  */
 async function searchTrip() {
-  const wrapper = mount(AgentTraceView)
+  const wrapper = mount(AgentTraceView, {
+    global: { plugins: [createPinia(), router] }
+  })
   await wrapper.find('input').setValue('trip-1')
   await wrapper.find('form').trigger('submit')
   await flushPromises()
@@ -57,6 +76,7 @@ describe('AgentTraceView', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockedTripTraces.mockResolvedValue([AGENT_ROW, TOOL_ROW])
+    mockedRunTraces.mockResolvedValue([AGENT_ROW, TOOL_ROW])
   })
 
   it('节点与工具在时间线上分开标注', async () => {

@@ -23,6 +23,14 @@ export async function fetchTripTraces(tripId: string): Promise<AgentTraceView[]>
   )
 }
 
+/** 按 runId 查一次运行的全部轨迹（调试台直接粘贴 runId 或从运行日志跳入）。 */
+export async function fetchRunTraces(runId: string): Promise<AgentTraceView[]> {
+  return unwrap(
+    http.get<ApiEnvelope<AgentTraceView[]>>(`/v1/agent/runs/${encodeURIComponent(runId)}/traces`),
+    '按 runId 查询轨迹失败'
+  )
+}
+
 /** 回放一条轨迹：该条记录本身 + 它所在 run 的完整时间线。 */
 export async function fetchTraceReplay(traceId: number): Promise<AgentReplayView> {
   return unwrap(

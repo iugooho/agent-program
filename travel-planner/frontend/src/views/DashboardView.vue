@@ -3,6 +3,7 @@ import type { EChartsOption } from 'echarts'
 import type { CallbackDataParams } from 'echarts/types/dist/shared'
 import { registerMap } from 'echarts/core'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
+import { useRouter } from 'vue-router'
 
 import {
   fetchAgentPerf,
@@ -20,6 +21,7 @@ import {
 } from '@/api/stats'
 import EChartsPanel from '@/components/EChartsPanel.vue'
 import { createStatsRealtimeClient, type RealtimeFrame } from '@/realtime/statsRealtime'
+import { useAuthStore } from '@/stores/auth'
 import type { Client } from '@stomp/stompjs'
 
 const overview = ref<StatsOverview | null>(null)
@@ -367,6 +369,24 @@ const kpis = computed(() => {
     }
   ]
 })
+
+const router = useRouter()
+const auth = useAuthStore()
+/** 只有具备运行日志查看权限的管理员，KPI 卡才允许下钻。 */
+const canViewRuntime = computed(() => auth.can('runtime.log.read'))
+const RUNTIME_DRILL_KEYS = new Set(['deg', 'rate'])
+
+/** 大屏 KPI 下钻到后台运行日志：降级卡默认只看 degraded，成功率卡看全部运行事件。 */
+function openRuntimeLogs(key: string): void {
+  if (!canViewRuntime.value || !RUNTIME_DRILL_KEYS.has(key)) {
+    return
+  }
+  if (key === 'deg') {
+    void router.push({ path: '/admin/console', query: { tab: 'runtime', status: 'degraded' } })
+  } else {
+    void router.push({ path: '/admin/console', query: { tab: 'runtime' } })
+  }
+}
 
 const axisStyle = {
   axisLine: { lineStyle: { color: 'rgba(94, 231, 255, 0.26)' } },
@@ -1316,11 +1336,27 @@ onBeforeUnmount(() => {
             v-for="item in kpis"
             :key="item.key"
             class="kpi__card"
-            :class="`kpi__card--${item.tone}`"
+            :class="[
+              `kpi__card--${item.tone}`,
+              { 'kpi__card--link': canViewRuntime && RUNTIME_DRILL_KEYS.has(item.key) }
+            ]"
+            :role="canViewRuntime && RUNTIME_DRILL_KEYS.has(item.key) ? 'button' : undefined"
+            :tabindex="canViewRuntime && RUNTIME_DRILL_KEYS.has(item.key) ? 0 : undefined"
+            :title="
+              canViewRuntime && RUNTIME_DRILL_KEYS.has(item.key) ? '点击查看运行日志明细' : undefined
+            "
+            @click="openRuntimeLogs(item.key)"
+            @keydown.enter="openRuntimeLogs(item.key)"
           >
             <p class="kpi__label">{{ item.label }}</p>
             <p class="kpi__value">{{ item.value }}</p>
             <p class="kpi__sub">{{ item.sub }}</p>
+            <p
+              v-if="canViewRuntime && RUNTIME_DRILL_KEYS.has(item.key)"
+              class="kpi__more"
+            >
+              查看明细 →
+            </p>
           </article>
         </div>
 
@@ -2041,6 +2077,34 @@ onBeforeUnmount(() => {
   line-height: 1.25;
   white-space: nowrap;
   text-overflow: ellipsis;
+}
+
+.kpi__card--link {
+  cursor: pointer;
+  transition: border-color 0.15s ease, transform 0.15s ease;
+}
+
+.kpi__card--link:hover,
+.kpi__card--link:focus-visible {
+  border-color: rgba(94, 231, 255, 0.75);
+  outline: none;
+  transform: translateY(-1px);
+}
+
+.kpi__more {
+  position: absolute;
+  top: 6px;
+  right: 12px;
+  margin: 0;
+  color: #5ee7ff;
+  font-size: 10px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.kpi__card--link:hover .kpi__more,
+.kpi__card--link:focus-visible .kpi__more {
+  opacity: 1;
 }
 
 .kpi__card--blue .kpi__value {

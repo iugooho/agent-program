@@ -10,6 +10,7 @@ import com.travelagent.travelplanner.domain.tool.ToolProvenance;
 import com.travelagent.travelplanner.domain.tool.ToolResult;
 import com.travelagent.travelplanner.domain.tool.TravelTool;
 import com.travelagent.travelplanner.domain.tool.dto.AttractionSearchRequest;
+import com.travelagent.travelplanner.runtime.application.RuntimeEventService;
 import com.travelagent.travelplanner.tool.infrastructure.persistence.ToolCallMapper;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -161,7 +162,8 @@ class ToolInvocationLogTest {
     private ToolInvocationService service(ToolResult<?> result) {
         ToolRegistry registry = new ToolRegistry(List.of(new StubTool(result)));
         ToolExecutionGuard guard = new ToolExecutionGuard();
-        return new ToolInvocationService(registry, guard, mapper);
+        RuntimeEventService runtimeEventService = mock(RuntimeEventService.class);
+        return new ToolInvocationService(registry, guard, mapper, runtimeEventService);
     }
 
     private ILoggingEvent runOnce(ToolInvocationService service) {

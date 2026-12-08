@@ -60,16 +60,17 @@ class DatabaseMigrationTest {
 
             try (ResultSet row = statement.executeQuery("SELECT COUNT(*) FROM sys_permission")) {
                 assertTrue(row.next());
-                assertEquals(35, row.getInt(1),
+                assertEquals(38, row.getInt(1),
                         "应初始化九个基础权限、八个权限目录、两个对话权限、八个旅行工具权限，"
-                                + "V25 的审核目录与三个后台权限点，以及 V34 的四个动作权限");
+                                + "V25 的审核目录与三个后台权限点，V34 的四个动作权限，"
+                                + "以及 V36 的三个运行日志权限点");
             }
 
             try (ResultSet row = statement.executeQuery(
                     "SELECT COUNT(*) FROM sys_permission WHERE built_in = TRUE")) {
                 assertTrue(row.next());
-                assertEquals(22, row.getInt(1),
-                        "V6/V7/V20/V25/V34 应将基础权限和模块目录标记为内置权限");
+                assertEquals(25, row.getInt(1),
+                        "V6/V7/V20/V25/V34/V36 应将基础权限、模块目录与运行日志权限标记为内置权限");
             }
 
             try (ResultSet row = statement.executeQuery("""
@@ -215,6 +216,86 @@ class DatabaseMigrationTest {
                     """)) {
                 assertTrue(row.next());
                 assertEquals(1, row.getInt(1), "V35 应为 tool_calls 补 request_id 列，供日志与库对账");
+            }
+
+            // V36：统一运行事件表 + agent_traces 唯一键修复 + 结构化原因列 + 运行日志权限
+            try (ResultSet row = statement.executeQuery("""
+                    SELECT COUNT(*)
+                    FROM information_schema.tables
+                    WHERE LOWER(table_schema) = 'public'
+                      AND LOWER(table_name) = 'runtime_events'
+                    """)) {
+                assertTrue(row.next());
+                assertEquals(1, row.getInt(1), "V36 应创建统一运行事件表 runtime_events");
+            }
+
+            try (ResultSet row = statement.executeQuery("""
+                    SELECT COUNT(*)
+                    FROM information_schema.columns
+                    WHERE LOWER(table_schema) = 'public'
+                      AND LOWER(table_name) = 'agent_traces'
+                      AND LOWER(column_name) IN (
+                          'event_id', 'seq', 'attempt', 'request_id', 'reason_code', 'error_code'
+                      )
+                    """)) {
+                assertTrue(row.next());
+                assertEquals(6, row.getInt(1), "V36 应为 agent_traces 补事件身份与原因列");
+            }
+
+            try (ResultSet row = statement.executeQuery("""
+                    SELECT COUNT(*)
+                    FROM information_schema.columns
+                    WHERE LOWER(table_schema) = 'public'
+                      AND LOWER(table_name) = 'stats_event'
+                      AND LOWER(column_name) IN (
+                          'reason_code', 'reason_text', 'error_code', 'event_source',
+                          'fallback_action', 'run_id', 'trip_id', 'request_id', 'attempt'
+                      )
+                    """)) {
+                assertTrue(row.next());
+                assertEquals(9, row.getInt(1), "V36 应为 stats_event 补结构化降级原因列");
+            }
+
+            try (ResultSet row = statement.executeQuery("""
+                    SELECT COUNT(*)
+                    FROM information_schema.indexes
+                    WHERE LOWER(index_schema) = 'public'
+                      AND LOWER(table_name) = 'agent_traces'
+                      AND LOWER(index_name) = 'uk_trace_run_agent'
+                    """)) {
+                assertTrue(row.next());
+                assertEquals(0, row.getInt(1), "V36 应删除会吞掉同轮重复工具调用的旧唯一键");
+            }
+
+            try (ResultSet row = statement.executeQuery("""
+                    SELECT COUNT(*)
+                    FROM information_schema.indexes
+                    WHERE LOWER(index_schema) = 'public'
+                      AND LOWER(table_name) = 'agent_traces'
+                      AND LOWER(index_name) = 'uk_trace_event_id'
+                    """)) {
+                assertTrue(row.next());
+                assertEquals(1, row.getInt(1), "V36 应按 event_id 建唯一索引做幂等去重");
+            }
+
+            try (ResultSet row = statement.executeQuery("""
+                    SELECT COUNT(*) FROM sys_permission
+                    WHERE code IN ('runtime.log.read', 'runtime.log.detail', 'runtime.replay')
+                    """)) {
+                assertTrue(row.next());
+                assertEquals(3, row.getInt(1), "V36 应初始化三个运行日志权限点");
+            }
+
+            try (ResultSet row = statement.executeQuery("""
+                    SELECT COUNT(*)
+                    FROM sys_role_permission rp
+                    JOIN sys_role r ON r.id = rp.role_id
+                    JOIN sys_permission p ON p.id = rp.permission_id
+                    WHERE r.code IN ('ADMIN', 'SUPER_ADMIN')
+                      AND p.code IN ('runtime.log.read', 'runtime.log.detail', 'runtime.replay')
+                    """)) {
+                assertTrue(row.next());
+                assertEquals(6, row.getInt(1), "V36 应把三个运行日志权限授予 ADMIN 与 SUPER_ADMIN");
             }
 
             statement.executeUpdate("""

@@ -16,7 +16,9 @@ import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travelagent.travelplanner.agent.infrastructure.AgentEventStreamClient;
 import com.travelagent.travelplanner.common.error.BusinessException;
+import com.travelagent.travelplanner.runtime.application.RuntimeEventService;
 import com.travelagent.travelplanner.stats.application.StatsEventRecorder;
+import com.travelagent.travelplanner.stats.domain.StatsModels.DegradeReason;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -63,6 +65,9 @@ public class AgentRunEventService {
     /** 大屏统计：异步 run 成功后记一次行程生成。 */
     private final StatsEventRecorder statsEventRecorder;
 
+    /** 统一运行事件：Python 工具/Agent 事件写一份到 runtime_events，供后台运行日志查询。 */
+    private final RuntimeEventService runtimeEventService;
+
     /** runId -> 本轮准备回写会话的助手文本（取最后一条 answer/clarify/itinerary/error）。 */
     private final Map<String, String> pendingReply = new ConcurrentHashMap<>();
 
@@ -102,17 +107,20 @@ public class AgentRunEventService {
      * @param objectMapper JSON 解析器
      * @param planningSessionService 规划会话落库服务
      * @param statsEventRecorder 大屏统计埋点
+     * @param runtimeEventService 统一运行事件写入
      */
     public AgentRunEventService(AgentEventStreamClient streamClient,
                                 AgentTraceService traceService,
                                 ObjectMapper objectMapper,
                                 PlanningSessionService planningSessionService,
-                                StatsEventRecorder statsEventRecorder) {
+                                StatsEventRecorder statsEventRecorder,
+                                RuntimeEventService runtimeEventService) {
         this.streamClient = streamClient;
         this.traceService = traceService;
         this.objectMapper = objectMapper;
         this.planningSessionService = planningSessionService;
         this.statsEventRecorder = statsEventRecorder;
+        this.runtimeEventService = runtimeEventService;
     }
 
     /**
@@ -227,13 +235,15 @@ public class AgentRunEventService {
             return;
         }
         if ("agent.result".equals(type) && !tripId.isBlank()) {
-            traceService.recordAgentResult(tripId, runId, event);
+            Long traceId = traceService.recordAgentResult(tripId, runId, event);
+            runtimeEventService.recordAgentStep(tripId, runId, event, traceId);
             recordAgentStep(runId, event);
-            recordAgentDegraded(runId, event);
+            recordAgentDegraded(tripId, runId, event);
         } else if ("tool.result".equals(type) && !tripId.isBlank()) {
             // 工具调用单独记一行：排查"这一步为什么慢/为什么答得不对"时先看它调了什么
-            traceService.recordToolResult(tripId, runId, event);
-            recordToolMetric(runId, event);
+            Long traceId = traceService.recordToolResult(tripId, runId, event);
+            runtimeEventService.recordToolCall(tripId, runId, event, traceId);
+            recordToolMetric(tripId, runId, event);
         }
         captureReply(runId, type, event);
         if ("run.end".equals(type)) {
@@ -357,8 +367,8 @@ public class AgentRunEventService {
         }
     }
 
-    /** 工具事件按实际状态记录成功率与降级次数。 */
-    private void recordToolMetric(String runId, Map<String, Object> event) {
+    /** 工具事件按实际状态记录成功率与降级次数，原因结构化落库。 */
+    private void recordToolMetric(String tripId, String runId, Map<String, Object> event) {
         String tool = asString(event.get("agent"));
         if (tool.isBlank()) {
             return;
@@ -368,14 +378,15 @@ public class AgentRunEventService {
         boolean success = !status.contains("fail") && !status.contains("error");
         int durationMs = (int) Math.min(Integer.MAX_VALUE, Math.max(0, asLong(event.get("ms"))));
         try {
-            statsEventRecorder.recordToolCalled(tool, success, degraded, durationMs);
+            statsEventRecorder.recordToolCalled(tool, success, degraded, durationMs,
+                    degradeReason(tripId, runId, event));
         } catch (RuntimeException exception) {
             log.warn("工具统计埋点失败 run={}：{}", runId, exception.getMessage());
         }
     }
 
     /** 智能体自身降级单独计数，不拉低工具调用成功率。 */
-    private void recordAgentDegraded(String runId, Map<String, Object> event) {
+    private void recordAgentDegraded(String tripId, String runId, Map<String, Object> event) {
         String status = asString(event.get("status")).toLowerCase();
         if (!status.contains("degraded")) {
             return;
@@ -383,10 +394,41 @@ public class AgentRunEventService {
         String agent = asString(event.get("agent"));
         int durationMs = (int) Math.min(Integer.MAX_VALUE, Math.max(0, asLong(event.get("ms"))));
         try {
-            statsEventRecorder.recordDegraded(agent, durationMs);
+            statsEventRecorder.recordDegraded(agent, durationMs, degradeReason(tripId, runId, event));
         } catch (RuntimeException exception) {
             log.warn("智能体降级埋点失败 run={}：{}", runId, exception.getMessage());
         }
+    }
+
+    /**
+     * 从事件帧抽取结构化降级原因。
+     *
+     * @param tripId 行程标识（Java 侧已知，帧里不一定带）
+     * @param runId run 标识
+     * @param event 事件载荷
+     * @return 原因上下文（字段可能为 null）
+     */
+    private DegradeReason degradeReason(String tripId, String runId, Map<String, Object> event) {
+        return new DegradeReason(
+                blankToNull(asString(event.get("reason_code"))),
+                blankToNull(asString(event.get("reason"))),
+                blankToNull(asString(event.get("error_code"))),
+                blankToNull(asString(event.get("source"))),
+                blankToNull(asString(event.get("fallback_action"))),
+                runId,
+                blankToNull(tripId),
+                blankToNull(asString(event.get("request_id"))),
+                event.get("attempt") instanceof Number number ? number.intValue() : null);
+    }
+
+    /**
+     * 空白转 null。
+     *
+     * @param value 原文
+     * @return 去空白文本，空白返回 null
+     */
+    private String blankToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 
     /**

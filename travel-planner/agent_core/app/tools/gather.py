@@ -330,16 +330,26 @@ def collect_city_bundle(
     # 由 engine 统一补发成 tool.result。
     calls: list[dict[str, Any]] = []
 
-    def _record(name: str, started: float, status: str = "ok", reason: str = "") -> None:
-        calls.append(
-            {
-                "name": name,
-                "status": status,
-                "ms": int((time.perf_counter() - started) * 1000),
-                "reason": reason,
-                "round": 1,
-            }
-        )
+    def _record(
+        name: str,
+        started: float,
+        status: str = "ok",
+        reason: str = "",
+        **extra: Any,
+    ) -> None:
+        # 结构化原因字段随 tool.result 帧一起上报，Java 侧落 runtime_events/stats_event，
+        # 后台运行日志才能按原因码/来源/兜底动作聚合，而不是只看到一个 degraded 状态。
+        entry: dict[str, Any] = {
+            "name": name,
+            "status": status,
+            "ms": int((time.perf_counter() - started) * 1000),
+            "reason": reason,
+            "round": 1,
+        }
+        for key, value in extra.items():
+            if value not in (None, ""):
+                entry[key] = value
+        calls.append(entry)
 
     started = time.perf_counter()
     try:
@@ -479,14 +489,36 @@ def collect_city_bundle(
     assign_districts(foods, refs=attrs + hotels, near_km=3.0, prefer_refs=True)
 
     # ---- 天气 ----
+    # 降级原因必须透传：以前 except 把异常对象丢掉、_record 也不传 reason，
+    # 后台只看到 degraded，分不清是超时、限流还是空结果。
     started = time.perf_counter()
     weather: dict[str, Any] = {"casts": []}
+    weather_reason = ""
+    weather_reason_code = ""
+    weather_error_code = ""
     if adcode:
         try:
             weather = amap.weather(adcode) or {"casts": []}
-        except AmapError:
+        except AmapError as exc:
+            weather_error_code = "AMAP_ERROR"
+            weather_reason = str(exc) or "高德天气接口异常"
+            weather_reason_code = "AMAP_ERROR"
             weather = {"casts": []}
-    _record("get_city_weather", started, "ok" if weather.get("casts") else "degraded")
+    if not weather.get("casts") and not weather_reason:
+        weather_reason = "高德天气返回空 casts"
+        weather_reason_code = "EMPTY_RESULT"
+    _record(
+        "get_city_weather",
+        started,
+        "ok" if weather.get("casts") else "degraded",
+        weather_reason,
+        reason_code=weather_reason_code,
+        error_code=weather_error_code,
+        source="amap",
+        fallback_action="empty_casts",
+        city=display_city,
+        adcode=adcode,
+    )
 
     # ---- 紧急信息 ----
     emergency = {"hospitals": [], "police": []}

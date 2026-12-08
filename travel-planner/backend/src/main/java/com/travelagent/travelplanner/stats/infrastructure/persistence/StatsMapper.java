@@ -216,11 +216,24 @@ public interface StatsMapper {
      * @param success 是否成功
      * @param degraded 是否降级
      * @param dimKey 维度取值
+     * @param reasonCode 结构化原因码
+     * @param reasonText 原因文本
+     * @param errorCode 外部错误码
+     * @param source 数据来源
+     * @param fallbackAction 兜底动作
+     * @param runId run 标识
+     * @param tripId 行程标识
+     * @param requestId 请求 ID
+     * @param attempt 尝试次数
      * @return 写入行数
      */
     @Insert("""
-            INSERT INTO stats_event (event_id, event_type, user_id, duration_ms, success, degraded, dim_key)
-            VALUES (#{eventId}, #{eventType}, #{userId}, #{durationMs}, #{success}, #{degraded}, #{dimKey})
+            INSERT INTO stats_event (event_id, event_type, user_id, duration_ms, success, degraded, dim_key,
+                                     reason_code, reason_text, error_code, event_source, fallback_action,
+                                     run_id, trip_id, request_id, attempt)
+            VALUES (#{eventId}, #{eventType}, #{userId}, #{durationMs}, #{success}, #{degraded}, #{dimKey},
+                    #{reasonCode}, #{reasonText}, #{errorCode}, #{source}, #{fallbackAction},
+                    #{runId}, #{tripId}, #{requestId}, #{attempt})
             """)
     int insertEvent(
             @Param("eventId") String eventId,
@@ -229,7 +242,16 @@ public interface StatsMapper {
             @Param("durationMs") Integer durationMs,
             @Param("success") boolean success,
             @Param("degraded") boolean degraded,
-            @Param("dimKey") String dimKey);
+            @Param("dimKey") String dimKey,
+            @Param("reasonCode") String reasonCode,
+            @Param("reasonText") String reasonText,
+            @Param("errorCode") String errorCode,
+            @Param("source") String source,
+            @Param("fallbackAction") String fallbackAction,
+            @Param("runId") String runId,
+            @Param("tripId") String tripId,
+            @Param("requestId") String requestId,
+            @Param("attempt") Integer attempt);
 
     /**
      * 批量写入埋点事件。
@@ -242,11 +264,15 @@ public interface StatsMapper {
      */
     @Insert("""
             <script>
-            INSERT INTO stats_event (event_id, event_type, user_id, duration_ms, success, degraded, dim_key)
+            INSERT INTO stats_event (event_id, event_type, user_id, duration_ms, success, degraded, dim_key,
+                                     reason_code, reason_text, error_code, event_source, fallback_action,
+                                     run_id, trip_id, request_id, attempt)
             VALUES
             <foreach collection="events" item="item" separator=",">
                 (#{item.eventId}, #{item.eventType}, #{item.userId}, #{item.durationMs},
-                 #{item.success}, #{item.degraded}, #{item.dimKey})
+                 #{item.success}, #{item.degraded}, #{item.dimKey},
+                 #{item.reasonCode}, #{item.reasonText}, #{item.errorCode}, #{item.source},
+                 #{item.fallbackAction}, #{item.runId}, #{item.tripId}, #{item.requestId}, #{item.attempt})
             </foreach>
             </script>
             """)
