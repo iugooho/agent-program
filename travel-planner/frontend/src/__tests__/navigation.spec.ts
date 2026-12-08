@@ -58,7 +58,7 @@ describe('导航按权限与身份隐藏', () => {
     expect(visible.map((item) => item.label)).toEqual(['首页'])
   })
 
-  it('普通用户看得到行程、检索与首页，看不到后台模块', () => {
+  it('普通用户看得到行程、检索与首页，看不到后台模块与用户画像', () => {
     const labels = visibleNavigation(NAVIGATION_ITEMS, guardOf(USER_PERMISSIONS)).map(
       (item) => item.label
     )
@@ -66,6 +66,7 @@ describe('导航按权限与身份隐藏', () => {
     expect(labels).toContain('景点检索')
     expect(labels).toContain('首页')
     expect(labels).toContain('个人中心')
+    expect(labels).not.toContain('用户画像')
     expect(labels).not.toContain('实时对话')
     expect(labels).not.toContain('智能规划')
     expect(labels).not.toContain('数据大屏')
@@ -126,6 +127,11 @@ describe('导航按权限与身份隐藏', () => {
 describe('前台页面的身份守卫', () => {
   it('后台账号打开前台页面会被送回数据大屏', () => {
     expect(audienceRedirect('user', true)).toBe('dashboard')
+  })
+
+  it('前台账号打开后台页面会去 403，后台账号自己进得去', () => {
+    expect(audienceRedirect('admin', false)).toBe('forbidden')
+    expect(audienceRedirect('admin', true)).toBeNull()
   })
 
   it('普通用户与没有身份标注的页面都放行', () => {

@@ -11,8 +11,9 @@ import HomeView from '@/views/HomeView.vue'
  * meta.module 是模块闸门（catalog.xxx），meta.permission 是方法闸门，
  * 两个都要满足才放行；菜单按同一套配置隐藏，所以正常情况下用户看不到进不去的入口。
  *
- * meta.audience 是身份闸门：'user' 表示前台页面，后台账号进来会被送回数据大屏。
- * 后台账号也有行程与检索的权限，但后台不做游客的事，门得从这里关。
+ * meta.audience 是身份闸门：'user' 是前台页面，后台账号进来会被送回数据大屏；
+ * 'admin' 是后台页面，前台账号进来直接 403。后台账号也有行程与检索的权限，
+ * 但后台不做游客的事；前台也不需要看后台的用户画像，门得从路由这里关。
  */
 const routes: RouteRecordRaw[] = [
   {
@@ -72,7 +73,7 @@ const routes: RouteRecordRaw[] = [
     path: '/portrait',
     name: 'portrait',
     component: () => import('@/views/PortraitView.vue'),
-    meta: { requiresAuth: true, module: 'user', permission: 'user.profile.read' }
+    meta: { requiresAuth: true, module: 'user', permission: 'user.profile.read', audience: 'admin' }
   },
   {
     path: '/admin/access',

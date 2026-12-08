@@ -54,6 +54,7 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     to: '/portrait',
     module: 'user',
     permission: 'user.profile.read',
+    audience: 'admin',
     requiresAuth: true
   },
   {
@@ -125,20 +126,26 @@ export function visibleNavigation(
 }
 
 /**
- * 后台账号误入前台页面时该落到哪。
+ * 身份闸门挡住时该落到哪。
  *
  * 菜单藏起来只挡得住点击，挡不住地址栏、收藏夹和上一轮的浏览器前进后退，
  * 所以路由守卫要用同一份判断把人送走。这里返回路由名，null 表示放行。
  *
  * @param audience 路由上标注的身份
  * @param isAdmin 当前是否后台账号
- * @returns 目标路由名，或 null
+ * @returns 目标路由名：后台误入前台页送回数据大屏，前台误入后台页去 403；放行时为 null
  */
 export function audienceRedirect(
   audience: unknown,
   isAdmin: boolean
-): 'dashboard' | null {
-  return audience === 'user' && isAdmin ? 'dashboard' : null
+): 'dashboard' | 'forbidden' | null {
+  if (audience === 'user' && isAdmin) {
+    return 'dashboard'
+  }
+  if (audience === 'admin' && !isAdmin) {
+    return 'forbidden'
+  }
+  return null
 }
 
 /**
