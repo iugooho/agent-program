@@ -2,6 +2,7 @@ package com.travelagent.travelplanner.tool.infrastructure.search.es;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.travelagent.travelplanner.common.logging.PinyinDictionary;
 import com.travelagent.travelplanner.tool.application.CorrectionResult;
 import com.travelagent.travelplanner.tool.application.SearchFacade;
 import com.travelagent.travelplanner.tool.application.SearchHit;
@@ -48,6 +49,15 @@ public class ElasticsearchSearchFacade implements SearchFacade {
 
     /** 纠错候选池大小：取前 N 条再按首字母闸门筛，比只看第 1 条稳。 */
     private static final int CORRECT_CANDIDATES = 5;
+
+    /**
+     * 判定「用户输对了」所需的最低热度。
+     *
+     * <p>库里既有「西湖公园」这种热度 11 的真实地点，也有「西胡林天主堂」
+     * 这种热度个位数的冷门条目。后者不该让错别字通过，所以用热度卡一道：
+     * 只有命中的文档最高热度达到这个值，才认为输入是正确的。</p>
+     */
+    private static final int EXACT_MIN_POPULARITY = 8;
 
     /** 城市分面返回条数上限，与 {@link SearchFacade#listCities(int)} 的约定保持一致。 */
     private static final int MAX_CITY_FACETS = 200;
@@ -125,16 +135,29 @@ public class ElasticsearchSearchFacade implements SearchFacade {
         body.put("_source", List.of("name", "city"));
         List<Object> should = new ArrayList<>();
         should.add(Map.of("prefix",
-                Map.of("fullPinyin", Map.of("value", fragment, "boost", 6.0))));
+                Map.of("fullPinyin", Map.of("value", fragment, "boost", 3.0))));
+        // ② 拼音子串：namePinyin 是「整串拼音 + ngram 分析」的字段，
+        //    match_phrase 在 ngram 上等价于子串匹配，xihu 能命中 hangzhouxihu...
         should.add(Map.of("match_phrase",
-                Map.of("name.pinyin", Map.of("query", fragment, "boost", 4.0))));
-        should.add(Map.of("multi_match", Map.of(
-                "query", fragment,
-                "fields", List.of("name^3"),
-                "type", "most_fields",
-                "operator", "or")));
-        should.add(Map.of("match",
-                Map.of("name.initials", Map.of("query", fragment, "boost", 1.5))));
+                Map.of("namePinyin", Map.of("query", fragment, "boost", 4.0))));
+        if (isLatin(fragment)) {
+            // 纯拉丁输入不能走 name 的 ngram 匹配：hzxh 会被切成 h/z/x 单字母，
+            // 把一切含这几个字母的英文店名（XIhotel、Whiskey…）全召回。只认首字母串。
+            should.add(Map.of("wildcard",
+                    Map.of("nameInitials", Map.of("value", "*" + fragment.toLowerCase(java.util.Locale.ROOT) + "*",
+                            "boost", 3.0))));
+        } else {
+            should.add(Map.of("multi_match", Map.of(
+                    "query", fragment,
+                    "fields", List.of("name^3"),
+                    "type", "most_fields",
+                    "operator", "or")));
+            // 首字母：nameInitials 存的是 hzxhfjq 这种整串 keyword，
+            // 用户可能只记得中间几个字母，所以用 wildcard 而不是 prefix
+            should.add(Map.of("wildcard",
+                    Map.of("nameInitials", Map.of("value", "*" + fragment.toLowerCase(java.util.Locale.ROOT) + "*",
+                            "boost", 1.5))));
+        }
         should.add(Map.of("term",
                 Map.of("name.keyword", Map.of("value", fragment, "boost", 6.0))));
         body.put("query", Map.of("bool", Map.of(
@@ -161,7 +184,10 @@ public class ElasticsearchSearchFacade implements SearchFacade {
             return semanticSearch(query);
         }
         SearchResult direct = search(properties.attractionsIndex(), query, List.of("name", "address", "city", "summary"));
-        if (direct.total() > 0 || query.keyword() == null || query.keyword().isBlank()) {
+        // total<=1 也进纠错：库里有个冷门地点叫「西胡林天主堂」，
+        // 输「西胡」会命中这一条，但用户想找的显然是「西湖」。
+        // correct() 内部有热度闸门，正确输入（泰山、火锅）不会被它改掉。
+        if (direct.total() > 1 || query.keyword() == null || query.keyword().isBlank()) {
             return direct;
         }
         // 零命中才纠错：把「西胡」「嗯没事」这类错误输入救回来，用纠错词重检一次。
@@ -174,7 +200,11 @@ public class ElasticsearchSearchFacade implements SearchFacade {
                 properties.attractionsIndex(),
                 query.withKeyword(correction.suggestion()),
                 List.of("name", "address", "city", "summary"));
-        if (retried.total() == 0) {
+        // 纠错词必须比原词「更能说明问题」才采纳：命中数为 0，或原词只有零星冷门结果。
+        // 同音纠错（西胡 → 杭州西湖风景区）是高置信判断，只要重检有结果就直接采纳——
+        // 原词命中的那条「西胡林天主堂」本来就不是用户要的。
+        boolean highConfidence = "pinyin".equals(correction.reason());
+        if (retried.total() == 0 || (retried.total() <= direct.total() && !highConfidence)) {
             return direct;
         }
         log.info("检索零命中，已按纠错词重试: from={}, to={}, total={}",
@@ -316,6 +346,10 @@ public class ElasticsearchSearchFacade implements SearchFacade {
         if (query.city() != null && !query.city().isBlank()) {
             filter.add(Map.of("term", Map.of("city.keyword", query.city())));
         }
+        if (query.hasCategory()) {
+            // 三类混在一个索引里，类别过滤是硬条件（浏览景点时不该混进餐厅）
+            filter.add(Map.of("term", Map.of("category", query.category())));
+        }
         if (!query.tags().isEmpty()) {
             // tags 在 ES 里是单个 JSON 字符串（canal-adapter 无法把 MySQL JSON 列拆成数组），
             // 因此每个标签用 wildcard 命中包含关系，等效于「标签包含」过滤。
@@ -337,10 +371,11 @@ public class ElasticsearchSearchFacade implements SearchFacade {
             range.put("lte", query.maxPrice());
         }
         if (!range.isEmpty()) {
-            // 景点用 ticket，酒店用 pricePerNight；用两个可选字段做 OR
+            // 景点门票 / 酒店房价 / 餐厅人均，三个字段谁有值就用谁的
             filter.add(Map.of("bool", Map.of("should", List.of(
                     Map.of("range", Map.of("ticket", range)),
-                    Map.of("range", Map.of("pricePerNight", range))),
+                    Map.of("range", Map.of("pricePerNight", range)),
+                    Map.of("range", Map.of("avgPrice", range))),
                     "minimum_should_match", 1)));
         }
 
@@ -360,7 +395,15 @@ public class ElasticsearchSearchFacade implements SearchFacade {
                     "filter", filter)));
         }
         body.put("highlight", highlight);
-        body.put("_source", List.of("name", "city", "address", "location", "summary", "sourceName"));
+        body.put("_source", List.of("name", "city", "address", "location", "summary", "sourceName",
+                "category", "ticket", "pricePerNight", "avgPrice", "rating"));
+        if (should.isEmpty()) {
+            // 浏览模式（用户没输关键词，只切了类别/城市）：没有相关性可排，
+            // 按热度降序，同热度按名称，保证翻页顺序稳定
+            body.put("sort", List.of(
+                    Map.of("popularity", Map.of("order", "desc", "missing", "_last")),
+                    Map.of("name.keyword", Map.of("order", "asc"))));
+        }
         return body;
     }
 
@@ -372,11 +415,14 @@ public class ElasticsearchSearchFacade implements SearchFacade {
             entry.getValue().forEach(node -> frags.add(node.asText("")));
             highlightMap.put(entry.getKey(), frags);
         });
-        // 5A 索引的 address 是 省/市/区 拼接；没有时退回 summary，再退回 location
+        // 三类混排时，景点用 address、餐厅酒店用 summary，取第一个非空的
         String summary = firstNonBlank(
                 source.path("address").asText(""),
                 source.path("summary").asText(""),
                 source.path("location").asText(""));
+        String category = source.path("category").asText("");
+        Double price = firstNumber(source, "ticket", "pricePerNight", "avgPrice");
+        Double rating = source.hasNonNull("rating") ? source.path("rating").asDouble() : null;
         return new SearchHit(
                 hit.path("_id").asLong(0),
                 source.path("name").asText(""),
@@ -386,8 +432,22 @@ public class ElasticsearchSearchFacade implements SearchFacade {
                 highlightMap,
                 source.hasNonNull("sourceName") && !source.path("sourceName").asText("").isBlank()
                         ? source.path("sourceName").asText("")
-                        : "全国5A级景区库",
-                false);
+                        : "知识图谱",
+                false,
+                category.isBlank() ? null : category,
+                price,
+                rating);
+    }
+
+    /** 依次尝试多个价格字段，返回第一个有值的（景点门票 / 酒店房价 / 餐厅人均）。 */
+    private static Double firstNumber(JsonNode source, String... fields) {
+        for (String field : fields) {
+            JsonNode node = source.path(field);
+            if (!node.isMissingNode() && !node.isNull()) {
+                return node.asDouble();
+            }
+        }
+        return null;
     }
 
     private static String firstNonBlank(String... values) {
@@ -560,7 +620,8 @@ public class ElasticsearchSearchFacade implements SearchFacade {
             } else {
                 exactClauses.add(Map.of("match_phrase", Map.of("name.prefix", normalized)));
                 exactClauses.add(Map.of("term", Map.of("name.pinyin", normalized)));
-                exactClauses.add(Map.of("term", Map.of("name", normalized)));
+                // 只认「完全同名」：不能对 name 做 term —— 名称是 ngram 字段，
+                // 两字串只要库里有人叫「西胡林天主堂」就会把「西胡」判成正确输入。
                 exactClauses.add(Map.of("term", Map.of("name.keyword", normalized)));
             }
             Map<String, Object> exactQuery = Map.of(
@@ -568,25 +629,50 @@ public class ElasticsearchSearchFacade implements SearchFacade {
                             "should", exactClauses,
                             "minimum_should_match", 1));
             long exact = countHits(properties.attractionsIndex(), exactQuery);
-            if (exact > 0) {
+            // 只「命中」还不够：库里有个冷门地点叫「西胡林天主堂」，
+            // 会让「西胡」被判成正确输入。要求命中的东西至少有点知名度
+            // （最大 popularity 达到阈值），才算用户输对了。
+            if (exact > 0 && maxPopularity(exactQuery) >= EXACT_MIN_POPULARITY) {
                 return CorrectionResult.unchanged(term);
             }
-            // 第二步：编辑距离容错。只对「整词拼音 + 完整名称」做 fuzzy，
+            // 第二步（中文专属）：先走同音纠错。
+            // 「西胡」和「西湖」「西厢」在字面上都只差一个字，编辑距离分不出高下，
+            // 但转成拼音后「西胡 → xihu」只和「西湖」同音，一步就能定位。
+            if (!latin) {
+                String homophone = correctByPinyin(term);
+                if (homophone != null) {
+                    return CorrectionResult.fix(term, homophone, "pinyin");
+                }
+            }
+            // 第三步：编辑距离容错。只对「整词拼音 + 完整名称」做 fuzzy，
             // 不碰 name.prefix（否则任意串的前缀都能命中，等于永远纠错成功）。
             // most_fields 只按整体相似度排序，再配合下面的分数阈值二次过滤。
             Map<String, Object> fuzzyMatch = Map.of(
                     "query", term,
-                    "fields", List.of("name.pinyin^5", "name.keyword^3"),
-                    "fuzziness", "AUTO:4,8",
-                    "prefix_length", 1,
+                    // name.exact 是「逐字切分」字段，中文错别字（西胡→西湖）靠它做一字之差的召回；
+                    // 纯拼音串仍走 namePinyin / name.keyword
+                    "fields", List.of("namePinyin^5", "name.exact^4", "name.keyword^3"),
+                    // AUTO 对 1~2 字串给出 0 距离，中文双字词「西胡」就纠不动了，所以中文固定 1
+                    "fuzziness", latin ? "AUTO:4,8" : "1",
+                    // prefix_length 必须对中文关掉：中文 token 是单字，
+                    // prefix_length=1 等于要求这个字完全相同，胡→湖 这类同形近字会被直接挡掉
+                    "prefix_length", latin ? 1 : 0,
                     "type", "most_fields");
             // 取 5 条而不是 1 条：分数排序第一的未必是「首字母对得上」的那个，
             // 噪声串（asdfgh）会把完全不相关的高分文档顶上来，需要后续筛选。
+            // 外面套一层热度加权：同样的编辑距离下，「西湖公园」应该比冷门的「西厢」优先，
+            // 否则错别字建议会给出一个用户从没听过的地名。
             Map<String, Object> body = Map.of(
                     "size", CORRECT_CANDIDATES,
-                    "_source", List.of("name", "fullPinyin"),
-                    "min_score", CORRECT_MIN_SCORE,
-                    "query", Map.of("multi_match", fuzzyMatch));
+                    "_source", List.of("name", "fullPinyin", "popularity"),
+                    "query", Map.of("function_score", Map.of(
+                            "query", Map.of("multi_match", fuzzyMatch),
+                            "field_value_factor", Map.of(
+                                    "field", "popularity",
+                                    "factor", 6.0,
+                                    "modifier", "log1p",
+                                    "missing", 0),
+                            "boost_mode", "sum")));
             JsonNode node = execute("POST", "/" + properties.attractionsIndex() + "/_search", body);
             if (node == null) {
                 return CorrectionResult.unchanged(term);
@@ -636,6 +722,51 @@ public class ElasticsearchSearchFacade implements SearchFacade {
             log.warn("ES 纠错失败，返回原词: term={}, cause={}", term, ex.getMessage());
             return CorrectionResult.unchanged(term);
         }
+    }
+
+    /**
+     * 同音纠错：把中文输入转成拼音，去 {@code namePinyin} 里找同音的、且有热度的名字。
+     *
+     * @param term 中文输入
+     * @return 建议词；没有同音候选时返回 null
+     */
+    private String correctByPinyin(String term) {
+        if (!PinyinDictionary.available()) {
+            return null;
+        }
+        String pinyin = PinyinDictionary.toPinyinStrict(term);
+        // 词表外的字会让拼音残缺（西乎 → xi），拿半截拼音匹配会把无关地点捞上来，
+        // 所以要求「每个汉字都能转」，转不全就放弃拼音这条路、退回字面纠错
+        if (pinyin == null || pinyin.length() < 4) {
+            return null;
+        }
+        try {
+            Map<String, Object> body = Map.of(
+                    "size", 5,
+                    "_source", List.of("name", "popularity"),
+                    "sort", List.of(Map.of("popularity", Map.of("order", "desc", "missing", "_last"))),
+                    "query", Map.of("match_phrase", Map.of("namePinyin", Map.of("query", pinyin))));
+            JsonNode node = execute("POST", "/" + properties.attractionsIndex() + "/_search", body);
+            if (node == null) {
+                return null;
+            }
+            for (JsonNode hit : node.path("hits").path("hits")) {
+                String name = hit.path("_source").path("name").asText("");
+                int popularity = hit.path("_source").path("popularity").asInt(0);
+                if (name.isBlank() || name.equals(term) || popularity < EXACT_MIN_POPULARITY) {
+                    continue;
+                }
+                // ES 的 phrase 在 ngram 字段上会给出近似命中（huanghelou 也能沾上 huanghe），
+                // 所以本地再验一遍：候选的整串拼音必须真的包含输入拼音
+                String candidatePinyin = PinyinDictionary.toPinyin(name);
+                if (candidatePinyin.contains(pinyin)) {
+                    return name;
+                }
+            }
+        } catch (RuntimeException ex) {
+            log.debug("同音纠错失败，继续走编辑距离: term={}, cause={}", term, ex.getMessage());
+        }
+        return null;
     }
 
     /**
@@ -771,10 +902,57 @@ public class ElasticsearchSearchFacade implements SearchFacade {
         return text != null && !text.isBlank() && text.chars().allMatch(c -> c < 128);
     }
 
+    @Override
+    public java.util.Map<String, Long> categoryFacets(String city) {
+        Map<String, Long> result = new LinkedHashMap<>();
+        try {
+            List<Object> filter = new ArrayList<>();
+            if (city != null && !city.isBlank()) {
+                filter.add(Map.of("term", Map.of("city.keyword", city)));
+            }
+            Map<String, Object> body = new LinkedHashMap<>();
+            body.put("size", 0);
+            body.put("query", Map.of("bool", Map.of("filter", filter)));
+            body.put("aggs", Map.of("by_category", Map.of(
+                    "terms", Map.of("field", "category", "size", 10))));
+            JsonNode node = execute("POST", "/" + properties.attractionsIndex() + "/_search", body);
+            if (node == null) {
+                return result;
+            }
+            for (JsonNode bucket : node.path("aggregations").path("by_category").path("buckets")) {
+                String key = bucket.path("key").asText("");
+                if (!key.isBlank()) {
+                    result.put(key, bucket.path("doc_count").asLong(0));
+                }
+            }
+        } catch (RuntimeException ex) {
+            log.warn("ES 类别分面失败，降级为空: cause={}", ex.getMessage());
+        }
+        return result;
+    }
+
     private long countHits(String index, Map<String, Object> query) {
         Map<String, Object> body = Map.of("size", 0, "track_total_hits", true, "query", query);
         JsonNode node = execute("POST", "/" + index + "/_search", body);
         return node == null ? 0 : node.path("hits").path("total").path("value").asLong(0);
+    }
+
+    /** 取命中集合里最大的 popularity，用于判断「用户输入的东西够不够常见」。 */
+    private int maxPopularity(Map<String, Object> query) {
+        Map<String, Object> body = Map.of(
+                "size", 1,
+                "query", query,
+                "sort", List.of(Map.of("popularity", Map.of("order", "desc", "missing", "_last"))),
+                "_source", List.of("popularity"));
+        JsonNode node = execute("POST", "/" + properties.attractionsIndex() + "/_search", body);
+        if (node == null) {
+            return 0;
+        }
+        JsonNode hits = node.path("hits").path("hits");
+        if (!hits.isArray() || hits.size() == 0) {
+            return 0;
+        }
+        return hits.get(0).path("_source").path("popularity").asInt(0);
     }
 
     private JsonNode execute(String method, String path, Map<String, Object> body) {
@@ -823,3 +1001,4 @@ public class ElasticsearchSearchFacade implements SearchFacade {
         return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 }
+

@@ -4,20 +4,34 @@ import { useRouter } from 'vue-router'
 
 import {
   correctTerm,
+  fetchCategoryFacets,
   fetchCities,
   fetchSearchStatus,
   fetchSuggestions,
-  searchAttractions,
+  searchPoi,
+  type CategoryFacets,
   type CityFacet,
+  type EntityCategory,
   type SearchMode
 } from '@/api/search'
 import type { SearchHit, Suggestion } from '@/api/schema'
 
-type TargetKey = 'attractions'
+/** 页面上的三个 Tab。`all` 不是真实类别，只是「三类混排」的入口。 */
+type TabKey = EntityCategory | 'all'
 
-const targets: Array<{ key: TargetKey; label: string; placeholder: string }> = [
-  { key: 'attractions', label: '景点', placeholder: '试试「西湖」「xixi」「xh」' }
+const tabs: Array<{ key: TabKey; label: string; placeholder: string; unit: string }> = [
+  { key: 'attraction', label: '景点', placeholder: '试试「西湖」「xixi」「xh」', unit: '个景点' },
+  { key: 'restaurant', label: '餐厅', placeholder: '试试「火锅」「川菜」「小吃」', unit: '家餐厅' },
+  { key: 'hotel', label: '酒店', placeholder: '试试「民宿」「商务酒店」「西湖」', unit: '家酒店' },
+  { key: 'all', label: '全部', placeholder: '三类一起搜，试试「西湖」', unit: '条结果' }
 ]
+
+/** 类别角标文案。 */
+const CATEGORY_LABEL: Record<string, string> = {
+  attraction: '景点',
+  restaurant: '餐厅',
+  hotel: '酒店'
+}
 
 const router = useRouter()
 
@@ -51,16 +65,32 @@ const suggestions = ref<Suggestion[]>([])
 const suggestOpen = ref(false)
 const suggestActive = ref(-1)
 
+/** 当前 Tab。默认落在景点，和原来的行为一致。 */
+const activeTab = ref<TabKey>('attraction')
+/** 各类别条目数，来自 /search/facets，用于 Tab 上的角标。 */
+const facets = ref<CategoryFacets>({})
+const activeTabMeta = computed(() => tabs.find((tab) => tab.key === activeTab.value) ?? tabs[0])
+
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 let suggestSeq = 0
 
 const currentPlaceholder = computed(() =>
   mode.value === 'semantic'
     ? '描述你想找的地方，例如「适合带孩子爬山」「安静看水」'
-    : targets[0].placeholder
+    : activeTabMeta.value.placeholder
 )
 
 const hasMore = computed(() => hits.value.length < total.value)
+
+/** Tab 上显示的数量：全部 = 三类之和。 */
+function tabCount(key: TabKey): number | null {
+  const data = facets.value
+  if (key === 'all') {
+    const sum = (data.attraction ?? 0) + (data.restaurant ?? 0) + (data.hotel ?? 0)
+    return sum > 0 ? sum : null
+  }
+  return data[key] ?? null
+}
 
 const emptyHint = computed(() => {
   if (searching.value || errorMessage.value) {
@@ -72,11 +102,11 @@ const emptyHint = computed(() => {
   }
   if (total.value === 0) {
     if (!keyword.value.trim()) {
-      return '没有符合条件的景点，试试放宽筛选条件'
+      return `没有符合条件的${activeTabMeta.value.label}，试试放宽筛选条件`
     }
     // 语义模式识别不到就直接说识别不到，别暗示「这个景点不存在」
     if (mode.value === 'semantic') {
-      return '智能搜索没找到相关景点，换个说法或切回关键词检索试试'
+      return '智能搜索没找到相关内容，换个说法或切回关键词检索试试'
     }
     return '没有找到匹配结果'
   }
@@ -269,7 +299,12 @@ function buildPayload(targetPage: number) {
     page: number
     size: number
     mode?: SearchMode
+    category?: EntityCategory
   } = { page: targetPage, size }
+  // 「全部」Tab 不传 category，交给后端三类混排
+  if (activeTab.value !== 'all') {
+    payload.category = activeTab.value
+  }
   const trimmed = keyword.value.trim()
   if (trimmed) {
     payload.keyword = trimmed
@@ -303,8 +338,9 @@ async function runSearch(targetPage = 1): Promise<void> {
   hasSearched.value = true
   try {
     const payload = buildPayload(targetPage)
-    const result = await searchAttractions(payload)
-    hits.value = result.hits ?? []
+    const result = await searchPoi(payload)
+    // 翻页是追加，首屏/切换条件才是替换
+    hits.value = targetPage > 1 ? [...hits.value, ...(result.hits ?? [])] : result.hits ?? []
     total.value = result.total ?? 0
     page.value = result.page ?? targetPage
     if (total.value === 0 && keyword.value.trim()) {
@@ -317,6 +353,27 @@ async function runSearch(targetPage = 1): Promise<void> {
   } finally {
     searching.value = false
   }
+}
+
+/** 切换 Tab：清空结果并按新类别重新浏览（关键词保留，用户可能想跨类搜同一个词）。 */
+function switchTab(key: TabKey): void {
+  if (activeTab.value === key) {
+    return
+  }
+  activeTab.value = key
+  hits.value = []
+  total.value = 0
+  void runSearch(1)
+}
+
+async function loadFacets(): Promise<void> {
+  facets.value = await fetchCategoryFacets(city.value.trim() || undefined)
+}
+
+/** 换城市后，类别数量与结果都要跟着变。 */
+function onCityChange(): void {
+  void loadFacets()
+  void runSearch(1)
 }
 
 /** 零结果时检查是否拼错，给出「你是不是要找」提示。 */
@@ -339,6 +396,17 @@ function applyCorrection(): void {
   void runSearch(1)
 }
 
+/** 价格单位跟着类别走，否则「西湖 ¥80」看不出是门票还是房价。 */
+function priceUnit(hit: SearchHit): string {
+  if (hit.category === 'hotel') {
+    return '/晚'
+  }
+  if (hit.category === 'restaurant') {
+    return '/人'
+  }
+  return ' 起'
+}
+
 function loadMore(): void {
   if (hasMore.value && !searching.value) {
     void runSearch(page.value + 1)
@@ -357,17 +425,36 @@ onBeforeUnmount(() => {
 
 void loadStatus()
 void loadCities()
+void loadFacets()
+// 进页面先按当前 Tab 浏览一批，空页面没有意义
+void runSearch(1)
 </script>
 
 <template>
   <section class="search-page">
     <header class="hero">
       <p class="eyebrow">FULL-TEXT SEARCH</p>
-      <h1>全国 5A 级景区检索</h1>
+      <h1>景点 · 餐厅 · 酒店检索</h1>
       <p v-if="statusAvailable === false" class="status-off">
-        景区库当前不可用，页面会返回空结果；请检查 MySQL 与 sc_national_5a 库是否就绪。
+        检索后端当前不可用，页面会返回空结果；请确认 Elasticsearch 与 travel_poi 索引已就绪。
       </p>
     </header>
+
+    <nav class="tabs" role="tablist" aria-label="实体类型">
+      <button
+        v-for="tab in tabs"
+        :key="tab.key"
+        type="button"
+        role="tab"
+        class="tab"
+        :class="{ active: activeTab === tab.key }"
+        :aria-selected="activeTab === tab.key"
+        @click="switchTab(tab.key)"
+      >
+        {{ tab.label }}
+        <span v-if="tabCount(tab.key) !== null" class="tab-count">{{ tabCount(tab.key) }}</span>
+      </button>
+    </nav>
 
     <div class="panel">
       <div class="search-box">
@@ -428,7 +515,7 @@ void loadCities()
       <div class="filters">
         <label>
           城市
-          <select v-model="city" :disabled="cityLoading" @change="runSearch(1)">
+          <select v-model="city" :disabled="cityLoading" @change="onCityChange">
             <option value="">全部城市</option>
             <option v-for="item in cityOptions" :key="item.city" :value="item.city">
               {{ item.city }}（{{ item.count }}）
@@ -481,9 +568,12 @@ void loadCities()
       </div>
 
       <ul v-if="hits.length > 0" class="cards">
-        <li v-for="hit in hits" :key="hit.id" class="card">
+        <li v-for="hit in hits" :key="`${hit.category ?? 'poi'}-${hit.id}`" class="card">
           <div class="card-head">
             <h2>
+              <span v-if="hit.category && activeTab === 'all'" class="badge">
+                {{ CATEGORY_LABEL[hit.category] ?? hit.category }}
+              </span>
               <template v-for="(segment, index) in titleOf(hit)" :key="index">
                 <mark v-if="segment.marked">{{ segment.text }}</mark>
                 <span v-else>{{ segment.text }}</span>
@@ -498,7 +588,11 @@ void loadCities()
             </template>
           </p>
           <div class="card-foot">
-            <span v-if="hit.sourceName" class="source">来源：{{ hit.sourceName }}</span>
+            <span class="meta">
+              <span v-if="hit.rating" class="rating">★ {{ hit.rating.toFixed(1) }}</span>
+              <span v-if="hit.price" class="price">¥{{ Math.round(hit.price) }}{{ priceUnit(hit) }}</span>
+              <span v-if="hit.sourceName" class="source">来源：{{ hit.sourceName }}</span>
+            </span>
             <button type="button" class="go-plan" @click="planTrip(hit)">去这里</button>
           </div>
         </li>
@@ -807,6 +901,69 @@ button.link {
   list-style: none;
 }
 
+/* 三类 Tab：下方细线 + 激活态实心，和卡片风格保持一致 */
+.tabs {
+  display: flex;
+  gap: 6px;
+  padding: 5px;
+  border: 1px solid #e2e8f0;
+  border-radius: 14px;
+  background: #f8fafc;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 18px;
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #475569;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.tab:hover {
+  color: #0f172a;
+  background: #eef2f8;
+}
+
+.tab.active {
+  background: #ffffff;
+  color: #0f172a;
+  box-shadow: 0 2px 10px rgb(15 23 42 / 8%);
+}
+
+.tab-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  color: #64748b;
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.tab.active .tab-count {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+/* 混排结果里的类别角标 */
+.badge {
+  display: inline-block;
+  margin-right: 8px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: #eff6ff;
+  color: #2563eb;
+  font-size: 11px;
+  font-weight: 600;
+  vertical-align: middle;
+}
+
 .card {
   padding: 18px 20px;
   border: 1px solid #dbe3ef;
@@ -856,6 +1013,23 @@ mark {
   margin-top: 12px;
   color: #94a3b8;
   font-size: 12px;
+}
+
+.card-foot .meta {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.card-foot .rating {
+  color: #f59e0b;
+  font-weight: 600;
+}
+
+.card-foot .price {
+  color: #0f766e;
+  font-weight: 600;
 }
 
 .card-foot .go-plan {

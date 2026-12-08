@@ -11,6 +11,8 @@ package com.travelagent.travelplanner.tool.application;
  * @param page     页码，从 1 开始
  * @param size     每页条数
  * @param mode     检索模式：{@code lexical}（默认，关键词）/ {@code semantic}（语义向量）
+ * @param category 实体类别：{@code attraction} / {@code restaurant} / {@code hotel}；
+ *                 {@code null} 或空串表示三类混排（跨类别检索）
  */
 public record SearchQuery(
         String keyword,
@@ -20,7 +22,17 @@ public record SearchQuery(
         Double maxPrice,
         int page,
         int size,
-        String mode) {
+        String mode,
+        String category) {
+
+    /** 景点类别取值。 */
+    public static final String CATEGORY_ATTRACTION = "attraction";
+
+    /** 餐厅类别取值。 */
+    public static final String CATEGORY_RESTAURANT = "restaurant";
+
+    /** 酒店类别取值。 */
+    public static final String CATEGORY_HOTEL = "hotel";
 
     /** 单页上限，防止前端传大数把 ES 拖垮。 */
     public static final int MAX_SIZE = 50;
@@ -36,9 +48,12 @@ public record SearchQuery(
         size = Math.min(Math.max(size, 1), MAX_SIZE);
         tags = tags == null ? java.util.List.of() : java.util.List.copyOf(tags);
         mode = mode == null || mode.isBlank() ? MODE_LEXICAL : mode.trim().toLowerCase(java.util.Locale.ROOT);
+        category = category == null || category.isBlank()
+                ? null
+                : category.trim().toLowerCase(java.util.Locale.ROOT);
     }
 
-    /** 兼容旧构造：默认关键词模式。 */
+    /** 兼容旧构造：默认关键词模式、不限类别。 */
     public SearchQuery(
             String keyword,
             String city,
@@ -47,7 +62,25 @@ public record SearchQuery(
             Double maxPrice,
             int page,
             int size) {
-        this(keyword, city, tags, minPrice, maxPrice, page, size, MODE_LEXICAL);
+        this(keyword, city, tags, minPrice, maxPrice, page, size, MODE_LEXICAL, null);
+    }
+
+    /** 兼容带 mode 的构造：不限类别。 */
+    public SearchQuery(
+            String keyword,
+            String city,
+            java.util.List<String> tags,
+            Double minPrice,
+            Double maxPrice,
+            int page,
+            int size,
+            String mode) {
+        this(keyword, city, tags, minPrice, maxPrice, page, size, mode, null);
+    }
+
+    /** 是否限定了某一类实体。 */
+    public boolean hasCategory() {
+        return category != null;
     }
 
     /** 只带关键词的最简构造。 */
@@ -58,6 +91,11 @@ public record SearchQuery(
     /** 语义模式查询。 */
     public static SearchQuery semantic(String keyword) {
         return new SearchQuery(keyword, null, java.util.List.of(), null, null, 1, 10, MODE_SEMANTIC);
+    }
+
+    /** 浏览某一类实体（无关键词）。 */
+    public static SearchQuery browse(String category, int page, int size) {
+        return new SearchQuery(null, null, java.util.List.of(), null, null, page, size, MODE_LEXICAL, category);
     }
 
     /** 是否语义检索。 */
@@ -72,6 +110,6 @@ public record SearchQuery(
 
     /** 换一个关键词，其余条件不变（纠错后重试用）。 */
     public SearchQuery withKeyword(String newKeyword) {
-        return new SearchQuery(newKeyword, city, tags, minPrice, maxPrice, page, size, mode);
+        return new SearchQuery(newKeyword, city, tags, minPrice, maxPrice, page, size, mode, category);
     }
 }

@@ -79,6 +79,45 @@ public class SearchController {
     }
 
     /**
+     * 三类实体统一检索 / 浏览。
+     *
+     * <p>与 {@code /attractions} 的区别：多一个 {@code category} 参数，
+     * 传 {@code attraction / restaurant / hotel} 只看某一类；
+     * 不传则三类混排。{@code keyword} 为空时是「浏览」——按热度降序翻页，
+     * 搜索页的三个 Tab 就靠它和关键词检索共用一条链路。</p>
+     *
+     * @param request 检索条件
+     * @return 带高亮片段的命中
+     */
+    @PostMapping("/poi")
+    @PreAuthorize("hasAuthority('tool.attraction')")
+    @Operation(summary = "三类实体检索（景点/餐厅/酒店）",
+            description = "keyword 为空时按热度浏览；mode=semantic 走 kNN；category 为空则三类混排")
+    public ApiResponse<SearchResult> searchPoi(@RequestBody SearchRequest request) {
+        userProvider.require();
+        SearchQuery query = request.toQuery();
+        SearchResult result = query.isSemantic()
+                ? searchFacade.semanticSearch(query)
+                : searchFacade.searchPoi(query);
+        return ApiResponse.ok(result);
+    }
+
+    /**
+     * 类别分面：三类实体的条目数，供前端 Tab 显示「景点 4433」这类数字。
+     *
+     * @param city 可选城市过滤
+     * @return 类别 → 数量
+     */
+    @GetMapping("/facets")
+    @PreAuthorize("hasAuthority('tool.attraction')")
+    @Operation(summary = "类别分面", description = "返回景点/餐厅/酒店的条目数")
+    public ApiResponse<java.util.Map<String, Long>> facets(
+            @RequestParam(value = "city", required = false) String city) {
+        userProvider.require();
+        return ApiResponse.ok(searchFacade.categoryFacets(city));
+    }
+
+    /**
      * 拼写纠正。
      *
      * @param term 用户原始输入
@@ -140,6 +179,7 @@ public class SearchController {
      * @param page     页码
      * @param size     每页条数
      * @param mode     检索模式：lexical（关键词）/ semantic（语义向量）
+     * @param category 实体类别：attraction / restaurant / hotel，空表示三类混排
      */
     public record SearchRequest(
             String keyword,
@@ -149,7 +189,8 @@ public class SearchController {
             Double maxPrice,
             Integer page,
             Integer size,
-            String mode) {
+            String mode,
+            String category) {
 
         /**
          * 转成领域查询对象。
@@ -165,7 +206,8 @@ public class SearchController {
                     maxPrice,
                     page == null ? 1 : page,
                     size == null ? 10 : size,
-                    mode);
+                    mode,
+                    category);
         }
     }
 }

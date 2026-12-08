@@ -37,6 +37,29 @@ public interface SearchFacade {
     SearchResult searchAttractions(SearchQuery query);
 
     /**
+     * 三类实体（景点 / 餐厅 / 酒店）统一检索。
+     *
+     * <p>类别在 {@link SearchQuery#category()} 里；为空时三类混排，
+     * 搜索引擎按相关性统一排序。默认实现退回景点检索，保证旧实现仍可用。</p>
+     *
+     * @param query 检索条件
+     * @return 命中列表
+     */
+    default SearchResult searchPoi(SearchQuery query) {
+        return searchAttractions(query);
+    }
+
+    /**
+     * 类别分面：各实体在库里的条目数，供搜索页 Tab 上显示数量。
+     *
+     * @param city 城市过滤，可为空
+     * @return key 为类别 code，value 为数量；不支持时返回空 Map
+     */
+    default java.util.Map<String, Long> categoryFacets(String city) {
+        return java.util.Map.of();
+    }
+
+    /**
      * 语义检索：把关键词编码成向量后做 kNN，理解「带小孩爬山」这类意图。
      *
      * <p>默认实现退回关键词检索，保证没有向量能力的实现（MySQL 直连）仍可用。</p>

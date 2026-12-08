@@ -11,13 +11,13 @@ app:
       schema: ${APP_SEARCH_5A_SCHEMA:sc_national_5a}
       table: ${APP_SEARCH_5A_TABLE:scenic_spot}
     es:
-      enabled: ${APP_SEARCH_ES_ENABLED:false}
+      enabled: ${APP_SEARCH_ES_ENABLED:true}
       uris: ${APP_SEARCH_ES_URIS:http://localhost:9200}
       username: ${APP_SEARCH_ES_USERNAME:}
       password: ${APP_SEARCH_ES_PASSWORD:}
       index-prefix: ${APP_SEARCH_ES_INDEX_PREFIX:travel_}
-      # 5A 专用索引名；留空则用 index-prefix + attractions
-      attraction-index: ${APP_SEARCH_ES_ATTRACTION_INDEX:travel_attractions_n5a}
+      # 三类实体（景点/餐厅/酒店）共用的索引名；由 scripts/kg-to-es.py 灌入
+      attraction-index: ${APP_SEARCH_ES_ATTRACTION_INDEX:travel_poi}
       timeout: ${APP_SEARCH_ES_TIMEOUT:3s}
       # 语义检索（dense_vector + kNN）
       #   semantic-enabled=true 才装配 EmbeddingEncoder，否则 /search 只走关键词
@@ -31,3 +31,4 @@ app:
       embedding-model: ${APP_SEARCH_EMBEDDING_MODEL:text-embedding-3-small}
       # kNN 余弦相似度下限，低于它的向量命中直接丢弃
       semantic-min-score: ${APP_SEARCH_SEMANTIC_MIN_SCORE:0.20}
+

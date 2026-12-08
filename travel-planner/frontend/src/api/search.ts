@@ -32,9 +32,20 @@ export interface SearchPayload {
    * 但结果不如关键词精确，因此只在用户主动切换时启用。</p>
    */
   mode?: SearchMode
+  /**
+   * 实体类别：`attraction` 景点 / `restaurant` 餐厅 / `hotel` 酒店。
+   * 不传表示三类混排（搜索结果里可能会出现「西湖」相关的民宿）。
+   */
+  category?: EntityCategory
 }
 
 export type SearchMode = 'keyword' | 'semantic'
+
+/** 三类实体。搜索页用同一套接口，靠它区分 Tab。 */
+export type EntityCategory = 'attraction' | 'restaurant' | 'hotel'
+
+/** 类别分面：各类在库里的条目数。 */
+export type CategoryFacets = Partial<Record<EntityCategory, number>>
 
 /**
  * 查询检索通道是否可用。
@@ -90,6 +101,47 @@ export async function searchAttractions(payload: SearchPayload): Promise<SearchR
     return response.data.data
   } catch (error: unknown) {
     throw searchRequestError(error, '景点检索失败')
+  }
+}
+
+/**
+ * 三类实体检索 / 浏览（景点、餐厅、酒店）。
+ *
+ * <p>与 {@link searchAttractions} 走同一条后端链路，多一个 `category`：
+ * 传了就只看那一类；`keyword` 为空时是「浏览」，后端按热度降序返回。</p>
+ *
+ * @param payload 关键词 / 类别 / 城市 / 标签 / 价区间 / 分页
+ */
+export async function searchPoi(payload: SearchPayload): Promise<SearchResult> {
+  try {
+    const response = await http.post<ApiResponseSearchResult>('/v1/search/poi', payload)
+    if (response.data.code !== 0) {
+      throw new Error(response.data.message)
+    }
+    return response.data.data
+  } catch (error: unknown) {
+    throw searchRequestError(error, '检索失败')
+  }
+}
+
+/**
+ * 类别分面：三类实体各有多少条，供 Tab 上显示数量。
+ *
+ * @param city 可选城市过滤
+ */
+export async function fetchCategoryFacets(city?: string): Promise<CategoryFacets> {
+  try {
+    const response = await http.get<{ code: number; message: string; data: CategoryFacets }>(
+      '/v1/search/facets',
+      { params: city ? { city } : undefined }
+    )
+    if (response.data.code !== 0) {
+      throw new Error(response.data.message)
+    }
+    return response.data.data ?? {}
+  } catch (error: unknown) {
+    // 分面只是锦上添花的数字，失败不该阻塞搜索，静默返回空
+    return {}
   }
 }
 

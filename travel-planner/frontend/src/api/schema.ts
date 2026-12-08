@@ -1773,6 +1773,12 @@ export interface SearchHit {
   highlights?: Record<string, string[]>
   sourceName?: string
   degraded?: boolean
+  /** 实体类别：attraction / restaurant / hotel */
+  category?: string
+  /** 参考价格：景点门票 / 酒店每晚 / 餐厅人均 */
+  price?: number
+  /** 评分 0~5 */
+  rating?: number
 }
 
 export interface SearchRequest {
@@ -1784,6 +1790,8 @@ export interface SearchRequest {
   page?: number
   size?: number
   mode?: string
+  /** 实体类别：attraction / restaurant / hotel；为空表示三类混排 */
+  category?: string
 }
 
 export interface SearchResult {
