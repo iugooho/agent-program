@@ -497,6 +497,23 @@ function glyphOf(hit: SearchHit): string {
   return title ? title.slice(0, 1) : CATEGORY_ICON[hit.category ?? 'attraction'] ?? '·'
 }
 
+/** 图片加载失败/超时的条目，记下来退回渐变封面，避免整屏破图。 */
+const brokenImages = ref<Set<string>>(new Set())
+
+function coverImageOf(hit: SearchHit): string {
+  const url = (hit.imageUrl ?? '').trim()
+  if (!url || brokenImages.value.has(url)) {
+    return ''
+  }
+  return url
+}
+
+function onCoverError(url: string): void {
+  const next = new Set(brokenImages.value)
+  next.add(url)
+  brokenImages.value = next
+}
+
 /** 打开详情抽屉：先用列表已有的字段把壳渲染出来，再用接口返回的完整数据覆盖。 */
 async function openDetail(hit: SearchHit): Promise<void> {
   detailHit.value = hit
@@ -729,8 +746,17 @@ void runSearch(1)
           @keydown.enter.prevent="openDetail(hit)"
         >
           <div class="cover" :style="coverStyle(hit)">
-            <span class="cover-icon">{{ CATEGORY_ICON[hit.category ?? 'attraction'] }}</span>
-            <span class="cover-glyph">{{ glyphOf(hit) }}</span>
+            <img
+              v-if="coverImageOf(hit)"
+              class="cover-img"
+              :src="coverImageOf(hit)"
+              :alt="hit.title ?? ''"
+              loading="lazy"
+              referrerpolicy="no-referrer"
+              @error="onCoverError(coverImageOf(hit))"
+            />
+            <span v-else class="cover-icon">{{ CATEGORY_ICON[hit.category ?? 'attraction'] }}</span>
+            <span v-if="!coverImageOf(hit)" class="cover-glyph">{{ glyphOf(hit) }}</span>
           </div>
           <div class="card-head">
             <h2>
@@ -784,7 +810,14 @@ void runSearch(1)
           class="drawer-cover"
           :style="detailHit ? coverStyle(detailHit) : undefined"
         >
-          <span class="cover-icon">{{ CATEGORY_ICON[detailHit?.category ?? 'attraction'] }}</span>
+          <img
+            v-if="detail?.imageUrl"
+            class="cover-img"
+            :src="detail.imageUrl"
+            :alt="detail?.name ?? ''"
+            referrerpolicy="no-referrer"
+          />
+          <span v-else class="cover-icon">{{ CATEGORY_ICON[detailHit?.category ?? 'attraction'] }}</span>
           <span class="drawer-glyph">{{ detailHit ? glyphOf(detailHit) : '·' }}</span>
           <button type="button" class="drawer-close" aria-label="关闭" @click="closeDetail">
             ×
@@ -1274,6 +1307,16 @@ button.link {
   position: absolute;
   inset: 0;
   background: linear-gradient(115deg, rgb(255 255 255 / 22%) 0%, transparent 45%, rgb(0 0 0 / 10%) 100%);
+}
+
+/* 实景图铺满封面；失败时组件会卸载它，退回下面的渐变 + 首字 */
+.cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
 .cover-icon {

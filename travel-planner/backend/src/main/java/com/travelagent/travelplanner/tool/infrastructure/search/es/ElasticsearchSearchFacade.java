@@ -397,7 +397,7 @@ public class ElasticsearchSearchFacade implements SearchFacade {
         }
         body.put("highlight", highlight);
         body.put("_source", List.of("name", "city", "address", "location", "summary", "sourceName",
-                "category", "ticket", "pricePerNight", "avgPrice", "rating"));
+                "category", "ticket", "pricePerNight", "avgPrice", "rating", "imageUrl"));
         if (should.isEmpty()) {
             // 浏览模式（用户没输关键词，只切了类别/城市）：没有相关性可排，
             // 按热度降序，同热度按名称，保证翻页顺序稳定
@@ -424,6 +424,7 @@ public class ElasticsearchSearchFacade implements SearchFacade {
         String category = source.path("category").asText("");
         Double price = firstNumber(source, "ticket", "pricePerNight", "avgPrice");
         Double rating = source.hasNonNull("rating") ? source.path("rating").asDouble() : null;
+        String imageUrl = source.path("imageUrl").asText("");
         return new SearchHit(
                 hit.path("_id").asLong(0),
                 source.path("name").asText(""),
@@ -437,7 +438,8 @@ public class ElasticsearchSearchFacade implements SearchFacade {
                 false,
                 category.isBlank() ? null : category,
                 price,
-                rating);
+                rating,
+                imageUrl.isBlank() ? null : imageUrl);
     }
 
     @Override
@@ -477,6 +479,7 @@ public class ElasticsearchSearchFacade implements SearchFacade {
             }
             String summary = source.path("summary").asText("");
             String detail = source.path("detail").asText("");
+            String imageUrl = source.path("imageUrl").asText("");
             return new PoiDetail(
                     id,
                     source.path("name").asText(""),
@@ -491,6 +494,7 @@ public class ElasticsearchSearchFacade implements SearchFacade {
                     price,
                     priceUnit,
                     tags,
+                    imageUrl.isBlank() ? null : imageUrl,
                     latitude,
                     longitude,
                     source.path("sourceName").asText(""));

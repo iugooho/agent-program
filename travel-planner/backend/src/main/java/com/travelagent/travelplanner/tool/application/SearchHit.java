@@ -14,6 +14,7 @@ package com.travelagent.travelplanner.tool.application;
  * @param category  实体类别：attraction / restaurant / hotel；三类混排时前端据此显示角标
  * @param price     参考价格：景点是门票、酒店是每晚均价、餐厅是人均；未知为 null
  * @param rating    评分（0~5），未知为 null
+ * @param imageUrl  缩略图地址，未知为 null（前端回退到生成的渐变封面）
  */
 public record SearchHit(
         long id,
@@ -26,7 +27,8 @@ public record SearchHit(
         boolean degraded,
         String category,
         Double price,
-        Double rating) {
+        Double rating,
+        String imageUrl) {
 
     /** 兼容旧调用：不带类别与价格。 */
     public SearchHit(
@@ -38,6 +40,23 @@ public record SearchHit(
             java.util.Map<String, java.util.List<String>> highlights,
             String sourceName,
             boolean degraded) {
-        this(id, title, city, summary, score, highlights, sourceName, degraded, null, null, null);
+        this(id, title, city, summary, score, highlights, sourceName, degraded, null, null, null, null);
+    }
+
+    /** 兼容旧调用：不带图片。 */
+    public SearchHit(
+            long id,
+            String title,
+            String city,
+            String summary,
+            double score,
+            java.util.Map<String, java.util.List<String>> highlights,
+            String sourceName,
+            boolean degraded,
+            String category,
+            Double price,
+            Double rating) {
+        this(id, title, city, summary, score, highlights, sourceName, degraded,
+                category, price, rating, null);
     }
 }

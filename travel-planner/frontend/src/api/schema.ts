@@ -1779,6 +1779,8 @@ export interface SearchHit {
   price?: number
   /** 评分 0~5 */
   rating?: number
+  /** 缩略图地址（抓取到的实景图）；缺省时前端回退到生成的渐变封面 */
+  imageUrl?: string | null
 }
 
 export interface SearchRequest {

@@ -20,6 +20,7 @@ package com.travelagent.travelplanner.tool.application;
  * @param price      参考价格，未知为 null
  * @param priceUnit  价格单位：起 / 晚 / 人
  * @param tags       标签
+ * @param imageUrl   缩略图地址，未知为 null
  * @param latitude   纬度，未知为 null
  * @param longitude  经度，未知为 null
  * @param sourceName 数据来源
@@ -38,6 +39,7 @@ public record PoiDetail(
         Double price,
         String priceUnit,
         java.util.List<String> tags,
+        String imageUrl,
         Double latitude,
         Double longitude,
         String sourceName) {

@@ -201,6 +201,8 @@ export interface PoiDetail {
   price?: number | null
   priceUnit?: string
   tags?: string[]
+  /** 缩略图地址；缺省时前端回退到渐变封面 */
+  imageUrl?: string | null
   latitude?: number | null
   longitude?: number | null
   sourceName?: string
