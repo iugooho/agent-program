@@ -14,6 +14,89 @@ from app.utils.location import current_city
 
 CN_NUM = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
 
+# 承接式指令：用户不重复信息，只说"就按你刚说的来排"。
+# 这类句子自身几乎零信息，必须回到上文取口径，否则又被当成"什么都没说"重新问一遍。
+_ADOPT_RE = re.compile(
+    r"根据这个|按这个|照这个|就按这个|按你说的|照你说的|根据你说的|按你的建议|照你的建议"
+    r"|按上面的|按上面|按刚才|就按刚才|照刚才|按你刚|根据上面|这个方案|就这个方案|就这么排"
+)
+
+
+def _cn_to_int(raw: str) -> int:
+    """中文数字转阿拉伯数字，只处理 1-99 的常见写法（"两""十二""二十"）。"""
+    if not raw:
+        return 0
+    if raw.isdigit():
+        return int(raw)
+    if raw == "两":
+        return 2
+    if "十" in raw:
+        left, _, right = raw.partition("十")
+        tens = CN_NUM.get(left, 1) if left else 1
+        ones = CN_NUM.get(right, 0) if right else 0
+        return tens * 10 + ones
+    return CN_NUM.get(raw, 0)
+
+
+def _history_bundle(messages: list[Any], limit: int = 6) -> tuple[str, str]:
+    """把历史拆成"用户说过的"和"助手说过的"两份。
+
+    分开是有原因的：用户自己讲过的条件可以直接采信（他说 3 天就是 3 天）；
+    助手说的只是建议，只有用户明确说"按你说的排"时才能当需求用。
+    """
+    human: list[str] = []
+    assistant: list[str] = []
+    for msg in messages[-limit:]:
+        content = str(getattr(msg, "content", "") or "").strip()
+        if not content:
+            continue
+        if getattr(msg, "type", "") == "human":
+            human.append(content[:300])
+        else:
+            assistant.append(content[:600])
+    return "\n".join(human), "\n".join(assistant)
+
+
+def _numbers_in(text: str) -> dict[str, Any]:
+    """从一段话里抽天数/人数（带上下界的粗抽，够用就行，别当解析器）。"""
+    from app.schemas import DAYS_MAX
+
+    out: dict[str, Any] = {}
+    days: list[int] = [int(m) for m in re.findall(r"(\d+)\s*天", text)]
+    days += [
+        _cn_to_int(m)
+        for m in re.findall(r"([一二两三四五六七八九十]{1,2})\s*天", text)
+        if _cn_to_int(m)
+    ]
+    # "1-2 天""2到3天" 会各抓到一次，取上限更贴合"留够时间"的直觉
+    days = [d for d in days if 1 <= d <= DAYS_MAX]
+    if days:
+        out["days"] = max(days)
+        out["nights"] = max(0, max(days) - 1)
+
+    people: list[int] = []
+    family = re.search(r"(\d+)\s*大\s*(\d+)\s*小", text)
+    if family:
+        people.append(int(family.group(1)) + int(family.group(2)))
+    people += [int(m) for m in re.findall(r"(\d+)\s*(?:个)?\s*(?:人|位|成人|大人)", text)]
+    people += [
+        _cn_to_int(m)
+        for m in re.findall(r"([一二两三四五六七八九十]{1,2})\s*个?\s*人", text)
+        if _cn_to_int(m)
+    ]
+    if "独自" in text or "一个人" in text or "单人" in text or "就我" in text:
+        people.append(1)
+    people = [p for p in people if 1 <= p <= 20]
+    if people:
+        out["people"] = max(people)
+
+    # 预算只认"预算 N"这种显式说法。答案里"人均约 11 元"是包子价格，
+    # 顺手当预算会把总预算压成两位数
+    budget = re.search(r"(?:总?预算|总共|一共)[约为是大概大约多少]{0,4}\s*(\d{3,6})", text)
+    if budget:
+        out["budget"] = float(budget.group(1))
+    return out
+
 
 def _history_text(messages: list[Any], limit: int = 6) -> str:
     lines: list[str] = []
@@ -191,8 +274,17 @@ def _origin_stated(query: str) -> bool:
 
 
 def _budget_stated(query: str) -> bool:
-    """预算有没有说。说"不限/无所谓"也算说清楚了，不再追问。"""
-    return bool(re.search(r"预算|人均|每人|不超过|以内|穷游|不限|无所谓|[0-9]+\s*(?:元|块|万|[wWkK])", query))
+    """预算有没有说。说"不限/无所谓"也算说清楚了，不再追问。
+
+    只认"预算/人均/每人…"这类口径词，不认裸金额：答案里到处都是"人均 11 元""门票 60 元"，
+    按裸金额判会把景区小吃价当成用户预算，于是预算这一项永远"已说明"，最后悄悄按默认值排。
+    """
+    return bool(re.search(r"预算|人均|每人|不超过|以内|穷游|不限|无所谓", query))
+
+
+def _budget_strict(text: str) -> bool:
+    """助手说的文本里只认"预算"这个词：它的"人均 75 元"是茶馆价，不是用户的口径。"""
+    return bool(re.search(r"预算", text))
 
 
 def run(state: dict[str, Any]) -> dict[str, Any]:
@@ -231,6 +323,41 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
             "off_topic": True,
             "trace": [f"[intake] 模型判定与旅行无关，按引导话术收尾：{query[:40]}"],
         }
+
+    # 上文口径：用户自己说过的条件可以直接用；助手说过的只是建议，
+    # 只有用户这轮说"按你说的排/根据这个"时才采信。
+    # 先问"济南有什么好玩的"再补一句"根据这个帮我排行程"，靠的就是这段继承——
+    # 否则那句话本身零信息，会被当成"什么都没说"重新问一遍天数人数
+    human_ctx, assistant_ctx = _history_bundle(messages[:-1] if messages else [])
+    adopt = bool(_ADOPT_RE.search(query))
+    own = _numbers_in(query)
+    human_nums = _numbers_in(human_ctx)
+    assistant_nums = _numbers_in(assistant_ctx) if adopt else {}
+    # 覆盖顺序：本轮自己说的 > 用户上文说的 > 承接时助手建议的
+    days_from, days_value = "", 0
+    if own.get("days"):
+        days_from, days_value = "本轮", own["days"]
+    elif human_nums.get("days"):
+        days_from, days_value = "上文", human_nums["days"]
+    elif assistant_nums.get("days"):
+        days_from, days_value = "建议", assistant_nums["days"]
+    # 这里必须**覆盖**不能只补空：模型几乎总会把 days 填成默认 3、people 填成 2，
+    # 只在"字段为空"时补等于永远补不上——上一轮说 2 天，结果排出 3 天的行程
+    if days_value and days_from != "本轮":
+        raw["days"] = days_value
+        raw["nights"] = max(0, days_value - 1)
+        trace.append(
+            f"[intake] {'承接上文建议' if days_from == '建议' else '沿用上文'}：{days_value} 天"
+        )
+    for key in ("people", "budget"):
+        if not own.get(key):
+            value = human_nums.get(key) if human_nums.get(key) else assistant_nums.get(key)
+            if value:
+                raw[key] = value
+    if not _origin_stated(query):
+        inherited_origin = _origin_from_text(human_ctx)
+        if inherited_origin:
+            raw["origin"] = inherited_origin
 
     # 合并规则兜底里模型漏掉的硬信息
     if not raw.get("destinations"):
@@ -284,21 +411,27 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
     missing: list[str] = []
     if not req["destinations"]:
         missing.append("目的地")
+    # "说清楚没有"要看上下文，不能只看这一句：上面问过济南、这轮说"按这个排行程"，
+    # 天数/预算在上文里已经讲过，再问一遍就是把用户当没说过话
+    claimed = "\n".join(x for x in (query, human_ctx) if x)
+    stated = f"{claimed}\n{assistant_ctx}" if adopt else claimed
     # 只有"首次规划"才问缺的信息：多轮调整有底稿，再问一遍纯属打扰
     first_round = str(state.get("intent") or "plan") in ("plan", "auto") and not state.get("draft")
-    if first_round and not _origin_stated(query):
+    if first_round and not _origin_stated(claimed):
         # 没说从哪儿走：按出口 IP 定位的当前城市兜底，比写死一个城市更靠谱
         req["origin"] = current_city()
     # 已经问过两轮还在缺：别再纠缠，按默认值往下走（缺什么会写进使用说明）
     exhausted = int(state.get("clarify_round") or 0) >= 2
     if first_round and not exhausted:
-        if not _days_stated(query):
+        # 天数承接时采信助手建议（"1-2 天"就是他要的口径）；人数不采信——
+        # 答案里不会建议"两个人去"，认了等于替用户拍板
+        if not _days_stated(stated):
             missing.append("天数")
-        if not _people_stated(query):
+        if not _people_stated(claimed):
             missing.append("人数")
-        if not _origin_stated(query):
+        if not _origin_stated(claimed):
             missing.append("出发地")
-        if not _budget_stated(query):
+        if not (_budget_stated(claimed) or (adopt and _budget_strict(assistant_ctx))):
             missing.append("预算")
     elif req["days"] <= 0:
         missing.append("天数")
