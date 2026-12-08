@@ -54,7 +54,7 @@ async function clickSearch(wrapper: ReturnType<typeof mount>) {
 }
 
 function emptyResult() {
-  return { total: 0, page: 1, size: 10, hits: [] }
+  return { total: 0, page: 1, size: 12, hits: [] }
 }
 
 describe('SearchView', () => {
@@ -98,7 +98,7 @@ describe('SearchView', () => {
     expect(fetchSearchStatusMock).toHaveBeenCalled()
     expect(fetchCategoryFacetsMock).toHaveBeenCalled()
     // 空页面没有意义，进页面就应该有内容
-    expect(searchPoiMock).toHaveBeenCalledWith({ page: 1, size: 10, category: 'attraction' })
+    expect(searchPoiMock).toHaveBeenCalledWith({ page: 1, size: 12, category: 'attraction' })
     expect(wrapper.text()).toContain('景点 · 餐厅 · 酒店检索')
   })
 
@@ -117,7 +117,7 @@ describe('SearchView', () => {
       .filter((t) => t.text().startsWith('餐厅'))[0]
       .trigger('click')
     await flushPromises()
-    expect(searchPoiMock).toHaveBeenLastCalledWith({ page: 1, size: 10, category: 'restaurant' })
+    expect(searchPoiMock).toHaveBeenLastCalledWith({ page: 1, size: 12, category: 'restaurant' })
   })
 
   it('全部 Tab 不传 category，交由后端三类混排', async () => {
@@ -128,7 +128,7 @@ describe('SearchView', () => {
       .filter((t) => t.text().startsWith('全部'))[0]
       .trigger('click')
     await flushPromises()
-    expect(searchPoiMock).toHaveBeenLastCalledWith({ page: 1, size: 10 })
+    expect(searchPoiMock).toHaveBeenLastCalledWith({ page: 1, size: 12 })
   })
 
   it('服务不可用时展示告警条', async () => {
@@ -139,7 +139,7 @@ describe('SearchView', () => {
   })
 
   it('输入关键词后检索会带上 category 并渲染高亮', async () => {
-    searchPoiMock.mockResolvedValue({ total: 2, page: 1, size: 10, hits: [hit()] })
+    searchPoiMock.mockResolvedValue({ total: 2, page: 1, size: 12, hits: [hit()] })
     const wrapper = mount(SearchView)
     await flushPromises()
     await wrapper.find('input').setValue('千岛湖')
@@ -147,7 +147,7 @@ describe('SearchView', () => {
 
     expect(searchPoiMock).toHaveBeenLastCalledWith({
       page: 1,
-      size: 10,
+      size: 12,
       category: 'attraction',
       keyword: '千岛湖'
     })
@@ -159,7 +159,7 @@ describe('SearchView', () => {
     searchPoiMock.mockResolvedValue({
       total: 1,
       page: 1,
-      size: 10,
+      size: 12,
       hits: [hit({ category: 'restaurant', price: 68, title: '知否火锅' })]
     })
     const wrapper = mount(SearchView)
@@ -169,7 +169,7 @@ describe('SearchView', () => {
     searchPoiMock.mockResolvedValue({
       total: 1,
       page: 1,
-      size: 10,
+      size: 12,
       hits: [hit({ category: 'hotel', price: 260, title: '西湖民宿' })]
     })
     await wrapper
@@ -196,7 +196,7 @@ describe('SearchView', () => {
     expect(correctTermMock).toHaveBeenCalledWith('xihuuu')
     expect(wrapper.text()).toContain('你是不是要找')
 
-    searchPoiMock.mockResolvedValueOnce({ total: 1, page: 1, size: 10, hits: [hit()] })
+    searchPoiMock.mockResolvedValueOnce({ total: 1, page: 1, size: 12, hits: [hit()] })
     await wrapper
       .findAll('button')
       .filter((b) => b.text() === '西溪湿地')[0]
@@ -204,7 +204,7 @@ describe('SearchView', () => {
     await flushPromises()
     expect(searchPoiMock).toHaveBeenLastCalledWith({
       page: 1,
-      size: 10,
+      size: 12,
       category: 'attraction',
       keyword: '西溪湿地'
     })
@@ -237,7 +237,7 @@ describe('SearchView', () => {
     await flushPromises()
     expect(searchPoiMock).toHaveBeenLastCalledWith({
       page: 1,
-      size: 10,
+      size: 12,
       category: 'attraction',
       city: '杭州'
     })
@@ -253,7 +253,7 @@ describe('SearchView', () => {
   })
 
   it('每条结果都有「去这里」，点击带着景点跳行程规划页并预填需求', async () => {
-    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 10, hits: [hit()] })
+    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 12, hits: [hit()] })
     const wrapper = mount(SearchView)
     await flushPromises()
 
@@ -294,7 +294,7 @@ describe('SearchView', () => {
     // 关键词模式不传 mode，保持后端默认行为
     expect(searchPoiMock).toHaveBeenLastCalledWith({
       page: 1,
-      size: 10,
+      size: 12,
       category: 'attraction',
       keyword: '爬山'
     })
@@ -302,7 +302,7 @@ describe('SearchView', () => {
     searchPoiMock.mockResolvedValue({
       total: 1,
       page: 1,
-      size: 10,
+      size: 12,
       hits: [hit({ title: '崂山景区', city: '青岛市', highlights: { name: ['崂山景区'] } })],
       semantic: true
     })
@@ -314,7 +314,7 @@ describe('SearchView', () => {
 
     expect(searchPoiMock).toHaveBeenLastCalledWith({
       page: 1,
-      size: 10,
+      size: 12,
       category: 'attraction',
       keyword: '爬山',
       mode: 'semantic'
@@ -340,7 +340,7 @@ describe('SearchView', () => {
     searchPoiMock.mockResolvedValueOnce({
       total: 30,
       page: 1,
-      size: 10,
+      size: 12,
       hits: [hit({ id: 1, title: '西湖' }), hit({ id: 2, title: '灵隐寺' })]
     })
     const wrapper = mount(SearchView)
@@ -350,7 +350,7 @@ describe('SearchView', () => {
     searchPoiMock.mockResolvedValueOnce({
       total: 30,
       page: 2,
-      size: 10,
+      size: 12,
       hits: [hit({ id: 3, title: '千岛湖' })]
     })
     await wrapper
@@ -363,24 +363,24 @@ describe('SearchView', () => {
     expect(wrapper.findAll('.card')).toHaveLength(1)
     expect(wrapper.text()).toContain('千岛湖')
     expect(wrapper.text()).not.toContain('灵隐寺')
-    expect(searchPoiMock).toHaveBeenLastCalledWith({ page: 2, size: 10, category: 'attraction' })
+    expect(searchPoiMock).toHaveBeenLastCalledWith({ page: 2, size: 12, category: 'attraction' })
   })
 
   it('页码条给出首尾页与当前页附近的窗口，中间用省略号', async () => {
-    searchPoiMock.mockResolvedValue({ total: 2071, page: 1, size: 10, hits: [] })
+    searchPoiMock.mockResolvedValue({ total: 2071, page: 1, size: 12, hits: [] })
     const wrapper = mount(SearchView)
     await flushPromises()
 
     const labels = wrapper.findAll('.pager-btn').map((b) => b.text())
-    // 上一页 / 1 2 3 ... 208 / 下一页
-    expect(labels).toContain('208')
+    // 上一页 / 1 2 3 ... 173 / 下一页
+    expect(labels).toContain('173')
     expect(labels).toContain('上一页')
     expect(wrapper.findAll('.pager-gap')).toHaveLength(1)
-    expect(wrapper.text()).toContain('第 1 / 208 页')
+    expect(wrapper.text()).toContain('第 1 / 173 页')
   })
 
   it('第一页时上一页禁用，最后一页时下一页禁用', async () => {
-    searchPoiMock.mockResolvedValue({ total: 30, page: 1, size: 10, hits: [] })
+    searchPoiMock.mockResolvedValue({ total: 30, page: 1, size: 12, hits: [] })
     const first = mount(SearchView)
     await flushPromises()
     const prevOnFirst = first.findAll('.pager-btn').filter((b) => b.text() === '上一页')[0]
@@ -388,7 +388,7 @@ describe('SearchView', () => {
     expect(prevOnFirst.attributes('disabled')).toBeDefined()
     expect(nextOnFirst.attributes('disabled')).toBeUndefined()
 
-    searchPoiMock.mockResolvedValue({ total: 30, page: 3, size: 10, hits: [] })
+    searchPoiMock.mockResolvedValue({ total: 30, page: 3, size: 12, hits: [] })
     const last = mount(SearchView)
     await flushPromises()
     const prevOnLast = last.findAll('.pager-btn').filter((b) => b.text() === '上一页')[0]
@@ -398,14 +398,14 @@ describe('SearchView', () => {
   })
 
   it('只有一页时不渲染页码条', async () => {
-    searchPoiMock.mockResolvedValue({ total: 3, page: 1, size: 10, hits: [hit()] })
+    searchPoiMock.mockResolvedValue({ total: 3, page: 1, size: 12, hits: [hit()] })
     const wrapper = mount(SearchView)
     await flushPromises()
     expect(wrapper.find('.pager').exists()).toBe(false)
   })
 
   it('点卡片打开详情抽屉，展示完整介绍与坐标', async () => {
-    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 10, hits: [hit()] })
+    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 12, hits: [hit()] })
     const wrapper = mount(SearchView)
     await flushPromises()
 
@@ -421,7 +421,7 @@ describe('SearchView', () => {
   })
 
   it('详情加载失败时抽屉里给出错误提示，不影响列表', async () => {
-    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 10, hits: [hit()] })
+    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 12, hits: [hit()] })
     fetchPoiDetailMock.mockRejectedValue(new Error('详情加载失败'))
     const wrapper = mount(SearchView)
     await flushPromises()
@@ -434,7 +434,7 @@ describe('SearchView', () => {
   })
 
   it('抽屉可以用关闭按钮关掉', async () => {
-    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 10, hits: [hit()] })
+    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 12, hits: [hit()] })
     const wrapper = mount(SearchView)
     await flushPromises()
 
@@ -448,7 +448,7 @@ describe('SearchView', () => {
   })
 
   it('卡片上的「去这里」不会顺带打开详情抽屉', async () => {
-    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 10, hits: [hit()] })
+    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 12, hits: [hit()] })
     const wrapper = mount(SearchView)
     await flushPromises()
 
@@ -460,7 +460,7 @@ describe('SearchView', () => {
   })
 
   it('卡片封面按名称生成稳定的渐变色和首字', async () => {
-    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 10, hits: [hit()] })
+    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 12, hits: [hit()] })
     const wrapper = mount(SearchView)
     await flushPromises()
 
@@ -473,7 +473,7 @@ describe('SearchView', () => {
     searchPoiMock.mockResolvedValue({
       total: 1,
       page: 1,
-      size: 10,
+      size: 12,
       hits: [hit({ summary: '大理大理市', city: '大理', title: '洱海' })]
     })
     const wrapper = mount(SearchView)

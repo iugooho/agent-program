@@ -63,7 +63,8 @@ const maxPrice = ref('')
 const hits = ref<SearchHit[]>([])
 const total = ref(0)
 const page = ref(1)
-const size = 10
+/** 每页条数：四列布局下 12 条正好三整行，不留空位。 */
+const size = 12
 
 const searching = ref(false)
 const errorMessage = ref('')
