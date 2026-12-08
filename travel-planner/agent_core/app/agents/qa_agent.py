@@ -14,17 +14,20 @@ from typing import Any
 
 from app.agents.common import digest, history_text
 from app.agents.tool_loop import run_tool_loop
+from app import cross_border
 from app.config import settings
 from app.llm import LLMError, chat_text
 from app.prompts import QA_SYSTEM, QA_TOOLS_SYSTEM, qa_prompt, qa_tools_prompt
 from app.tools import kg
 from app.tools.registry import (
+    ToolBudget,
     geocode_place,
     plan_bicycling_route,
     plan_driving_route,
     plan_electrobike_route,
     plan_transit_route,
     plan_walking_route,
+    web_search,
 )
 from app.utils.geo import format_location, parse_location
 
@@ -63,6 +66,19 @@ ROUTE_TOOLS = [
 
 def _wants_route(question: str) -> bool:
     return any(word in question for word in ROUTE_KEYWORDS)
+
+
+# 必须在"当下"才知道答案的问题：开放时间、票价、预约、签证政策、临时闭馆。
+# 命中才走联网检索——这类问题靠模型记忆答错得最离谱，也最容易被用户当场拆穿
+FRESH_KEYWORDS = (
+    "开放时间", "几点开", "几点关", "闭馆", "营业时间", "门票", "票价", "多少钱",
+    "预约", "需要预约", "限流", "免签", "签证", "落地签", "入境", "海关",
+    "最新", "现在", "最近", "今年", "明年", "涨价", "停运", "维修", "施工", "关闭",
+)
+
+
+def _wants_fresh(question: str) -> bool:
+    return settings.has_web_search and any(word in question for word in FRESH_KEYWORDS)
 
 
 # 问"这地方有什么"的信号词：命中才值得查一次知识库
@@ -112,19 +128,42 @@ def _history_place(messages: list[Any]) -> tuple[str, str]:
     return "", ""
 
 
-def _knowledge(question: str, messages: list[Any] | None = None) -> tuple[list[dict[str, Any]], str]:
+def _knowledge(
+    question: str,
+    messages: list[Any] | None = None,
+    focus: list[str] | None = None,
+) -> tuple[list[dict[str, Any]], str]:
     """查本地图谱里与问题地点相关的条目；返回 (条目, trace)。
 
     只做"召回 + 去重 + 裁短"，判断哪条最相关交给模型——图谱里的度只表示连接数，
     不等于"最值得去"，按度硬排会把省会节点排到第一。
 
-    问题本身没地名时（"12月去""那好玩吗"），从历史里沿用最近提到的地点，
-    否则这一轮就不查图谱，答案会飘回通用常识。
+    问题本身没地名时（"12月去""那好玩吗"），分两种情况：本轮带了话题（换了话题，
+    或只给了"国外/境外"这种范围）就按本轮的问，不再回头捞历史——历史里的地名
+    往往是上一个话题，捞出来答案就答错对象了。
+
+    Args:
+        focus: 本轮话题地点。engine 判出"话题切换"或"只给了范围"时给出。
     """
     if not _wants_knowledge(question) or not kg.available():
         return [], ""
     place, kind = _place_in(question)
     carried = ""
+    if not place and focus:
+        target = next(
+            (
+                str(item)
+                for item in focus
+                if str(item) in cross_border.COUNTRY_FACTS or str(item) in cross_border.CITY_TO_COUNTRY
+            ),
+            "",
+        )
+        if target:
+            place, kind = target, "province"
+            carried = f"[qa] 按本轮话题「{target}」查图谱"
+        else:
+            scope = "、".join(str(item) for item in focus)
+            return [], f"[qa] 本轮只给了范围「{scope}」，按通用知识作答，不套用上文地点"
     if not place and messages:
         place, kind = _history_place(messages)
         if place:
@@ -201,7 +240,11 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
             local_notes.append(f"{city.get('name')}：{note}")
     local_notes.extend((research.get("source_note") and [research.get("source_note")]) or [])
 
-    knowledge, kb_trace = _knowledge(question, state.get("messages") or [])
+    knowledge, kb_trace = _knowledge(
+        question,
+        [] if state.get("topic_shift") else (state.get("messages") or []),
+        focus=[str(x) for x in (state.get("topic_places") or [])],
+    )
     if kb_trace:
         trace.append(kb_trace)
 
@@ -210,25 +253,48 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
         "knowledge": knowledge,
         "notes": local_notes[:14],
         "history": history_text(state.get("messages") or []),
+        # 话题切换标记跟着走：prompt 里会明确"以本轮为准，旧行程只作背景"，
+        # 光靠规则屏蔽历史地名不够，模型还是会顺手把上一轮的景点带进来
+        "topic": {
+            "shifted": bool(state.get("topic_shift")),
+            "from": [str(x) for x in (state.get("topic_from") or [])],
+            "to": [str(x) for x in (state.get("topic_places") or [])],
+        },
     }
 
-    spots = _spots(draft)
+    # 换了话题，旧行程的点位就不是这一轮的起终点了：
+    # 不清掉的话，问"从东京站怎么去浅草"会拿上一条行程的坐标去算路
+    spots = [] if state.get("topic_shift") else _spots(draft)
+    # 两条工具线：路径（要有坐标点位才值得查）与联网（时效信息）。
+    # 都可能为空——都没有就走单次生成，别为了"看起来在工作"白跑一轮
+    loop_tools = []
     if _wants_route(question) and len(spots) >= 2:
+        loop_tools.extend(ROUTE_TOOLS)
+    web_on = _wants_fresh(question)
+    if web_on:
+        loop_tools.append(web_search)
+    if loop_tools:
         try:
             answer, tool_trace, tool_calls = run_tool_loop(
                 QA_TOOLS_SYSTEM,
-                qa_tools_prompt(question, {**context, "spots": spots}),
-                tools=ROUTE_TOOLS,
+                qa_tools_prompt(question, {**context, "spots": spots, "web": web_on}),
+                tools=loop_tools,
                 temperature=0.3,
                 max_tokens=1800,
                 max_rounds=3,
+                # 联网按次计费：一次问答最多 4 次工具调用，够查"开放时间 + 签证"两件事
+                budget=ToolBudget(limit=4) if web_on else None,
             )
             trace.extend(tool_trace)
-            trace.append("[qa] 已结合高德路径工具作答")
+            trace.append(
+                "[qa] 已联网检索后作答" if web_on and len(loop_tools) == 1
+                else "[qa] 已结合联网检索与路径工具作答" if web_on
+                else "[qa] 已结合高德路径工具作答"
+            )
             # tool_calls 交给 engine：由它在节点结束后统一发 tool.result，落进轨迹表
             return {"answer": answer, "trace": trace, "tool_calls": tool_calls}
         except LLMError as exc:
-            trace.append(f"[qa] 路径工具链路不可用，退回普通问答：{exc}")
+            trace.append(f"[qa] 工具链路不可用，退回普通问答：{exc}")
 
     try:
         answer = chat_text(QA_SYSTEM, qa_prompt(question, context), temperature=0.4, max_tokens=1600)

@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
 from adapter import to_itinerary
-from app import agent_logs, kg_report, memory, run_store
+from app import agent_logs, kg_report, memory, run_store, scope_guard
 from app.agents import clarify_agent
 from app.checkpoint import close_checkpointer, describe, get_checkpointer
 from app.config import settings as core_settings
@@ -280,9 +280,13 @@ def _finish(run: Run, state: dict[str, Any]) -> None:
         return
 
     intent = str(state.get("intent") or "")
-    if intent == "smalltalk" and state.get("answer"):
-        run.patch(status="answered", answer=str(state["answer"]))
-        run.emit("answer", {"text": run.answer, "source": "llm"})
+    # 问答/闲聊的回答优先于底稿：上一轮排完行程，state 里的 draft 一直留着，
+    # 先判 draft 会把这一轮"成都有什么好玩的"的答案整段丢掉，转而把上一版的
+    # 厦门行程再发一遍——用户看到的就是"问了成都，回来一份厦门"
+    if intent in ("ask", "smalltalk") and state.get("answer"):
+        reply = str(state["answer"])
+        run.patch(status="answered", answer=reply)
+        run.emit("answer", {"text": reply, "source": "llm"})
         _end(run, "answered")
         return
 
@@ -392,6 +396,18 @@ def _resume_work(run: Run, answers: dict[str, Any]) -> None:
     if run.user_id:
         engine.user_id = run.user_id
     run.emit("run.start", {"thread_id": run.thread_id, "intent": "resume", "query": str(answers.get("text") or "")})
+
+    # 追问卡里回一句"不知道"就把答案拼进需求再解析，等于白问一遍。
+    # 这里直接给一句"该填什么"，而且不消耗 interrupt——图还停在原地，
+    # 用户下一句填正经了照样能续上
+    text = str(answers.get("text") or "")
+    if scope_guard.useless_answer(text):
+        reply = scope_guard.clarify_reply()
+        run.patch(status="answered", answer=reply)
+        run.emit("answer", {"text": reply, "source": "guard"})
+        _end(run, "answered")
+        return
+
     agent_logs.bind(run.run_id, run.thread_id, "resume")
     agent_logs.run_start(run.run_id, run.thread_id, run.user_id, "resume", str(answers.get("text") or ""))
     try:

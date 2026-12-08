@@ -52,6 +52,17 @@ class TripState(TypedDict, total=False):
     # 澄清轮次：interrupt 挂起/恢复用，问满 2 轮就按默认值往下走
     clarify_round: int
 
+    # 话题切换：这一轮说的地点与上一轮完全不搭时由 engine 打标。
+    # intake 据此不把历史里的旧目的地写进需求，qa 据此不按上文地点查图谱
+    topic_shift: bool
+    topic_places: list[str]
+    topic_from: list[str]
+    topic_note: str
+
+    # 与旅行无关的输入：intake 用模型判出"这句不是在说旅行"时置真，
+    # supervisor 见到就直接收尾，别拿着空需求去追问天数人数
+    off_topic: bool
+
     # 工具调用载荷：节点跑完工具循环后带出来，engine 拿到 update 后补发 tool.result 事件。
     # 必须在这里声明，否则 LangGraph 会把未声明的键丢在节点返回值里，轨迹事件就发不出去。
     tool_calls: Annotated[list[dict[str, Any]], operator.add]

@@ -28,6 +28,16 @@ def supervisor_node(state: dict[str, Any]) -> dict[str, Any]:
             "trace": [f"[supervisor] {reason}"],
         }
 
+    # intake 用模型判出"这句不是在说旅行"（长句吐槽、改简历这类规则拦不住的）：
+    # 已经给了引导话术，直接收尾。不然没有需求会再走一遍 intake，绕成死循环
+    if state.get("off_topic"):
+        reason = "与旅行无关，已给引导话术，结束本轮"
+        return {
+            "next_agent": END,
+            "route_reason": reason,
+            "trace": [f"[supervisor] {reason}"],
+        }
+
     if intent == "ask":
         if state.get("answer"):
             next_agent, reason = END, "问答已作答，结束本轮"

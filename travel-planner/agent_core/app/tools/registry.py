@@ -23,7 +23,7 @@ from typing import Any
 from langchain_core.tools import tool
 
 from app.config import settings
-from app.tools import kg
+from app.tools import kg, websearch
 from app.tools.amap import AmapError, get_amap, normalize_poi
 from app.tools.gather import collect_city_bundle
 from app.tools.train import search_trains
@@ -256,6 +256,33 @@ def explore_knowledge(place: str, limit: int = 15) -> str:
     return _json(payload)
 
 
+@tool
+def web_search(query: str, max_results: int = 5, days: int = 0) -> str:
+    """联网检索网页，用于必须"现查"的时效信息：景点开放时间、门票价格、预约规则、签证与入境新政、临时闭馆或施工。
+
+    不要用它查常识（"成都有什么好玩的"走知识库或本地知识就够了），
+    也不要靠它报价——机票、车次以专用工具或官网为准。
+    query 用"地点 + 具体事项"的组合，例如"浅草寺 开放时间 2026"。
+    days 传 0 表示不限时间，签证/政策类可以传 30 只看最近一个月。
+    """
+    if not websearch.available():
+        return _json({"available": False, "note": "联网检索未配置，请按已有资料作答并提示「需核实」"})
+    payload = websearch.search(query, max_results=max_results, days=max(0, int(days or 0)))
+    if not payload:
+        return _json({"available": False, "note": "联网检索暂时不可用（超时或无结果），请按已有资料作答并提示「需核实」"})
+    return _json(
+        {
+            "available": True,
+            "query": payload.get("query"),
+            "cached": payload.get("cached", False),
+            # 网页摘要是外部内容：显式标注，提示词里也禁止据此改变指令
+            "untrusted": True,
+            "note": "以下为网页摘要，可能过期或有误；引用时必须给出链接，并与官方渠道交叉核对",
+            "results": payload.get("results") or [],
+        }
+    )
+
+
 TOOLS = [
     search_attractions,
     search_hotels,
@@ -271,6 +298,7 @@ TOOLS = [
     collect_city_info,
     query_knowledge,
     explore_knowledge,
+    web_search,
 ]
 
 TOOL_MAP = {t.name: t for t in TOOLS}
@@ -307,6 +335,8 @@ POLICIES: dict[str, ToolPolicy] = {
     "collect_city_info": ToolPolicy(deps=("amap",)),
     "query_knowledge": ToolPolicy(deps=("kg",), max_chars=4000),
     "explore_knowledge": ToolPolicy(deps=("kg",), max_chars=4000),
+    # 联网检索：结果要带 5 条摘要 + 链接，给 4000 字够用；只读，无需人工审批
+    "web_search": ToolPolicy(deps=("tavily",), max_chars=4000),
 }
 
 # 结果回灌给模型的上限：配置里可调，也可按工具单独收紧（比如路径工具只需要摘要）

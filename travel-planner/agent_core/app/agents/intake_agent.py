@@ -5,11 +5,11 @@ from __future__ import annotations
 import re
 from typing import Any
 
-from app import cross_border, memory
+from app import cross_border, memory, scope_guard
 from app.config import settings
 from app.llm import LLMError, chat_json
 from app.prompts import INTAKE_SYSTEM, intake_prompt
-from app.schemas import default_requirements, normalize_requirements
+from app.schemas import DAYS_MAX, default_requirements, normalize_requirements
 from app.utils.location import current_city
 
 CN_NUM = {"一": 1, "二": 2, "两": 2, "三": 3, "四": 4, "五": 5, "六": 6, "七": 7, "八": 8, "九": 9, "十": 10}
@@ -159,6 +159,13 @@ def _expand_province(req: dict[str, Any]) -> dict[str, Any]:
     return req
 
 
+def _int_or_zero(value: Any) -> int:
+    try:
+        return int(float(str(value).strip()))
+    except (TypeError, ValueError):
+        return 0
+
+
 def _people_stated(query: str) -> bool:
     """问句里有没有把人数说清楚。人数决定预算口径，不能默认按 2 人算。"""
     return bool(re.search(
@@ -198,7 +205,11 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
     try:
         raw = chat_json(
             INTAKE_SYSTEM,
-            intake_prompt(query, _history_text(messages[:-1] if messages else [])),
+            intake_prompt(
+                query,
+                _history_text(messages[:-1] if messages else []),
+                str(state.get("topic_note") or ""),
+            ),
             temperature=0.1,
             max_tokens=1200,
         )
@@ -208,6 +219,19 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
         degraded_reason = f"LLM 解析不可用，需求按规则兜底：{exc}"
         trace.append(f"[intake] {degraded_reason}")
 
+    # 模型自己判出"这句不是在说旅行"：给一句引导话术就收尾。
+    # 规则守卫只拦得住短句和明显跑题的词，十几字的吐槽（"我今天被领导安排了一堆活不想干了"）
+    # 只有模型读得出来；继续解析只会被追问天数人数。
+    if raw.get("is_travel_request") is False:
+        reply = scope_guard.off_topic_reply(has_trip=bool(state.get("draft")))
+        return {
+            "requirements": None,
+            "missing_info": [],
+            "answer": reply,
+            "off_topic": True,
+            "trace": [f"[intake] 模型判定与旅行无关，按引导话术收尾：{query[:40]}"],
+        }
+
     # 合并规则兜底里模型漏掉的硬信息
     if not raw.get("destinations"):
         raw["destinations"] = _heuristic_parse(query).get("destinations", [])
@@ -216,6 +240,21 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
 
     req = normalize_requirements(raw, base=None if state.get("intent") == "plan" else state.get("requirements"))
     req = _expand_province(req)
+
+    # 话题切换：换了个地方重排时，把"上一版作废"写进使用说明，
+    # 否则用户会以为新行程是旧行程改出来的
+    topic_note = str(state.get("topic_note") or "").strip()
+    if topic_note:
+        req["notes"] = (str(req.get("notes") or "") + "；" + topic_note).strip("；")
+        trace.append(f"[intake] {topic_note}")
+
+    # 天数上限：超长输入（30 天、"玩一个月"）不硬排，截到 DAYS_MAX 并如实说明，
+    # 静默截断会让用户以为行程单漏了日子。
+    asked_days = _int_or_zero(raw.get("days"))
+    if asked_days > DAYS_MAX:
+        note = f"用户提出 {asked_days} 天，超过 {DAYS_MAX} 天上限，已按 {DAYS_MAX} 天排程"
+        req["notes"] = (str(req.get("notes") or "") + "；" + note).strip("；")
+        trace.append(f"[intake] 天数 {asked_days} 天超上限，收敛到 {DAYS_MAX} 天")
 
     # 长期记忆：首轮规划时，用户这一轮没提的维度用历史偏好补上。
     # 只补不覆盖——他说"这次要特种兵"，上次记的"轻松"就该让位。

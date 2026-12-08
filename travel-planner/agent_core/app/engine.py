@@ -15,7 +15,7 @@ from langchain_core.messages import AIMessage, HumanMessage
 from rich.console import Console
 from rich.text import Text
 
-from app import agent_logs, memory
+from app import agent_logs, memory, scope_guard
 from app.agents.common import history_text
 from app.checkpoint import get_checkpointer
 from app.config import settings
@@ -382,13 +382,64 @@ class TripPlannerEngine:
         if not text:
             return self.snapshot()
 
-        # 闲聊/身份提问：直接回复，不进图、不写状态，避免污染行程
-        # 例外是"接话"（"12月去"这种）：闲聊分支看不到上文，会把刚聊过的目的地弄丢，
-        # 这类要进问答，让它带着历史去答，而不是反问"想去哪儿"
-        if intent == "auto" and looks_like_smalltalk(text) and not self._is_elliptical_followup(text):
-            return self._smalltalk(text)
-
         state = self.snapshot()
+
+        # 范围守卫：先判"这句话跟旅行有没有关系""是不是换了话题"。
+        # 放在闲聊判断之前——"去厕所"这种三字句会被 looks_like_smalltalk 的短句兜底
+        # 当成闲聊交给模型，模型很容易顺着玩笑往下接；这里用固定话术把它挡回旅行范围。
+        verdict = scope_guard.inspect(
+            text,
+            topic=self._current_topic(state),
+            has_context=bool(state.get("draft") or state.get("requirements")),
+            delegating=bool(_SMALLTALK_RE.search(text)),
+        )
+        if verdict["kind"] == "off_topic":
+            # 显式 intent（前端写死 plan/adjust/ask）也照样拦：
+            # 否则"去厕所"配上一个 intent=plan 就能一路排下去
+            # "今天好累啊"这种：判出来确实没旅行信息，但它是情绪话，
+            # 交给小风接一句比甩固定话术自然
+            if intent == "auto" and scope_guard.emotional(text):
+                return self._smalltalk(text)
+            return self._guard_reply(text, verdict)
+
+        # 话题切换：这一轮说的地方和上一轮完全不搭（前面聊台湾，这句问国外）。
+        # 不能沿用上文，否则答案对象就错了；要排新行程也不能在旧底稿上改。
+        topic_payload: dict[str, Any] = {}
+        if intent == "auto" and verdict["kind"] == "shift":
+            if (self._looks_like_adjust(text) or verdict.get("add_on")) and not verdict["answer_only"]:
+                # "改成日本"是改这一版行程；"顺便去趟成都吧"是往现有行程里加一站。
+                # 两种都交给 adjust，否则会走成"换话题重排"，把原行程整段丢掉
+                intent = "adjust"
+            else:
+                intent = "plan" if self._wants_plan(text) and not verdict["answer_only"] else "ask"
+                topic_payload = {
+                    "topic_shift": True,
+                    "topic_places": list(verdict["places"]),
+                    "topic_from": list(verdict["topic"]),
+                    "topic_note": (
+                        f"用户把话题从「{'、'.join(verdict['topic'])}」转到了"
+                        f"「{'、'.join(verdict['places'])}」，上一轮的地点与行程不再沿用。"
+                    ),
+                }
+        elif intent == "auto" and verdict["scope_only"]:
+            # "国外有什么好玩的"：只给了范围没给国家，按问答直接答，
+            # 进规划只会被追问"去哪个国家/几天/几人"
+            intent = "ask"
+            if verdict["places"]:
+                topic_payload = {"topic_places": list(verdict["places"])}
+        elif (
+            intent == "auto"
+            and verdict["kind"] == "ok"
+            # 守卫已经判出这是"问一句"（"有什么好玩的"），别被闲聊的短句兜底抢走：
+            # 那句话交给小风只会换来一句"想去哪儿"，用户问的东西一个字都没答
+            and not verdict["answer_only"]
+            and looks_like_smalltalk(text)
+            and not self._is_elliptical_followup(text)
+        ):
+            # 闲聊/身份提问：直接回复，不进图、不写状态，避免污染行程
+            # 例外是"接话"（"12月去"这种）：闲聊分支看不到上文，会把刚聊过的目的地弄丢，
+            # 这类要进问答，让它带着历史去答，而不是反问"想去哪儿"
+            return self._smalltalk(text)
 
         if intent == "auto":
             if self._is_elliptical_followup(text):
@@ -399,7 +450,7 @@ class TripPlannerEngine:
             elif not state.get("draft"):
                 # 还没有底稿也不能一律当规划：一句"成都天气怎么样"会被逼着报天数人数，
                 # 所以先看是不是一个"只要答案"的问题
-                intent = "ask" if looks_like_consult(text) else "plan"
+                intent = "ask" if (looks_like_consult(text) or verdict["answer_only"]) else "plan"
             elif self._looks_like_adjust(text):
                 intent = "adjust"
             elif self._looks_like_question(text):
@@ -416,6 +467,15 @@ class TripPlannerEngine:
             # 会把用户这次的正常指令也当成"上次挂了"直接终止
             "error": "",
             "error_agent": "",
+            # 话题标记只对当轮有效：不清掉的话，上一轮切过话题，这一轮的
+            # 问答还会按"话题已切换"去屏蔽历史，答着答着就断了上文
+            "topic_shift": False,
+            "topic_places": [],
+            "topic_from": [],
+            "topic_note": "",
+            # 上一轮的"与旅行无关"标记不能留到这一轮：否则 supervisor 一进图就收尾
+            "off_topic": False,
+            **topic_payload,
         }
 
         if intent == "plan":
@@ -529,6 +589,41 @@ class TripPlannerEngine:
                 "answer": static,
                 "trace": [f"[小风] 大模型不可用，用预置话术：{exc}"],
             }
+
+    def _current_topic(self, state: dict[str, Any]) -> list[str]:
+        """这一轮之前，对话的落脚点在哪。
+
+        有需求看目的地；只有问答记录时从最近几轮用户的话里捞地名——
+        "前面说台湾，后面问国外"要能判出这是换了话题，光看 requirements 是空的。
+        """
+        req = state.get("requirements") or {}
+        topic = [str(x) for x in (req.get("destinations") or []) if str(x).strip()]
+        if topic:
+            return topic
+        return scope_guard.last_place(state.get("messages") or [])
+
+    @staticmethod
+    def _wants_plan(text: str) -> bool:
+        """换了话题之后，这句是想"排一版"还是只想"问一句"。"""
+        t = text or ""
+        if re.search(r"[一二两三四五六七八九十\d]+\s*(?:个)?\s*(?:天|日|晚)", t):
+            return True
+        if re.search(r"\d+\s*个?\s*人|[一二两三四五六七八九十]\s*(?:个)?\s*人", t):
+            return True
+        if "预算" in t or "人均" in t:
+            return True
+        return bool(re.search(r"行程|攻略|规划|安排|帮我排|计划", t))
+
+    def _guard_reply(self, text: str, verdict: dict[str, Any]) -> dict[str, Any]:
+        """与旅行无关/读不出意图的输入：固定话术，不进图，也不动已有行程。"""
+        reply = scope_guard.off_topic_reply(has_trip=bool(self.snapshot().get("draft")))
+        self._remember_exchange(text, reply)
+        return {
+            # 外壳按 smalltalk 处理成 answered：这类回复同样是一句话答完、没有行程产出
+            "intent": "smalltalk",
+            "answer": reply,
+            "trace": [f"[guard] 与旅行无关或无法识别，按话术引导（{verdict.get('reason') or '—'}）"],
+        }
 
     def ask(self, question: str) -> dict[str, Any]:
         return self.chat(question, intent="ask")

@@ -12,6 +12,7 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import urllib.error
 import urllib.request
@@ -19,6 +20,18 @@ from typing import Any
 
 _DEFAULT_BASE = "http://127.0.0.1:8080"
 _TIMEOUT = 20.0
+
+log = logging.getLogger(__name__)
+# 桥不可达时每次请求都会失败，一分钟几十条 warning 谁都不看；
+# 同一个工具同一种失败只喊一次，足够让人发现"端口配错了"
+_WARNED: set[tuple[str, str]] = set()
+
+
+def _warn_once(key: tuple[str, str], msg: str, *args: Any) -> None:
+    if key in _WARNED:
+        return
+    _WARNED.add(key)
+    log.warning(msg, *args)
 
 
 def base_url() -> str:
@@ -67,10 +80,25 @@ def call_tool(name: str, args: dict[str, Any], timeout: float = _TIMEOUT) -> dic
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             payload = json.loads(response.read().decode("utf-8"))
-    except (urllib.error.URLError, TimeoutError, ValueError, OSError):
-        # 桥挂了不等于活干不了：交给本地直连
+    except (urllib.error.URLError, TimeoutError, ValueError, OSError) as exc:
+        # 桥挂了不等于活干不了：交给本地直连。但必须喊一声——
+        # 端口配错时所有知识库调用都会静默变空，日志里只剩"无相关条目"
+        _warn_once(
+            (name, "unreachable"),
+            "工具桥不可达：%s -> %s（%s）；后续同类失败不再提示，请检查 APP_AGENT_JAVA_BASE_URL",
+            name,
+            base_url(),
+            exc,
+        )
         return None
     if not isinstance(payload, dict) or payload.get("code") != 0:
+        _warn_once(
+            (name, "code"),
+            "工具桥返回非 0：%s code=%s message=%s",
+            name,
+            (payload or {}).get("code") if isinstance(payload, dict) else "?",
+            (payload or {}).get("message") if isinstance(payload, dict) else payload,
+        )
         return None
     data = payload.get("data")
     return data if isinstance(data, dict) else None

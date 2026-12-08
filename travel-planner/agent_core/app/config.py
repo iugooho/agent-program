@@ -39,6 +39,10 @@ class Settings:
     feizhu_base_url: str = os.getenv("FEIZHU_BASE_URL", "")
     # 极速数据 火车票（阿里云市场，AppCode 鉴权）
     jisu_train_appcode: str = os.getenv("JISU_TRAIN_APPCODE", "")
+    # 联网检索（Tavily）：只补"时效类"信息——开放时间、票价、签证、临时闭馆。
+    # 不配就整条链路降级成"按通用知识作答"，规划主干不依赖它
+    tavily_key: str = os.getenv("TAVILY_API_KEY", "")
+    tavily_max_results: int = int(os.getenv("TAVILY_MAX_RESULTS", "5"))
     # 内网令牌：Java 后端用 X-Internal-Token 调本服务，两边必须一致
     # 变量名与后端的 APP_AGENT_INTERNAL_TOKEN 对齐，部署时只配一处即可
     agent_internal_token: str = os.getenv("APP_AGENT_INTERNAL_TOKEN", "dev-internal-token")
@@ -101,6 +105,10 @@ class Settings:
     @property
     def has_train_api(self) -> bool:
         return bool(self.jisu_train_appcode and len(self.jisu_train_appcode) >= 10)
+
+    @property
+    def has_web_search(self) -> bool:
+        return bool(self.tavily_key and self.tavily_key.startswith("tvly-"))
 
 
 settings = Settings()

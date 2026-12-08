@@ -5,7 +5,9 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from app import scope_guard
 from app.agents.common import names_in_draft
+from app.config import settings
 from app.llm import LLMError, chat_json
 from app.prompts import ADJUST_SYSTEM, adjust_prompt
 from app.schemas import normalize_requirements
@@ -97,6 +99,13 @@ def _city_of_day(draft: dict[str, Any], day: int) -> str:
 
 def _heuristic_ops(instruction: str, draft: dict[str, Any]) -> dict[str, Any]:
     ops: dict[str, Any] = {"requirements_patch": {}, "add_requests": [], "remove_pois": [], "new_destinations": []}
+
+    # "顺便去趟成都吧"：模型不可用时也要认得出这是加一站。
+    # 只认具体城市——说"去四川"时猜是哪座城市容易猜错，宁可不加
+    if scope_guard.add_on(instruction):
+        for name in scope_guard.places_in(instruction):
+            if name not in settings.provinces and name not in ops["new_destinations"]:
+                ops["new_destinations"].append(name)
 
     add_days = re.search(r"(?:加|增加|多住|多玩)\s*([一二两三四五\d])\s*天", instruction)
     if add_days:
