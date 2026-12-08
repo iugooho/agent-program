@@ -558,7 +558,7 @@ describe('SearchView', () => {
     await wrapper.get('input[placeholder]').setValue('火锅')
     await clickSearch(wrapper)
 
-    expect(trackSearchMock).toHaveBeenCalledWith('火锅', 'attraction')
+    expect(trackSearchMock).toHaveBeenCalledWith('火锅')
   })
 
   it('切 Tab 记录品类偏好，翻页不重复记检索词', async () => {

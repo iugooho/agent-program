@@ -84,30 +84,19 @@ export function trackPageView(pageKey: string, pageName: string): void {
  * targetId 存检索词，targetType 用 KEYWORD，画像里就会长出一条「关键词」类兴趣。</p>
  *
  * @param keyword 用户提交的检索词
- * @param category 当时的类别（attraction / restaurant / hotel / all）
  */
-export function trackSearch(keyword: string, category: string): void {
+export function trackSearch(keyword: string): void {
   const term = keyword.trim().slice(0, 60)
   if (!term) {
     return
   }
-  // 类别放在 targetName，画像页面能直接看到「搜火锅（餐厅）」
+  // targetName 直接存检索词：画像页展示「成都 火锅 · 关键词」比展示类别更有信息量
   track({
     type: 'SEARCH',
     targetType: 'KEYWORD',
     targetId: term,
-    targetName: categoryLabel(category)
+    targetName: term
   })
-}
-
-function categoryLabel(category: string): string {
-  const labels: Record<string, string> = {
-    attraction: '景点',
-    restaurant: '餐厅',
-    hotel: '酒店',
-    all: '全部'
-  }
-  return labels[category] ?? category
 }
 
 /** 安装全局冲刷钩子，应用启动时调用一次即可。 */

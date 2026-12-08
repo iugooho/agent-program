@@ -147,14 +147,17 @@ app:
     dwell-max-minutes: ${APP_PORTRAIT_DWELL_MAX_MINUTES:10}
     # 兴趣得分半衰期：14 天前的行为权重减半。
     half-life-days: ${APP_PORTRAIT_HALF_LIFE_DAYS:14}
-    top-tags: ${APP_PORTRAIT_TOP_TAGS:5}
+    top-tags: ${APP_PORTRAIT_TOP_TAGS:8}
     feature-limit: ${APP_PORTRAIT_FEATURE_LIMIT:50}
     recent-event-limit: ${APP_PORTRAIT_RECENT_EVENT_LIMIT:20}
     cache-ttl: ${APP_PORTRAIT_CACHE_TTL:10s}
   travel:
     amap:
       base-url: ${AMAP_BASE_URL:https://restapi.amap.com}
+      # Web 服务 key：服务端代理 POI 搜索/详情用
       api-key: ${AMAP_API_KEY:}
+      # Web 端(JS API) key：浏览器加载高德动态地图用，与 Web 服务 key 平台不同、不可混用
+      js-key: ${AMAP_JS_KEY:${AMAP_API_KEY:}}
   cors:
     # 前端独立部署时把正式域名加进来，多个用逗号分隔
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174}

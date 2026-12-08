@@ -542,7 +542,7 @@ async function runSearch(targetPage = 1): Promise<void> {
     // 采集点：检索词。只在第一页且有关键词时记，翻页不重复记同一次搜索
     const trimmed = keyword.value.trim()
     if (targetPage === 1 && trimmed) {
-      trackSearch(trimmed, activeTab.value)
+      trackSearch(trimmed)
     }
     if (total.value === 0 && keyword.value.trim()) {
       await detectCorrection(keyword.value.trim())
