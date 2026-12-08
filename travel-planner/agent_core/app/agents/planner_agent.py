@@ -9,12 +9,13 @@ import re
 from collections import Counter
 from typing import Any
 
+from app.agents import style_profile
 from app.config import settings
 from app.llm import LLMError, chat_json
 from app.prompts import PLANNER_SYSTEM, planner_prompt
 from app.schemas import Itinerary, normalize_requirements, trip_dates
 from app.tools import local_route
-from app.tools.food import brand_of, choose_meals
+from app.tools.food import SPICY_MARKERS, brand_of, choose_meals
 from app.tools.hotel import choose_hotel
 from app.tools.route import build_day_activities, clock, day_intensity, local_leg
 from app.utils.geo import haversine_km, nearest_neighbor_order, parse_location
@@ -24,6 +25,11 @@ from app.utils.text import short_city as city_short
 def _style(req: dict[str, Any]) -> dict[str, Any]:
     style = settings.styles.get(req.get("travel_type", "")) or settings.styles.get("_default") or {}
     return style
+
+
+def _profile(req: dict[str, Any]) -> dict[str, Any]:
+    """风格硬约束：点位数、单日跨度、住宿与餐标、必避与优选。见 style_profile。"""
+    return style_profile.profile(req)
 
 
 # ------------------------------------------------------------------ 日程框架
@@ -131,7 +137,7 @@ CROWD_NAME_HINTS = ("红龙井", "人民路", "护国路", "洋人街", "酒吧�
 MEAL_WALK_MINUTES = 10  # 上个活动结束到坐下吃饭的缓冲
 MEAL_MIN_MINUTES = 30  # 压到 30 分钟以下的"午餐"不叫午餐，宁可不插
 RETURN_DAY_MAX_MINUTES = 120  # 返程日白天逛点上限，剩下时间留给退房/取行李/赶车
-PACE_MAX_MINUTES = {"轻松": 330, "适中": 420, "紧凑": 540}  # 单日逛点累计时长上限
+# 单日逛点累计时长上限不再按节奏写死，改由 style_profile 的 span_max × 0.7 推出（见 _trim_by_pace）
 DISTRICT_KM = 20.0  # 单日点与"离住处最近那个点"的距离上限，超过就是跨片区折返
 DINNER_BACKTRACK_MIN = 35  # 晚餐锚点回住处的车程超过这个值，就原地吃再返程，不"先回城再吃饭"
 STAY_SAME_KM = 8.0  # 次日先玩的点在住处 8 公里内就接着住，不为几公里搬一次行李
@@ -455,8 +461,12 @@ def fallback_assignment(
     req: dict[str, Any], research: dict[str, Any], day_plan: list[dict[str, Any]]
 ) -> dict[str, Any]:
     """模型失败时的确定性排程：高分景点均分到每天。"""
-    style = _style(req)
-    per_day = int(style.get("pois_per_day", 4))
+    prof = _profile(req)
+    per_day = max(1, int(prof["sights_max"]))
+
+    def text_of(poi: dict[str, Any]) -> str:
+        return str(poi.get("name") or "") + str(poi.get("type") or "") + str(poi.get("tag") or "")
+
     used: set[str] = set()
     by_name = {c["name"]: c for c in research.get("cities", [])}
     days: list[dict[str, Any]] = []
@@ -465,7 +475,18 @@ def fallback_assignment(
         city = by_name.get(frame["city"]) or {}
         center = city.get("center")
         attrs = [p for p in city.get("attractions", []) if p.get("id") not in used]
-        attrs.sort(key=lambda p: p.get("score", 0), reverse=True)
+        # 风格必避项先剔掉，同城还够两个就按剔完的排；不够就留着，后面质检会标出来
+        compliant = [p for p in attrs if not style_profile.hit_words(text_of(p), prof["avoid"])]
+        if len(compliant) >= 2:
+            attrs = compliant
+        # 优选项（亲子要乐园/博物馆、摄影要机位）在同分区间里往前排
+        attrs.sort(
+            key=lambda p: (
+                1 if style_profile.hit_words(text_of(p), prof["want"]) else 0,
+                p.get("score", 0),
+            ),
+            reverse=True,
+        )
 
         # 优先市中心 45 km 内，避免把远郊景区塞进市区一日游
         near = [p for p in attrs if haversine_km(center, p.get("location")) <= 45]
@@ -515,6 +536,63 @@ def fallback_assignment(
     }
 
 
+def _swap_offstyle(
+    groups: dict[str, list[dict[str, Any]]],
+    city: dict[str, Any],
+    prof: dict[str, Any],
+    used_attrs: set[str],
+    used_names: set[str],
+) -> dict[str, list[dict[str, Any]]]:
+    """把与风格相冲的点换成同城合规候选；换不到就挂一条提醒。
+
+    不做硬删：删掉一天的动线会塌，而且"带孩子坐一段索道观景"到底能不能接受，
+    该由用户拍板。能换就换，换不了如实标注，别假装没排过。
+    """
+    avoid = prof.get("avoid") or ()
+    want = prof.get("want") or ()
+
+    def text_of(poi: dict[str, Any]) -> str:
+        return str(poi.get("name") or "") + str(poi.get("type") or "") + str(poi.get("tag") or "")
+
+    spare = [
+        p
+        for p in (city.get("attractions") or [])
+        if p.get("id") not in used_attrs
+        and not _near_duplicate(str(p.get("name") or ""), used_names)
+        and not style_profile.hit_words(text_of(p), avoid)
+    ]
+    spare.sort(
+        key=lambda p: (1 if style_profile.hit_words(text_of(p), want) else 0, p.get("score", 0)),
+        reverse=True,
+    )
+
+    for key in ("上午", "下午", "晚上"):
+        for idx, poi in enumerate(list(groups.get(key) or [])):
+            word = style_profile.hit_words(text_of(poi), avoid)
+            if not word or not spare:
+                continue
+            anchor = parse_location(poi.get("location"))
+            near = (
+                [p for p in spare if haversine_km(anchor, parse_location(p.get("location"))) <= 20]
+                if anchor
+                else []
+            )
+            pick = (near or spare)[0]
+            spare.remove(pick)
+            used_attrs.add(pick.get("id", ""))
+            used_names.add(str(pick.get("name") or ""))
+            groups[key][idx] = pick
+        for poi in groups.get(key) or []:
+            word = style_profile.hit_words(text_of(poi), avoid)
+            if word:
+                warnings = list(poi.get("schedule_warnings") or [])
+                note = f"与「{prof.get('travel_type')}」风格相冲：{word}"
+                if note not in warnings:
+                    warnings.append(note)
+                    poi["schedule_warnings"] = warnings
+    return groups
+
+
 # ------------------------------------------------------------------ 落地成行程
 def materialize(
     req: dict[str, Any],
@@ -523,6 +601,7 @@ def materialize(
     day_plan: list[dict[str, Any]],
 ) -> dict[str, Any]:
     style = _style(req)
+    prof = _profile(req)
     people = int(req.get("people") or 2)
     pace = req.get("pace") or "适中"
     travel_type = req.get("travel_type") or "自由行"
@@ -574,7 +653,7 @@ def materialize(
         if not any(groups.values()) and not locked_day:
             spare = [p for p in city.get("attractions", []) if p["id"] not in used_attrs]
             spare.sort(key=lambda p: p.get("score", 0), reverse=True)
-            fill = spare[: max(1, int(style.get("pois_per_day", 4)))]
+            fill = spare[: max(1, int(prof["sights_max"]))]
             used_attrs.update(p["id"] for p in fill)
             groups["上午"] = fill[:1]
             groups["下午"] = fill[1:3]
@@ -602,9 +681,9 @@ def materialize(
             str(p.get("name") or "") for g in groups.values() for p in g if p.get("name")
         )
 
-        # 按节奏控量：轻松每天 2 个、适中 3 个、紧凑 4 个；抵达日清空上午
-        pace_cap = {"轻松": 2, "适中": 3, "紧凑": 4}.get(pace, 4)
-        day_cap = min(pace_cap, int(style.get("pois_per_day") or 4))
+        # 按风格控量：上限由 style_profile 一处给出（风格点数 × 节奏点数 × 配置点数取最小），
+        # 不再让"轻松"和"亲子"各自算一套，也不会出现两处口径打架
+        day_cap = max(1, int(prof["sights_max"]))
         if is_last_day:
             # 返程日：只留住处附近的一个轻活动，要留退房/取行李/赶飞机的时间。
             # 直线 12 km 挡住远郊；再按距离取最近的一个——归近了，但环海东岸这种
@@ -646,6 +725,10 @@ def materialize(
 
         # 同一地点多个 POI（如"滇池"与"海埂公园"同址）只留一个
         groups = _dedupe_close(groups)
+        # 与风格相冲的点位（亲子被排了索道、徒步被排了演出）：同城还有合规候选就换掉，
+        # 换不到就挂一条提醒，质检会升级成 P1 并在行程单上写明
+        if prof["avoid"] and not locked_day:
+            groups = _swap_offstyle(groups, city, prof, used_attrs, used_names)
         # 返程日兜底补点：只补住处 8 km 内的轻活动（远的热门景区塞进来就是拖着行李绕湖）。
         # 一个景点都没有的话，质检会同时判"白天没安排"和"餐饮无法落地"两头不讨好。
         if not any(groups.values()) and not locked_day:
@@ -796,7 +879,7 @@ def materialize(
                     route_notes.append(f"返程日与前一天重复，未再排：{'、'.join(repeated[:2])}")
             activities, trimmed = _trim_return_day(activities)
         else:
-            activities, trimmed = _trim_by_pace(activities, pace)
+            activities, trimmed = _trim_by_pace(activities, prof)
         if trimmed:
             route_notes.append(f"按节奏留白，未安排：{'、'.join(trimmed[:3])}")
 
@@ -1076,6 +1159,15 @@ def materialize(
 
     # 供渲染使用的附加字段
     data["destination_names"] = [c.get("name") for c in research.get("cities", [])]
+    # 把这次执行的风格口径带进成稿：行程单要写明"按亲子风格排：每天≤2 个点、住宿 ¥380-800"
+    data["style"] = {
+        "label": prof["label"],
+        "sights_max": prof["sights_max"],
+        "span_max": prof["span_max"],
+        "hotel_band": prof["hotel_band"],
+        "meal_band": prof["meal_band"],
+        "rules": prof["rules"],
+    }
     data["data_quality"] = {
         "attractions": len(attr_map),
         "with_ticket": sum(1 for p in attr_map.values() if p.get("ticket") not in (None, "")),
@@ -1091,6 +1183,7 @@ def materialize(
         validated["budget_fit"] = data["budget_fit"]
         validated["destination_names"] = data["destination_names"]
         validated["data_quality"] = data["data_quality"]
+        validated["style"] = data["style"]
         return validated
     except Exception:
         return data
@@ -1453,6 +1546,11 @@ def _resolve_hotel(
     cap = float(req.get("_hotel_cap") or 0)
     if candidate and cap and _hotel_price(candidate) > cap:
         candidate = None  # 模型挑的酒店超了预算上限，按上限换一家
+    # 风格下限：亲子/情侣/家庭/高端/摄影这类风格不接受明显低档房源。
+    # 只有上限没有下限时，"高端"会被 ¥150 的青旅拿走（价格分只扣 4 分，评分高一点就翻盘）
+    floor = float(_profile(req).get("hotel_floor") or 0)
+    if candidate and floor and 0 < _hotel_price(candidate) < floor:
+        candidate = None
     cand_pt = parse_location((candidate or {}).get("location"))
     # 模型挑的酒店只在它贴着锚点时才采纳，否则等于把"靠近次日动线"让位给模型的口味
     if (
@@ -1462,7 +1560,12 @@ def _resolve_hotel(
     ):
         picked = dict(candidate)
     else:
-        picked = choose_hotel(_hotels_within(city, cap), base, req)
+        pool = _hotels_within(city, cap)
+        if floor:
+            # 先剔掉低于风格下限的房源；剔完一家不剩就退回原池子（总比没得住强）
+            decent = [h for h in pool if not _hotel_price(h) or _hotel_price(h) >= floor]
+            pool = decent or pool
+        picked = choose_hotel(pool, base, req)
 
     if not picked:
         band = _style(req).get("hotel_band") or [300, 600]
@@ -1555,10 +1658,12 @@ def _build_meals(
             dinner_backtrack_km = back_km
             dinner_backtrack_min = back_min
 
-    budget_range = _style(req).get("meal_budget") or [60, 110]
-    max_avg = float(budget_range[1] or 110) * 1.5
-    affordable = [f for f in (city.get("foods") or []) if float(f.get("cost") or 0) <= max_avg]
-    food_pool = affordable if len(affordable) >= 4 else (city.get("foods") or [])
+    # 餐标按风格硬卡上限：原来留了 1.5 倍松动，"亲子 ¥50-100"实际会选到人均 ¥165 的店
+    prof = _profile(req)
+    budget_range = prof["meal_band"]
+    max_avg = float(budget_range[1] or 110)
+    within_band = [f for f in (city.get("foods") or []) if float(f.get("cost") or 0) <= max_avg]
+    food_pool = within_band if len(within_band) >= 4 else (city.get("foods") or [])
 
     picked: list[dict[str, Any] | None] = [None, None]
     for idx, (slot, key, anchor_pt) in enumerate(
@@ -1582,12 +1687,13 @@ def _build_meals(
         extras = choose_meals(food_pool, anchor_pt, req, used_names=used)
         if extras:
             loc = parse_location(extras[0].get("location"))
-            if not loc or not anchor_pt or haversine_km(loc, anchor_pt) <= 6:
+            over_band = float(extras[0].get("cost") or 0) > max_avg
+            if not over_band and (not loc or not anchor_pt or haversine_km(loc, anchor_pt) <= 6):
                 picked[idx] = extras[0]
                 used.add(brand_of(extras[0]["name"]))
 
     meals: list[dict[str, Any]] = []
-    default_cost = _style(req).get("meal_budget") or [60, 110]
+    default_cost = prof["meal_band"]
     for idx, (slot, time_text, anchor_pt) in enumerate(
         (("午餐", "12:00-13:00", lunch_anchor), ("晚餐", "18:30-19:30", dinner_anchor))
     ):
@@ -1602,6 +1708,12 @@ def _build_meals(
         avg = float((food or {}).get("cost") or (default_cost[0] if food is None else sum(default_cost) / 2))
         if food:
             why = "按当天动线就近选择，避免绕路" if km <= 6 else f"距当前景点约 {km:.1f} km，建议打车前往"
+            # 用户说了口味，就在这一顿上写明白是照着口味挑的，否则看不出改过
+            _diet = " ".join(str(x) for x in (req.get("dietary") or []))
+            if _diet and any(
+                w in _diet for w in ("吃辣", "爱吃辣", "能吃辣", "无辣不欢", "重辣", "重口", "麻辣", "微辣")
+            ) and any(m in str(food.get("name") or "") + str(food.get("type") or "") for m in SPICY_MARKERS):
+                why = f"按你的辣味偏好挑的；{why}"
             name = food.get("name") or ""
         else:
             why = "周边餐厅稀少或距离过远，建议在景区/车站附近简餐，或自备干粮"
@@ -1763,10 +1875,18 @@ def _trim_return_day(
 
 
 def _trim_by_pace(
-    activities: list[dict[str, Any]], pace: str, cap_minutes: int | None = None
+    activities: list[dict[str, Any]],
+    prof: dict[str, Any],
+    cap_minutes: int | None = None,
 ) -> tuple[list[dict[str, Any]], list[str]]:
-    """按节奏上限压当天逛点；返程日已经在 _trim_return_day 里压过，取两者更紧的。"""
-    cap = cap_minutes or PACE_MAX_MINUTES.get(str(pace or "适中"), PACE_MAX_MINUTES["适中"])
+    """按节奏上限压当天逛点的累计游览时长；返程日已压过，取两者更紧的。
+
+    上限取"单日跨度 × 0.7"：跨度含吃饭与路上，只有约七成能用来逛。
+    亲子 7 小时跨度 → 4.9 小时逛点；轻松 8 小时 → 5.5 小时；紧凑 12 小时 → 8.4 小时。
+    以前这张表只按节奏写死，亲子与自由行同档，"少走路"实际上没落地。
+    """
+    span = int((prof or {}).get("span_max") or 600)
+    cap = cap_minutes or max(180, int(span * 0.7))
     return _trim_day(activities, cap)
 
 

@@ -9,6 +9,11 @@ from pydantic import BaseModel, Field, field_validator
 
 from app.config import settings
 
+# 天数上限。15 天是"正常长线"与"输入异常"的分界：
+# 再长用户自己也会拆段规划，而一次排满 30 天意味着每天都要跑一遍检索、
+# 开放时间与天气，既拖慢出稿，也让"缺数据"的窟窿成倍放大。
+DAYS_MAX = 15
+
 
 # ----------------------------- 需求 -----------------------------
 def default_requirements() -> dict[str, Any]:
@@ -53,8 +58,14 @@ def normalize_requirements(raw: dict[str, Any], base: dict[str, Any] | None = No
             value = fallback
         return max(minimum, min(maximum, value))
 
-    days = to_int("days", 1, 30, base.get("days", 3))
-    nights = to_int("nights", 0, 30, max(0, days - 1))
+    days = to_int("days", 1, DAYS_MAX, base.get("days", 3))
+    # 晚数没说就按"天数-1"推。不能沿用 base 里的旧 nights：上一轮的 2 晚会算出"10 天 2 晚"
+    if "nights" in (raw or {}):
+        nights = to_int("nights", 0, DAYS_MAX, max(0, days - 1))
+    else:
+        nights = max(0, days - 1)
+    # 晚数不可能超过"天数-1"，否则会排出"3 天 4 晚"这种自相矛盾的行程
+    nights = min(nights, max(0, days - 1))
     people = to_int("people", 1, 50, base.get("people", 2))
 
     budget = data.get("budget")

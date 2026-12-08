@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from app import cross_border
+from app.agents import fact_check
 from app.agents.common import digest
 from app.config import settings
 from app.llm import LLMError, chat_json
@@ -109,6 +110,15 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
         )[:14]
         draft["tips"] = list(dict.fromkeys(facts + list(draft.get("tips") or [])))[:12]
         trace.append(f"[finalize] 跨境行程：{('、'.join(countries)) or '目的地待确认'}，已补签证核实清单")
+
+    # 出稿前再核一遍来源。质检查的是"合不合理"，这里查的是"是不是真的"：
+    # 点位在不在候选集、有没有跨城搬点、票价是不是把未知写成了免费。
+    # 有问题只标注、不阻断——缺数据是常态，如实告知比假装完整有用。
+    report = fact_check.check(draft, research, req)
+    draft["fact_check"] = report
+    trace.append(f"[verify] {report['summary']}")
+    for item in (report.get("issues") or [])[:5]:
+        trace.append(f"[verify] {item['level']}·{item['code']}：{item['msg']}")
 
     draft["requirements"] = req
     markdown = render_markdown(draft, state.get("review"))

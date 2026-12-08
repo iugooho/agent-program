@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from app.agents import style_profile
 from app.agents.common import day_span_minutes, digest, names_in_draft
 from app.llm import LLMError, chat_json
 from app.prompts import CRITIC_SYSTEM, critic_prompt
@@ -52,19 +53,43 @@ def rule_issues(draft: dict[str, Any]) -> list[dict[str, Any]]:
                 add("P0", "route", f"「{name}」在第 {seen[name]} 天和第 {d.get('day')} 天重复安排。")
             seen.setdefault(name, d.get("day"))
 
+    # 风格是一条硬标准：点位数、单日跨度、住宿档、餐标都按同一份 profile 判，
+    # 避免"编排时按亲子压到 2 个点、质检却按通用的 4 个点放行"
+    prof = style_profile.profile(req)
+    locked_days = {str(k) for k in (req.get("_day_focus") or {})}
+
     # 单日强度
     for d in days:
         span = day_span_minutes(d)
-        if span > 720:
-            add("P0", "pace", f"第 {d.get('day')} 天从 {span // 60} 小时跨度，实际难以完成，需删减 1-2 个点。")
-        elif span > 600:
-            add("P1", "pace", f"第 {d.get('day')} 天安排 {span // 60} 小时，节奏偏紧，建议留白。")
+        day_key = str(d.get("day"))
+        if day_key not in locked_days:
+            if span > prof["span_max"] + 120:
+                add("P0", "pace", f"第 {d.get('day')} 天从 {span // 60} 小时跨度，实际难以完成，需删减 1-2 个点。")
+            elif span > prof["span_max"]:
+                add(
+                    "P1",
+                    "pace",
+                    f"第 {d.get('day')} 天安排 {span // 60} 小时，超出「{prof['label']}」"
+                    f"单日 {prof['span_max'] // 60} 小时的口径，建议留白。",
+                )
 
         acts = d.get("activities", [])
-        # 饭也在时间轴上，但数"今天排了几个景点"时要排除，否则轻松节奏必然被判超标
+        # 饭也在时间轴上，但数"今天排了几个景点"时要排除，否则返程日必然被判超标
         sights = [a for a in acts if a.get("kind") != "meal"]
-        if req.get("pace") == "轻松" and len(sights) > 3:
-            add("P1", "pace", f"第 {d.get('day')} 天安排了 {len(sights)} 个景点，与「轻松」节奏不符。")
+        if day_key not in locked_days and len(sights) > prof["sights_max"]:
+            add(
+                "P1",
+                "pace",
+                f"第 {d.get('day')} 天安排了 {len(sights)} 个景点，超出「{prof['label']}」"
+                f"每天 {prof['sights_max']} 个的上限。",
+            )
+        # 与风格相冲的点位（亲子排索道、徒步排演出）：planner 换不掉的会挂提醒，
+        # 这里统一升级成 P1 并在行程单上写明
+        for act in sights:
+            text = f"{act.get('title') or ''}{act.get('tips') or ''}"
+            word = style_profile.hit_words(text, prof["avoid"])
+            if word:
+                add("P1", "taboo", f"第 {d.get('day')} 天「{act.get('title')}」与「{prof['travel_type']}」风格不符（{word}）。")
 
         # 开放时间 / 日落 / 季节：planner 排程时写入的提醒，这里升级成问题项
         for act in acts:
@@ -82,7 +107,25 @@ def rule_issues(draft: dict[str, Any]) -> list[dict[str, Any]]:
         # 住宿 / 餐饮
         if not d.get("hotel") and d.get("day") != len(days):
             add("P0", "hotel", f"第 {d.get('day')} 天缺少住宿安排。")
+        hotel = d.get("hotel") or {}
+        hotel_price = float(hotel.get("price") or hotel.get("nightly_price") or 0)
+        if hotel.get("name") and prof["hotel_floor"] and hotel_price and hotel_price < prof["hotel_floor"]:
+            add(
+                "P1",
+                "hotel",
+                f"第 {d.get('day')} 天住「{hotel.get('name')}」¥{hotel_price:.0f}/晚，"
+                f"低于「{prof['travel_type']}」的住宿档位（¥{prof['hotel_band'][0]:.0f} 起），与风格不符。",
+            )
         meals = d.get("meals") or []
+        for meal in meals:
+            unit = float(meal.get("unit_cost") or 0)
+            if unit > prof["meal_band"][1] * 1.15:
+                add(
+                    "P1",
+                    "meal",
+                    f"第 {d.get('day')} 天{meal.get('slot') or '用餐'}人均 ¥{unit:.0f}，"
+                    f"超出「{prof['travel_type']}」餐标 ¥{prof['meal_band'][0]:.0f}-{prof['meal_band'][1]:.0f}/人。",
+                )
         # 返程日没有景点、只留一条"按航班班次就近解决"，本身是对的：
         # 早班机的人不需要午餐，晚班机的人不需要落地晚餐，硬凑两顿反而错
         return_day = d.get("day") == len(days) and not [a for a in acts if a.get("kind") != "meal"]
@@ -167,7 +210,11 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
         }
 
     try:
-        data = chat_json(CRITIC_SYSTEM, critic_prompt(digest(draft)), temperature=0.2, max_tokens=1200)
+        payload = digest(draft)
+        # 把本次风格口径一并交给模型：只给 travel_type 两个字，它只能按"通用节奏"评审，
+        # 判不出"亲子却排了 4 个点"这种与风格相悖的问题
+        payload["style_rules"] = style_profile.profile(draft.get("requirements") or {})["rules"]
+        data = chat_json(CRITIC_SYSTEM, critic_prompt(payload), temperature=0.2, max_tokens=1200)
         for item in data.get("issues") or []:
             if not isinstance(item, dict) or not item.get("msg"):
                 continue

@@ -25,6 +25,50 @@ def money(value: Any) -> str:
         return "¥0"
 
 
+_PACE_WORD = {"轻松": "节奏轻松", "紧凑": "节奏紧凑", "适中": "节奏适中"}
+_TYPE_WORD = {
+    "自由行": "自由行",
+    "亲子": "亲子出行",
+    "情侣": "情侣出行",
+    "家庭": "家庭出行",
+    "徒步": "徒步为主",
+    "摄影": "摄影为主",
+    "美食": "美食为主",
+}
+
+
+def style_line(req: dict[str, Any]) -> str:
+    """把旅行风格拼成一行人话：出行类型 · 节奏 · 兴趣。
+
+    默认值（自由行 / 适中 / 无兴趣）不硬凑：
+    每份都写"自由行 · 节奏适中"等于没说，还会盖住真正有个性的那几份。
+    """
+    travel_type = str(req.get("travel_type") or "").strip()
+    pace = str(req.get("pace") or "").strip()
+    interests = [str(i).strip() for i in (req.get("interests") or []) if str(i).strip()]
+    if travel_type in ("", "自由行") and pace in ("", "适中") and not interests:
+        return ""
+    parts: list[str] = []
+    if travel_type:
+        parts.append(_TYPE_WORD.get(travel_type, travel_type))
+    if pace:
+        parts.append(_PACE_WORD.get(pace, f"节奏{pace}"))
+    if interests:
+        parts.append("偏好 " + "、".join(interests[:4]))
+    return "　·　".join(parts)
+
+
+def profile_describe(prof: dict[str, Any]) -> str:
+    """风格执行口径（每天几个点、单日几小时、住宿价带、餐标）。
+
+    和 planner 排程、critic 质检用的是同一份 style_profile，
+    写在行程单上就是为了让用户能核对"说好的亲子风格"到底按没按。
+    """
+    from app.agents.style_profile import describe
+
+    return describe(prof)
+
+
 def render_markdown(itinerary: dict[str, Any], review: dict[str, Any] | None = None) -> str:
     req = itinerary.get("requirements") or {}
     days = itinerary.get("days") or []
@@ -40,9 +84,14 @@ def render_markdown(itinerary: dict[str, Any], review: dict[str, Any] | None = N
     meta = (
         f"**出发**：{req.get('origin', '')} → {'、'.join(itinerary.get('destination_names') or req.get('destinations') or [])}"
         f"　|　{req.get('days')} 天 {req.get('nights')} 晚　|　{req.get('people')} 人"
-        f"　|　{req.get('travel_type')} / {req.get('pace')}"
     )
+    style = style_line(req)
+    if style:
+        meta += f"　|　{style}"
     lines.append(meta)
+    profile = itinerary.get("style") or {}
+    if profile:
+        lines.append(f"**风格执行**：{profile_describe(profile)}")
     if req.get("budget"):
         total = itinerary.get("total_cost") or 0
         lines.append(
@@ -292,6 +341,19 @@ def render_markdown(itinerary: dict[str, Any], review: dict[str, Any] | None = N
             f"- 数据覆盖：景点 {quality.get('attractions', 0)} 个，其中门票信息 {quality.get('with_ticket', 0)} 个，"
             f"开放时间 {quality.get('with_open_time', 0)} 个"
         )
+    fact = itinerary.get("fact_check") or {}
+    if fact.get("checked"):
+        lines.append(
+            f"- 事实核对：已核 {fact.get('checked')} 个点位，"
+            f"{fact.get('counts', {}).get('P0', 0)} 处来源冲突、"
+            f"{fact.get('counts', {}).get('P1', 0)} 处待确认"
+        )
+    if fact.get("issues"):
+        lines.append("")
+        lines.append("**事实核对结果（出发前请逐条确认）**")
+        lines.append("")
+        for item in fact["issues"]:
+            lines.append(f"- [{item.get('level', 'P1')}] {item.get('msg', '')}")
     issues = (review or {}).get("issues") or []
     if issues:
         lines.append("")
