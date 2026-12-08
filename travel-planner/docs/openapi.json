@@ -45,6 +45,12 @@
     "name" : "认证",
     "description" : "账号注册、密码和邮箱验证码登录、令牌刷新与退出"
   }, {
+    "name" : "客服工作台",
+    "description" : "后台查看与处理用户咨询会话"
+  }, {
+    "name" : "在线客服",
+    "description" : "用户与管理员之间的实时会话"
+  }, {
     "name" : "行程生成",
     "description" : "LangGraph 多 Agent 行程生成"
   }, {
@@ -1577,6 +1583,34 @@
         }
       }
     },
+    "/api/v1/support/conversations/{id}/read" : {
+      "post" : {
+        "tags" : [ "在线客服" ],
+        "summary" : "标记客服会话已读",
+        "operationId" : "read",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/search/poi" : {
       "post" : {
         "tags" : [ "旅行检索-全文搜索与联想" ],
@@ -2221,6 +2255,92 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseCaptchaChallengeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/support/conversations/{id}/read" : {
+      "post" : {
+        "tags" : [ "客服工作台" ],
+        "summary" : "标记会话已读（管理员侧）",
+        "operationId" : "read_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseVoid"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/support/conversations/{id}/close" : {
+      "post" : {
+        "tags" : [ "客服工作台" ],
+        "summary" : "结束会话",
+        "description" : "结束后用户再发消息需要重新发起咨询",
+        "operationId" : "close",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSupportConversationView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/support/conversations/{id}/claim" : {
+      "post" : {
+        "tags" : [ "客服工作台" ],
+        "summary" : "接管会话",
+        "description" : "接管后 assigneeId 记为自己；回复消息时会自动接管，这个接口用于显式抢占",
+        "operationId" : "claim",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSupportConversationView"
                 }
               }
             }
@@ -3424,6 +3544,72 @@
         }
       }
     },
+    "/api/v1/support/conversations/{id}/messages" : {
+      "get" : {
+        "tags" : [ "在线客服" ],
+        "summary" : "拉取客服消息",
+        "description" : "按 id 递增返回；断线重连时传 afterId 只补漏掉的消息",
+        "operationId" : "messages_1",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "afterId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListSupportMessageView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/support/conversation" : {
+      "get" : {
+        "tags" : [ "在线客服" ],
+        "summary" : "取我的客服会话",
+        "description" : "没有进行中的会话时自动新建；打开即视为已读",
+        "operationId" : "conversation",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSupportConversationView"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/share/{token}" : {
       "get" : {
         "tags" : [ "行程分享" ],
@@ -4340,6 +4526,97 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponsePageResponseToolCallItemResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/support/conversations" : {
+      "get" : {
+        "tags" : [ "客服工作台" ],
+        "summary" : "客服会话列表",
+        "description" : "按最后消息时间倒序，未读与会话状态一并返回",
+        "operationId" : "conversations",
+        "parameters" : [ {
+          "name" : "status",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSupportConversationPage"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/support/conversations/{id}/messages" : {
+      "get" : {
+        "tags" : [ "客服工作台" ],
+        "summary" : "管理员拉取会话消息",
+        "operationId" : "messages_2",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "afterId",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "name" : "limit",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 50
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListSupportMessageView"
                 }
               }
             }
@@ -9035,6 +9312,66 @@
         },
         "required" : [ "challengeId", "expiresIn", "imageDataUrl" ]
       },
+      "ApiResponseSupportConversationView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/SupportConversationView"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "SupportConversationView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "userId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "string"
+          },
+          "assigneeId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "unreadForUser" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "unreadForAdmin" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lastMessageAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastMessage" : {
+            "type" : "string"
+          },
+          "lastMessageType" : {
+            "type" : "string"
+          }
+        }
+      },
       "ApiResponseReplay" : {
         "type" : "object",
         "properties" : {
@@ -10304,6 +10641,58 @@
           }
         }
       },
+      "ApiResponseListSupportMessageView" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SupportMessageView"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "SupportMessageView" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "conversationId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "senderId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "senderRole" : {
+            "type" : "string"
+          },
+          "content" : {
+            "type" : "string"
+          },
+          "contentType" : {
+            "type" : "string"
+          },
+          "clientMsgId" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
       "ApiResponseListSuggestion" : {
         "type" : "object",
         "properties" : {
@@ -11239,6 +11628,45 @@
           }
         },
         "required" : [ "code", "data", "message" ]
+      },
+      "ApiResponseSupportConversationPage" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/SupportConversationPage"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "SupportConversationPage" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SupportConversationView"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        }
       },
       "ApiResponseJsonNode" : {
         "type" : "object",

@@ -47,6 +47,12 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, permission: 'admin.console.access' }
   },
   {
+    path: '/admin/support',
+    name: 'admin-support',
+    component: () => import('@/views/AdminSupportView.vue'),
+    meta: { requiresAuth: true, permission: 'admin.console.access', audience: 'admin' }
+  },
+  {
     path: '/admin/segments',
     name: 'admin-segments',
     component: () => import('@/views/UserSegmentsView.vue'),

@@ -3,10 +3,14 @@ import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { RouterLink, RouterView, useRouter } from 'vue-router'
 
 import { NAVIGATION_ITEMS, visibleNavigation } from '@/auth/navigation'
+import SupportChatWidget from '@/components/SupportChatWidget.vue'
 import { useAuthStore } from '@/stores/auth'
 
 const auth = useAuthStore()
 const router = useRouter()
+
+/** 能进运营后台就算后台账号：行程规划、景点检索、首页只留给前台账号。 */
+const isAdmin = computed(() => auth.can('admin.console.access'))
 
 /** 菜单项由权限驱动：没有模块授权就没有入口，和禅道的模块维护一个语义。 */
 const navigation = computed(() =>
@@ -14,8 +18,7 @@ const navigation = computed(() =>
     authenticated: auth.authenticated,
     can: auth.can,
     canAccessModule: auth.canAccessModule,
-    // 能进运营后台就算后台账号：行程规划、景点检索、首页只留给前台账号
-    isAdmin: auth.can('admin.console.access')
+    isAdmin: isAdmin.value
   })
 )
 
@@ -75,6 +78,9 @@ onBeforeUnmount(() => {
   <main class="app-main">
     <RouterView />
   </main>
+
+  <!-- 只有前台账号看得到客服气泡：管理员走「在线客服」页，不需要自己找自己聊 -->
+  <SupportChatWidget v-if="auth.authenticated && !isAdmin" />
 </template>
 
 <style scoped>

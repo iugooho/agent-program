@@ -15,7 +15,7 @@ import org.springframework.messaging.support.MessageHeaderAccessor;
 import org.springframework.stereotype.Component;
 
 /**
- * 订阅级授权：{@code /topic/stats/**} 是后台大屏数据，只有管理员能订阅。
+ * 订阅级授权：{@code /topic/stats/**} 只有管理员能订，客服主题按「谁的频道谁订」判断。
  *
  * <p>握手拦截器只能证明「你是某个登录用户」，这一层再判断「你能不能看这个主题」。
  * 大屏在 REST 侧要求 ADMIN / SUPER_ADMIN 加 {@code admin.console.access}，推送不应该比接口更宽松。
@@ -29,7 +29,13 @@ public class StompSubscriptionAuthInterceptor implements ChannelInterceptor {
     /** 后台统计主题前缀，需要管理员角色才能订阅。 */
     public static final String ADMIN_TOPIC_PREFIX = "/topic/stats";
 
-    /** 允许订阅后台统计主题的角色。 */
+    /** 用户客服主题前缀：{@code /topic/support/user/{userId}}，只能订自己的。 */
+    public static final String SUPPORT_USER_TOPIC_PREFIX = "/topic/support/user/";
+
+    /** 客服工作台主题：新消息与会话变更广播，只有管理员能订。 */
+    public static final String SUPPORT_ADMIN_TOPIC = "/topic/support/admin";
+
+    /** 允许订阅后台主题的角色。 */
     private static final Set<String> ADMIN_ROLES = Set.of("ADMIN", "SUPER_ADMIN");
 
     private final boolean authEnabled;
@@ -53,12 +59,35 @@ public class StompSubscriptionAuthInterceptor implements ChannelInterceptor {
             return message;
         }
         String destination = accessor.getDestination();
-        if (destination == null || !destination.startsWith(ADMIN_TOPIC_PREFIX)) {
+        if (destination == null) {
             return message;
         }
         Map<String, Object> sessionAttributes = accessor.getSessionAttributes();
         Object role = sessionAttributes == null
                 ? null : sessionAttributes.get(StompHandshakeAuthInterceptor.USER_ROLE_ATTRIBUTE);
+        Object rawUserId = sessionAttributes == null
+                ? null : sessionAttributes.get(StompHandshakeAuthInterceptor.USER_ID_ATTRIBUTE);
+
+        // 客服：自己的频道只能自己订，管理员频道只有管理员能订
+        if (destination.startsWith(SUPPORT_USER_TOPIC_PREFIX)) {
+            String owner = destination.substring(SUPPORT_USER_TOPIC_PREFIX.length());
+            if (rawUserId != null && String.valueOf(rawUserId).equals(owner)) {
+                return message;
+            }
+            log.warn("拒绝订阅他人客服频道 {}：当前用户 {}", destination, rawUserId);
+            throw new MessagingException("无权订阅该主题：" + destination);
+        }
+        if (SUPPORT_ADMIN_TOPIC.equals(destination) || destination.startsWith(SUPPORT_ADMIN_TOPIC + "/")) {
+            if (role instanceof String roleCode && ADMIN_ROLES.contains(roleCode)) {
+                return message;
+            }
+            log.warn("拒绝订阅客服工作台主题 {}：当前角色 {} 不是管理员", destination, role);
+            throw new MessagingException("无权订阅该主题：" + destination);
+        }
+
+        if (!destination.startsWith(ADMIN_TOPIC_PREFIX)) {
+            return message;
+        }
         if (role instanceof String roleCode && ADMIN_ROLES.contains(roleCode)) {
             return message;
         }

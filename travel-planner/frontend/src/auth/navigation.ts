@@ -65,6 +65,13 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
   },
   { label: '运营配置', to: '/admin', permission: 'admin.console.access', requiresAuth: true },
   {
+    label: '在线客服',
+    to: '/admin/support',
+    permission: 'admin.console.access',
+    audience: 'admin',
+    requiresAuth: true
+  },
+  {
     label: '权限验证',
     to: '/admin/access',
     permission: 'admin.console.access',

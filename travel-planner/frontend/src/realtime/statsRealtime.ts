@@ -1,6 +1,7 @@
 import { Client, type IMessage } from '@stomp/stompjs'
 
 import { getAccessToken } from '@/auth/tokenStorage'
+import { wsBrokerUrl } from '@/realtime/broker'
 
 /** 大屏实时推送的一帧：后端每 2 秒推一次今天的快照。 */
 export interface RealtimeFrame {
@@ -27,18 +28,10 @@ export interface RealtimeFrame {
 export const STATS_REALTIME_TOPIC = '/topic/stats/realtime'
 
 /**
- * 拼出 STOMP 地址。优先读 VITE_WS_BASE_URL（部署时后端不在本机 8080 一定要配），
- * 没配就退回「当前页面主机名 + 8080」。
- * token 放查询参数：浏览器的 WebSocket 没法带 Authorization 头，后端在握手时校验它。
+ * 拼出 STOMP 地址。大屏和客服共用同一套拼接规则，实现在 broker.ts。
  */
 export function statsBrokerUrl(token: string): string {
-  const protocol = window.location.protocol === 'https:' ? 'wss' : 'ws'
-  const configured = (import.meta.env as Record<string, string | undefined>).VITE_WS_BASE_URL
-  const base =
-    configured && configured.trim()
-      ? configured.replace(/\/$/, '')
-      : `${protocol}://${window.location.hostname || '127.0.0.1'}:8080`
-  return `${base}/ws?token=${encodeURIComponent(token)}`
+  return wsBrokerUrl(token)
 }
 
 /**
