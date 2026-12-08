@@ -77,6 +77,39 @@ export function trackPageView(pageKey: string, pageName: string): void {
   track(event('VIEW', { targetType: 'PAGE', targetId: pageKey, targetName: pageName }))
 }
 
+/**
+ * 记录一次检索。
+ *
+ * <p>检索词本身就是最强的意图信号：搜「成都 火锅」却一条没点，也说明她想吃辣。
+ * targetId 存检索词，targetType 用 KEYWORD，画像里就会长出一条「关键词」类兴趣。</p>
+ *
+ * @param keyword 用户提交的检索词
+ * @param category 当时的类别（attraction / restaurant / hotel / all）
+ */
+export function trackSearch(keyword: string, category: string): void {
+  const term = keyword.trim().slice(0, 60)
+  if (!term) {
+    return
+  }
+  // 类别放在 targetName，画像页面能直接看到「搜火锅（餐厅）」
+  track({
+    type: 'SEARCH',
+    targetType: 'KEYWORD',
+    targetId: term,
+    targetName: categoryLabel(category)
+  })
+}
+
+function categoryLabel(category: string): string {
+  const labels: Record<string, string> = {
+    attraction: '景点',
+    restaurant: '餐厅',
+    hotel: '酒店',
+    all: '全部'
+  }
+  return labels[category] ?? category
+}
+
 /** 安装全局冲刷钩子，应用启动时调用一次即可。 */
 export function installTelemetry(): void {
   if (installed || typeof window === 'undefined') {
@@ -84,19 +117,57 @@ export function installTelemetry(): void {
   }
   installed = true
   window.addEventListener('pagehide', () => {
+    // 用户直接关标签页时，正在计时的对象也要结算，否则这次停留整段丢失
+    leaveDwell()
     void flush()
   })
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') {
+      leaveDwell()
       void flush()
     }
   })
+}
+
+/** 低于这个时长的停留不记：误触、滑过去、秒关，都会把画像拉脏。 */
+const MIN_DWELL_MS = 1_000
+
+/** 当前正在计时的对象，同一时刻只允许一个。 */
+let dwellTarget: TrackTarget | null = null
+let dwellStartedAt = 0
+
+/**
+ * 开始给某个对象计时。
+ *
+ * <p>切换对象时先结算上一个：从「点开 A」到「点开 B」这段，算在 A 头上。</p>
+ */
+export function enterDwell(target: TrackTarget): void {
+  leaveDwell()
+  dwellTarget = target
+  dwellStartedAt = Date.now()
+}
+
+/** 结算当前计时并上报停留时长。 */
+export function leaveDwell(): void {
+  if (!dwellTarget) {
+    return
+  }
+  const target = dwellTarget
+  const elapsed = Date.now() - dwellStartedAt
+  dwellTarget = null
+  dwellStartedAt = 0
+  if (elapsed < MIN_DWELL_MS) {
+    return
+  }
+  trackDwell(target, elapsed)
 }
 
 /** 仅供测试重置内部状态。 */
 export function resetTelemetryForTest(): void {
   cancelTimer()
   queue = []
+  dwellTarget = null
+  dwellStartedAt = 0
 }
 
 function event(type: string, target: TrackTarget): TrackedEvent {

@@ -6,6 +6,9 @@ public enum ProfileTargetType {
     /** 景点。 */
     ATTRACTION("景点"),
 
+    /** 餐厅。菜品偏好是旅游画像里最容易失效也最容易变现的一维，单独成类。 */
+    RESTAURANT("餐厅"),
+
     /** 酒店。 */
     HOTEL("酒店"),
 
@@ -13,7 +16,10 @@ public enum ProfileTargetType {
     ITINERARY("行程"),
 
     /** 页面。 */
-    PAGE("页面");
+    PAGE("页面"),
+
+    /** 检索词。用户搜了但没点，也能说明他想要什么。 */
+    KEYWORD("关键词");
 
     private final String label;
 

@@ -17,6 +17,17 @@ import {
   type SearchMode
 } from '@/api/search'
 import type { SearchHit, Suggestion } from '@/api/schema'
+import {
+  enterDwell,
+  leaveDwell,
+  trackClick,
+  trackFavorite,
+  trackLike,
+  trackSearch,
+  trackShare,
+  type TrackTarget
+} from '@/telemetry/track'
+import { isFavorite, toggleFavorite } from '@/utils/favorites'
 
 /** 页面上的三个 Tab。`all` 不是真实类别，只是「三类混排」的入口。 */
 type TabKey = EntityCategory | 'all'
@@ -95,6 +106,88 @@ const activeTab = ref<TabKey>('attraction')
 /** 各类别条目数，来自 /search/facets，用于 Tab 上的角标。 */
 const facets = ref<CategoryFacets>({})
 const activeTabMeta = computed(() => tabs.find((tab) => tab.key === activeTab.value) ?? tabs[0])
+
+/* ---------------- 画像采集点 ---------------- */
+
+/**
+ * 检索结果类别 → 画像对象类型。
+ *
+ * <p>后端按 target_type 分开聚合兴趣，景点/餐厅/酒店必须落到不同类型上，
+ * 否则画像里「西湖」和「外婆家」会混成同一条泛泛的兴趣。</p>
+ */
+const TARGET_TYPE: Record<string, string> = {
+  attraction: 'ATTRACTION',
+  restaurant: 'RESTAURANT',
+  hotel: 'HOTEL'
+}
+
+/** 把一条检索结果转成埋点对象。 */
+function poiTarget(hit: SearchHit): TrackTarget {
+  const category = hit.category ?? 'attraction'
+  return {
+    targetType: TARGET_TYPE[category] ?? 'ATTRACTION',
+    targetId: String(hit.id ?? ''),
+    targetName: hit.title ?? ''
+  }
+}
+
+/** 「想去」是轻量表态，不落库，记住本次会话的按钮状态就够。 */
+const likedIds = ref<Set<number>>(new Set())
+/** 刚分享过的条目，用于给一个「链接已复制」的即时反馈。 */
+const sharedId = ref<number | null>(null)
+
+/** 卡片和抽屉都要问「这条收了没」，id 类型不统一，统一在这里转一次。 */
+function isFav(hit: SearchHit): boolean {
+  return isFavorite(Number(hit.id))
+}
+
+/** 采集点：收藏。收藏是画像里权重最高的主动行为，切换时只上报「新增」那一次。 */
+function toggleFavoriteOf(hit: SearchHit): void {
+  if (typeof hit.id !== 'number') {
+    return
+  }
+  const added = toggleFavorite({
+    id: hit.id,
+    title: hit.title ?? '',
+    category: hit.category ?? 'attraction',
+    city: hit.city ?? undefined,
+    imageUrl: hit.imageUrl ?? undefined
+  })
+  if (added) {
+    trackFavorite(poiTarget(hit))
+  }
+}
+
+/** 采集点：点赞（想去）。同一条只记一次，避免连点把得分刷上去。 */
+function markLike(hit: SearchHit): void {
+  if (typeof hit.id !== 'number' || likedIds.value.has(hit.id)) {
+    return
+  }
+  const next = new Set(likedIds.value)
+  next.add(hit.id)
+  likedIds.value = next
+  trackLike(poiTarget(hit))
+}
+
+/** 采集点：分享。复制链接失败也照常上报，分享动作本身已经发生。 */
+async function sharePoi(hit: SearchHit): Promise<void> {
+  if (typeof hit.id !== 'number') {
+    return
+  }
+  const link = `${window.location.origin}/search?poi=${hit.id}`
+  try {
+    await navigator.clipboard?.writeText(link)
+  } catch {
+    // 非安全上下文没有剪贴板权限，不阻断埋点
+  }
+  sharedId.value = hit.id
+  window.setTimeout(() => {
+    if (sharedId.value === hit.id) {
+      sharedId.value = null
+    }
+  }, 2_000)
+  trackShare(poiTarget(hit))
+}
 
 let debounceTimer: ReturnType<typeof setTimeout> | null = null
 let suggestSeq = 0
@@ -292,6 +385,12 @@ async function loadCities(): Promise<void> {
  * 用户在搜索页选的城市与景点会预先写进这句话，到规划页就是「已填好、待发送」的状态。</p>
  */
 function planTrip(hit: SearchHit): void {
+  // 采集点：去规划 = 从「看」走到「走」。这是转化意图，单独记到行程对象上
+  trackClick({
+    targetType: 'ITINERARY',
+    targetId: String(hit.id ?? ''),
+    targetName: hit.title ?? ''
+  })
   const destination = hit.city?.trim() || city.value.trim()
   const spot = hit.title?.trim() ?? ''
   const parts: string[] = []
@@ -440,6 +539,11 @@ async function runSearch(targetPage = 1): Promise<void> {
     hits.value = result.hits ?? []
     total.value = result.total ?? 0
     page.value = result.page ?? targetPage
+    // 采集点：检索词。只在第一页且有关键词时记，翻页不重复记同一次搜索
+    const trimmed = keyword.value.trim()
+    if (targetPage === 1 && trimmed) {
+      trackSearch(trimmed, activeTab.value)
+    }
     if (total.value === 0 && keyword.value.trim()) {
       await detectCorrection(keyword.value.trim())
     }
@@ -457,6 +561,9 @@ function switchTab(key: TabKey): void {
   if (activeTab.value === key) {
     return
   }
+  // 采集点：切类别 = 品类偏好。看景点还是找吃的，是旅游画像里最基础的分叉
+  const label = tabs.find((tab) => tab.key === key)?.label ?? key
+  trackClick({ targetType: 'PAGE', targetId: `search:tab:${key}`, targetName: label })
   activeTab.value = key
   hits.value = []
   total.value = 0
@@ -554,6 +661,10 @@ function onCoverError(url: string): void {
 
 /** 打开详情抽屉：先用列表已有的字段把壳渲染出来，再用接口返回的完整数据覆盖。 */
 async function openDetail(hit: SearchHit): Promise<void> {
+  // 采集点：点击进详情。这是「有点兴趣」的分界线，权重 1
+  trackClick(poiTarget(hit))
+  // 采集点：停留计时开始。关抽屉、切到另一个对象或关页面时结算
+  enterDwell(poiTarget(hit))
   detailHit.value = hit
   detail.value = null
   detailError.value = ''
@@ -573,6 +684,8 @@ async function openDetail(hit: SearchHit): Promise<void> {
 }
 
 function closeDetail(): void {
+  // 采集点：停留结算。看完就关，这次停留的分钟数会折成兴趣得分
+  leaveDwell()
   detailOpen.value = false
   detailHit.value = null
   detail.value = null
@@ -796,6 +909,17 @@ void runSearch(1)
             />
             <span v-else class="cover-icon">{{ CATEGORY_ICON[hit.category ?? 'attraction'] }}</span>
             <span v-if="!coverImageOf(hit)" class="cover-glyph">{{ glyphOf(hit) }}</span>
+            <button
+              type="button"
+              class="fav-btn"
+              :class="{ on: isFav(hit) }"
+              :aria-label="isFav(hit) ? '取消收藏' : '收藏'"
+              :title="isFav(hit) ? '取消收藏' : '收藏'"
+              @click.stop="toggleFavoriteOf(hit)"
+              @keydown.enter.stop
+            >
+              {{ isFav(hit) ? '♥' : '♡' }}
+            </button>
           </div>
           <div class="card-head">
             <h2>
@@ -938,6 +1062,27 @@ void runSearch(1)
         </div>
 
         <footer class="drawer-foot">
+          <div v-if="detailHit" class="drawer-actions">
+            <button
+              type="button"
+              class="action-btn"
+              :class="{ on: likedIds.has(Number(detailHit.id)) }"
+              @click="markLike(detailHit)"
+            >
+              {{ likedIds.has(Number(detailHit.id)) ? '已想去' : '想去' }}
+            </button>
+            <button
+              type="button"
+              class="action-btn"
+              :class="{ on: isFav(detailHit) }"
+              @click="toggleFavoriteOf(detailHit)"
+            >
+              {{ isFav(detailHit) ? '已收藏' : '收藏' }}
+            </button>
+            <button type="button" class="action-btn" @click="sharePoi(detailHit)">
+              {{ sharedId === Number(detailHit.id) ? '已复制' : '分享' }}
+            </button>
+          </div>
           <button type="button" class="ghost" @click="closeDetail">关闭</button>
           <button
             v-if="detailHit"
@@ -1754,11 +1899,76 @@ mark {
 .drawer-foot {
   display: flex;
   flex-shrink: 0;
+  align-items: center;
   justify-content: flex-end;
   gap: 10px;
   padding: 14px 22px;
   border-top: 1px solid #eef2f7;
   background: #ffffff;
+}
+
+/* 收藏 / 想去 / 分享：三个采集点的入口，靠左排，和「关闭」「安排行程」分开 */
+.drawer-actions {
+  display: flex;
+  gap: 8px;
+  margin-right: auto;
+}
+
+.action-btn {
+  padding: 7px 14px;
+  border: 1px solid #dbe3ef;
+  border-radius: 8px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 13px;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background 0.15s ease;
+}
+
+.action-btn:hover {
+  border-color: #93c5fd;
+  color: #1d4ed8;
+}
+
+/* 已表态：按钮变实心蓝，用户一眼能看出这条点过了 */
+.action-btn.on {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+}
+
+/* 卡片右上角的收藏心：半透明黑底保证压在任何实景图上都看得清 */
+.fav-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: rgb(15 23 42 / 45%);
+  color: #ffffff;
+  font-size: 15px;
+  line-height: 1;
+  cursor: pointer;
+  backdrop-filter: blur(4px);
+  transition:
+    background 0.15s ease,
+    transform 0.15s ease;
+}
+
+.fav-btn:hover {
+  background: rgb(15 23 42 / 70%);
+  transform: scale(1.08);
+}
+
+.fav-btn.on {
+  background: rgb(225 29 72 / 88%);
 }
 
 @keyframes mask-in {

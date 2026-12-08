@@ -26,6 +26,25 @@ vi.mock('vue-router', () => ({
   useRouter: () => ({ push: pushMock })
 }))
 
+/* 埋点走内存队列 + 5 秒定时器，测试里换成空实现，只断言「有没有被调用」。 */
+const trackClickMock = vi.fn()
+const trackSearchMock = vi.fn()
+const trackFavoriteMock = vi.fn()
+const trackLikeMock = vi.fn()
+const trackShareMock = vi.fn()
+const enterDwellMock = vi.fn()
+const leaveDwellMock = vi.fn()
+
+vi.mock('@/telemetry/track', () => ({
+  trackClick: (...args: unknown[]) => trackClickMock(...args),
+  trackSearch: (...args: unknown[]) => trackSearchMock(...args),
+  trackFavorite: (...args: unknown[]) => trackFavoriteMock(...args),
+  trackLike: (...args: unknown[]) => trackLikeMock(...args),
+  trackShare: (...args: unknown[]) => trackShareMock(...args),
+  enterDwell: (...args: unknown[]) => enterDwellMock(...args),
+  leaveDwell: () => leaveDwellMock()
+}))
+
 /** 构造一条检索结果。 */
 function hit(overrides: Record<string, unknown> = {}) {
   return {
@@ -90,6 +109,14 @@ describe('SearchView', () => {
       sourceName: '知识图谱·景点'
     })
     pushMock.mockReset()
+    trackClickMock.mockReset()
+    trackSearchMock.mockReset()
+    trackFavoriteMock.mockReset()
+    trackLikeMock.mockReset()
+    trackShareMock.mockReset()
+    enterDwellMock.mockReset()
+    leaveDwellMock.mockReset()
+    localStorage.clear()
   })
 
   it('挂载时查状态、拉分面，并按默认 Tab 先浏览一批景点', async () => {
@@ -479,5 +506,130 @@ describe('SearchView', () => {
     const wrapper = mount(SearchView)
     await flushPromises()
     expect(wrapper.find('.summary').exists()).toBe(false)
+  })
+
+  /* ---------------- 画像采集点 ---------------- */
+
+  it('点卡片会记录点击并开始停留计时，关抽屉时结算', async () => {
+    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 12, hits: [hit()] })
+    const wrapper = mount(SearchView)
+    await flushPromises()
+
+    await wrapper.get('.card').trigger('click')
+    await flushPromises()
+
+    expect(trackClickMock).toHaveBeenCalledWith({
+      targetType: 'ATTRACTION',
+      targetId: '5',
+      targetName: '千岛湖'
+    })
+    expect(enterDwellMock).toHaveBeenCalledTimes(1)
+
+    await wrapper.get('.drawer-close').trigger('click')
+    await flushPromises()
+    expect(leaveDwellMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('餐厅结果点击时对象类型上报为 RESTAURANT', async () => {
+    searchPoiMock.mockResolvedValue({
+      total: 1,
+      page: 1,
+      size: 12,
+      hits: [hit({ category: 'restaurant', title: '外婆家' })]
+    })
+    const wrapper = mount(SearchView)
+    await flushPromises()
+
+    await wrapper.get('.card').trigger('click')
+    await flushPromises()
+
+    expect(trackClickMock).toHaveBeenCalledWith({
+      targetType: 'RESTAURANT',
+      targetId: '5',
+      targetName: '外婆家'
+    })
+  })
+
+  it('提交关键词检索时记录检索词与当时的类别', async () => {
+    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 12, hits: [hit()] })
+    const wrapper = mount(SearchView)
+    await flushPromises()
+
+    await wrapper.get('input[placeholder]').setValue('火锅')
+    await clickSearch(wrapper)
+
+    expect(trackSearchMock).toHaveBeenCalledWith('火锅', 'attraction')
+  })
+
+  it('切 Tab 记录品类偏好，翻页不重复记检索词', async () => {
+    searchPoiMock.mockResolvedValue({ total: 30, page: 1, size: 12, hits: [hit()] })
+    const wrapper = mount(SearchView)
+    await flushPromises()
+
+    await wrapper.findAll('.tab').filter((t) => t.text().startsWith('酒店'))[0].trigger('click')
+    await flushPromises()
+    expect(trackClickMock).toHaveBeenCalledWith({
+      targetType: 'PAGE',
+      targetId: 'search:tab:hotel',
+      targetName: '酒店'
+    })
+
+    trackSearchMock.mockClear()
+    await wrapper.findAll('.pager-btn').filter((b) => b.text() === '2')[0].trigger('click')
+    await flushPromises()
+    expect(trackSearchMock).not.toHaveBeenCalled()
+  })
+
+  it('收藏按钮切换状态，只有新增收藏那一次上报', async () => {
+    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 12, hits: [hit()] })
+    const wrapper = mount(SearchView)
+    await flushPromises()
+
+    const fav = wrapper.get('.fav-btn')
+    expect(fav.text()).toBe('♡')
+
+    await fav.trigger('click')
+    await flushPromises()
+    expect(trackFavoriteMock).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('.fav-btn').text()).toBe('♥')
+
+    // 再点一次是取消收藏，不能又给画像加一次权重
+    await wrapper.get('.fav-btn').trigger('click')
+    await flushPromises()
+    expect(trackFavoriteMock).toHaveBeenCalledTimes(1)
+    expect(wrapper.get('.fav-btn').text()).toBe('♡')
+  })
+
+  it('抽屉里的想去与分享各自上报一次，连点想去不重复记', async () => {
+    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 12, hits: [hit()] })
+    const wrapper = mount(SearchView)
+    await flushPromises()
+
+    await wrapper.get('.card').trigger('click')
+    await flushPromises()
+
+    const actions = wrapper.findAll('.action-btn')
+    await actions[0].trigger('click')
+    await actions[0].trigger('click')
+    expect(trackLikeMock).toHaveBeenCalledTimes(1)
+
+    await actions[2].trigger('click')
+    await flushPromises()
+    expect(trackShareMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('卡片上的「去这里」记录为行程转化意图', async () => {
+    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 12, hits: [hit()] })
+    const wrapper = mount(SearchView)
+    await flushPromises()
+
+    await wrapper.get('.card .go-plan').trigger('click')
+    await flushPromises()
+
+    expect(trackClickMock).toHaveBeenCalledWith({
+      targetType: 'ITINERARY',
+      targetId: '5',
+      targetName: '千岛湖'
+    })
   })
 })
