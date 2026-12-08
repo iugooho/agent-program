@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travelagent.travelplanner.common.logging.PinyinDictionary;
 import com.travelagent.travelplanner.tool.application.CorrectionResult;
+import com.travelagent.travelplanner.tool.application.PoiDetail;
 import com.travelagent.travelplanner.tool.application.SearchFacade;
 import com.travelagent.travelplanner.tool.application.SearchHit;
 import com.travelagent.travelplanner.tool.application.SearchQuery;
@@ -437,6 +438,66 @@ public class ElasticsearchSearchFacade implements SearchFacade {
                 category.isBlank() ? null : category,
                 price,
                 rating);
+    }
+
+    @Override
+    public PoiDetail poiDetail(long id) {
+        if (id <= 0) {
+            return null;
+        }
+        try {
+            JsonNode response = execute(
+                    "GET", "/" + properties.attractionsIndex() + "/_doc/" + id, null);
+            JsonNode source = response.path("_source");
+            if (source.isMissingNode() || source.isNull() || source.isEmpty()) {
+                return null;
+            }
+            String category = source.path("category").asText("");
+            Double price = firstNumber(source, "ticket", "pricePerNight", "avgPrice");
+            String priceUnit = switch (category) {
+                case "hotel" -> "晚";
+                case "restaurant" -> "人";
+                default -> "起";
+            };
+            java.util.List<String> tags = new ArrayList<>();
+            String tagsFlat = source.path("tagsFlat").asText("");
+            if (!tagsFlat.isBlank()) {
+                for (String tag : tagsFlat.split("\\s+")) {
+                    if (!tag.isBlank()) {
+                        tags.add(tag);
+                    }
+                }
+            }
+            Double latitude = null;
+            Double longitude = null;
+            JsonNode location = source.path("location");
+            if (location.hasNonNull("lat")) {
+                latitude = location.path("lat").asDouble();
+                longitude = location.path("lon").asDouble();
+            }
+            String summary = source.path("summary").asText("");
+            String detail = source.path("detail").asText("");
+            return new PoiDetail(
+                    id,
+                    source.path("name").asText(""),
+                    category.isBlank() ? null : category,
+                    source.path("city").asText(""),
+                    source.path("district").asText(""),
+                    source.path("province").asText(""),
+                    source.path("address").asText(""),
+                    summary,
+                    detail.isBlank() ? summary : detail,
+                    source.hasNonNull("rating") ? source.path("rating").asDouble() : null,
+                    price,
+                    priceUnit,
+                    tags,
+                    latitude,
+                    longitude,
+                    source.path("sourceName").asText(""));
+        } catch (RuntimeException ex) {
+            log.debug("查询 POI 详情失败 id={}", id, ex);
+            return null;
+        }
     }
 
     /** 依次尝试多个价格字段，返回第一个有值的（景点门票 / 酒店房价 / 餐厅人均）。 */

@@ -3,19 +3,23 @@ package com.travelagent.travelplanner.tool.api;
 import com.travelagent.travelplanner.api.ApiResponse;
 import com.travelagent.travelplanner.auth.infrastructure.security.AuthenticatedUserProvider;
 import com.travelagent.travelplanner.tool.application.CorrectionResult;
+import com.travelagent.travelplanner.tool.application.PoiDetail;
 import com.travelagent.travelplanner.tool.application.SearchFacade;
 import com.travelagent.travelplanner.tool.application.SearchQuery;
 import com.travelagent.travelplanner.tool.application.SearchResult;
 import com.travelagent.travelplanner.tool.application.Suggestion;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
 
@@ -53,6 +57,27 @@ public class SearchController {
             @RequestParam(value = "limit", defaultValue = "10") int limit) {
         userProvider.require();
         return ApiResponse.ok(searchFacade.suggest(q, limit));
+    }
+
+    /**
+     * 单条 POI 详情。
+     *
+     * <p>列表只带标题、城市、摘要这几个轻字段；用户点开卡片时才取完整介绍，
+     * 避免每次搜索都把长文本搬一遍。</p>
+     *
+     * @param id 文档主键
+     * @return 详情；不存在时返回 404
+     */
+    @GetMapping("/poi/{id}")
+    @PreAuthorize("hasAuthority('tool.attraction')")
+    @Operation(summary = "POI 详情", description = "含完整介绍、地址、标签、经纬度与价格单位")
+    public ApiResponse<PoiDetail> poiDetail(@PathVariable("id") long id) {
+        userProvider.require();
+        PoiDetail detail = searchFacade.poiDetail(id);
+        if (detail == null) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "未找到该条目");
+        }
+        return ApiResponse.ok(detail);
     }
 
     /**

@@ -186,6 +186,48 @@ export async function fetchCities(limit = 60): Promise<CityFacet[]> {
   }
 }
 
+/** 单条 POI 的详情，与后端 PoiDetail 对应。 */
+export interface PoiDetail {
+  id: number
+  name: string
+  category?: EntityCategory | null
+  city?: string
+  district?: string
+  province?: string
+  address?: string
+  summary?: string
+  detail?: string
+  rating?: number | null
+  price?: number | null
+  priceUnit?: string
+  tags?: string[]
+  latitude?: number | null
+  longitude?: number | null
+  sourceName?: string
+}
+
+/**
+ * 取单条 POI 详情。
+ *
+ * <p>列表接口只返回标题、城市、摘要这几个轻字段；用户点开卡片时才取完整介绍，
+ * 避免每次搜索都把长文本搬一遍。</p>
+ *
+ * @param id 文档主键
+ */
+export async function fetchPoiDetail(id: number): Promise<PoiDetail> {
+  try {
+    const response = await http.get<{ code: number; message: string; data: PoiDetail }>(
+      `/v1/search/poi/${id}`
+    )
+    if (response.data.code !== 0) {
+      throw new Error(response.data.message)
+    }
+    return response.data.data
+  } catch (error: unknown) {
+    throw searchRequestError(error, '详情加载失败')
+  }
+}
+
 function searchRequestError(error: unknown, fallback: string): Error {
   if (axios.isAxiosError<{ message?: string }>(error)) {
     return new Error(error.response?.data?.message ?? fallback)

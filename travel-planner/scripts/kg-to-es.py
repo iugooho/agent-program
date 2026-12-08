@@ -109,6 +109,8 @@ INDEX_BODY = {
             "province": {"type": "keyword"},
             "district": {"type": "keyword"},
             "summary": {"type": "text", "analyzer": "zh_idx"},
+            # 详情页用的长文本：只存不索引，检索用 summary 就够，避免把索引撑大
+            "detail": {"type": "text", "index": False},
             "category": {"type": "keyword"},
             "tagsFlat": {"type": "text", "analyzer": "zh_idx"},
             "ticket": {"type": "double"},
@@ -241,6 +243,19 @@ def clean_summary(desc: str) -> str:
     return text.strip(" ；;。")[:300]
 
 
+def clean_detail(desc: str) -> str:
+    """详情页展示用的完整描述：清洗规则同上，但保留更长篇幅并整理空白。"""
+    text = clean_summary(desc)
+    if len(desc or "") > 300:
+        text = (desc or "")
+        text = re.sub(r"电话\s*[0-9\-]{6,}", "", text)
+        text = re.sub(r"评分\s*[0-9]+(?:\.[0-9])?", "", text)
+        text = text.strip(" ；;。")[:1200]
+    text = re.sub(r"\s*\n\s*", "\n", text)
+    text = re.sub(r"[ \t]{2,}", " ", text)
+    return text.strip()
+
+
 def pinyin_of(name: str) -> tuple[str, str]:
     if not lazy_pinyin or not name:
         return "", ""
@@ -329,6 +344,7 @@ def to_document(row: dict[str, Any]) -> dict[str, Any] | None:
         "district": district,
         "address": address,
         "summary": summary,
+        "detail": clean_detail(desc),
         "category": category,
         "tagsFlat": " ".join(parse_tags(desc)),
         "rating": parse_rating(desc),

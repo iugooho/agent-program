@@ -60,6 +60,19 @@ public interface SearchFacade {
     }
 
     /**
+     * 单条 POI 详情。
+     *
+     * <p>检索结果只带列表所需的轻量字段；用户点开某条时再单独取完整描述，
+     * 避免每次搜索都把长文本搬一遍。</p>
+     *
+     * @param id 文档主键
+     * @return 详情；条目不存在或后端不可用时返回 null
+     */
+    default PoiDetail poiDetail(long id) {
+        return null;
+    }
+
+    /**
      * 语义检索：把关键词编码成向量后做 kNN，理解「带小孩爬山」这类意图。
      *
      * <p>默认实现退回关键词检索，保证没有向量能力的实现（MySQL 直连）仍可用。</p>

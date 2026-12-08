@@ -6,12 +6,14 @@ import {
   correctTerm,
   fetchCategoryFacets,
   fetchCities,
+  fetchPoiDetail,
   fetchSearchStatus,
   fetchSuggestions,
   searchPoi,
   type CategoryFacets,
   type CityFacet,
   type EntityCategory,
+  type PoiDetail,
   type SearchMode
 } from '@/api/search'
 import type { SearchHit, Suggestion } from '@/api/schema'
@@ -31,6 +33,20 @@ const CATEGORY_LABEL: Record<string, string> = {
   attraction: '景点',
   restaurant: '餐厅',
   hotel: '酒店'
+}
+
+/** 封面上的类别符号。库里没有图片字段，用符号 + 渐变做统一封面。 */
+const CATEGORY_ICON: Record<string, string> = {
+  attraction: '⛰',
+  restaurant: '🍜',
+  hotel: '🏨'
+}
+
+/** 封面渐变的基准色相：景点蓝、餐厅橙、酒店青，各自在小范围内随名称偏移。 */
+const CATEGORY_HUE: Record<string, number> = {
+  attraction: 212,
+  restaurant: 22,
+  hotel: 174
 }
 
 const router = useRouter()
@@ -64,6 +80,14 @@ const correction = ref<{ suggestion: string; corrected: boolean } | null>(null)
 const suggestions = ref<Suggestion[]>([])
 const suggestOpen = ref(false)
 const suggestActive = ref(-1)
+
+/** 详情抽屉：用户点开某张卡片时才拉完整介绍。 */
+const detailOpen = ref(false)
+const detailLoading = ref(false)
+const detailError = ref('')
+const detail = ref<PoiDetail | null>(null)
+/** 当前打开的卡片，抽屉顶部封面要靠它取色和标题。 */
+const detailHit = ref<SearchHit | null>(null)
 
 /** 当前 Tab。默认落在景点，和原来的行为一致。 */
 const activeTab = ref<TabKey>('attraction')
@@ -124,6 +148,41 @@ function highlightOf(hit: SearchHit): Array<{ text: string; marked: boolean }> {
   const fragments = hit.highlights ?? {}
   const raw = fragments.summary?.[0] ?? hit.summary ?? ''
   return parseHighlight(raw)
+}
+
+/**
+ * 去掉地名重复的副标题。
+ *
+ * <p>知识图谱里很多行 description 就是「大理大理市」这种 city + 行政区名的拼接，
+ * 卡片上紧挨着城市角标再显示一遍纯属噪音，等于没写。这里从前往后剥掉重复的城市名，
+ * 剥完只剩「市 / 区 / 县」这类后缀（或什么都不剩）时整行不展示。</p>
+ */
+function summaryText(hit: SearchHit): string {
+  const raw = (hit.summary ?? '').trim()
+  if (!raw) {
+    return ''
+  }
+  const city = (hit.city ?? '').trim()
+  let rest = raw
+  if (city) {
+    // 最多剥三轮，防止异常数据把正常摘要吃掉
+    for (let i = 0; i < 3 && rest.length > city.length; i += 1) {
+      if (!rest.startsWith(city)) {
+        break
+      }
+      rest = rest.slice(city.length)
+    }
+  }
+  // 剥完只剩行政区后缀，说明原文就是地名堆叠，没必要显示
+  if (/^[市省区县镇州盟旗]{0,2}$/.test(rest)) {
+    return ''
+  }
+  return raw
+}
+
+/** 副标题的高亮片段；地名重复被判定为无意义时返回空数组。 */
+function summaryOf(hit: SearchHit): Array<{ text: string; marked: boolean }> {
+  return summaryText(hit) ? highlightOf(hit) : []
 }
 
 function parseHighlight(raw: string): Array<{ text: string; marked: boolean }> {
@@ -407,6 +466,89 @@ function priceUnit(hit: SearchHit): string {
   return ' 起'
 }
 
+/**
+ * 名称 → 稳定色相偏移。
+ *
+ * <p>让同类别的卡片封面颜色有细微差别，避免一整屏都是同一块蓝色；
+ * 同名条目每次刷新颜色一致（纯函数，不用随机数）。</p>
+ */
+function hueOf(hit: SearchHit): number {
+  const base = CATEGORY_HUE[hit.category ?? 'attraction'] ?? 212
+  let seed = 0
+  const text = hit.title ?? ''
+  for (let i = 0; i < text.length; i += 1) {
+    seed = (seed * 31 + text.charCodeAt(i)) % 360
+  }
+  return base + (seed % 36) - 18
+}
+
+/** 封面渐变，写成 CSS 变量交给样式消费。 */
+function coverStyle(hit: SearchHit): Record<string, string> {
+  const hue = hueOf(hit)
+  return {
+    '--cover-from': `hsl(${(hue + 360) % 360} 62% 58%)`,
+    '--cover-to': `hsl(${(hue + 34) % 360} 58% 38%)`
+  }
+}
+
+/** 封面上的大字：取名称第一个字，没有名称时用类别符号兜底。 */
+function glyphOf(hit: SearchHit): string {
+  const title = (hit.title ?? '').trim()
+  return title ? title.slice(0, 1) : CATEGORY_ICON[hit.category ?? 'attraction'] ?? '·'
+}
+
+/** 打开详情抽屉：先用列表已有的字段把壳渲染出来，再用接口返回的完整数据覆盖。 */
+async function openDetail(hit: SearchHit): Promise<void> {
+  detailHit.value = hit
+  detail.value = null
+  detailError.value = ''
+  detailOpen.value = true
+  detailLoading.value = true
+  try {
+    const id = hit.id
+    if (typeof id !== 'number') {
+      throw new Error('这条结果缺少编号，无法加载详情')
+    }
+    detail.value = await fetchPoiDetail(id)
+  } catch (error: unknown) {
+    detailError.value = error instanceof Error ? error.message : '详情加载失败'
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+function closeDetail(): void {
+  detailOpen.value = false
+  detailHit.value = null
+  detail.value = null
+  detailError.value = ''
+}
+
+/** 详细介绍按换行分段，避免一整段文字糊在抽屉里。 */
+function detailParagraphs(): string[] {
+  const text = detail.value?.detail || detail.value?.summary || ''
+  return text
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0)
+}
+
+/** 抽屉里的坐标展示，保留 4 位小数够用且不冗长。 */
+function coordText(): string {
+  const lat = detail.value?.latitude
+  const lng = detail.value?.longitude
+  if (typeof lat !== 'number' || typeof lng !== 'number') {
+    return ''
+  }
+  return `${lat.toFixed(4)}, ${lng.toFixed(4)}`
+}
+
+function onDetailKeydown(event: KeyboardEvent): void {
+  if (event.key === 'Escape' && detailOpen.value) {
+    closeDetail()
+  }
+}
+
 function loadMore(): void {
   if (hasMore.value && !searching.value) {
     void runSearch(page.value + 1)
@@ -421,7 +563,15 @@ onBeforeUnmount(() => {
   if (debounceTimer) {
     clearTimeout(debounceTimer)
   }
+  window.removeEventListener('keydown', onDetailKeydown)
+  document.body.style.overflow = ''
 })
+
+// 抽屉打开时锁住背景滚动，并支持 Esc 关闭
+watch(detailOpen, (open) => {
+  document.body.style.overflow = open ? 'hidden' : ''
+})
+window.addEventListener('keydown', onDetailKeydown)
 
 void loadStatus()
 void loadCities()
@@ -568,7 +718,20 @@ void runSearch(1)
       </div>
 
       <ul v-if="hits.length > 0" class="cards">
-        <li v-for="hit in hits" :key="`${hit.category ?? 'poi'}-${hit.id}`" class="card">
+        <li
+          v-for="hit in hits"
+          :key="`${hit.category ?? 'poi'}-${hit.id}`"
+          class="card"
+          :class="`card-${hit.category ?? 'poi'}`"
+          role="button"
+          tabindex="0"
+          @click="openDetail(hit)"
+          @keydown.enter.prevent="openDetail(hit)"
+        >
+          <div class="cover" :style="coverStyle(hit)">
+            <span class="cover-icon">{{ CATEGORY_ICON[hit.category ?? 'attraction'] }}</span>
+            <span class="cover-glyph">{{ glyphOf(hit) }}</span>
+          </div>
           <div class="card-head">
             <h2>
               <span v-if="hit.category && activeTab === 'all'" class="badge">
@@ -581,8 +744,8 @@ void runSearch(1)
             </h2>
             <span v-if="hit.city" class="city">{{ hit.city }}</span>
           </div>
-          <p class="summary">
-            <template v-for="(segment, index) in highlightOf(hit)" :key="index">
+          <p v-if="summaryText(hit)" class="summary">
+            <template v-for="(segment, index) in summaryOf(hit)" :key="index">
               <mark v-if="segment.marked">{{ segment.text }}</mark>
               <span v-else>{{ segment.text }}</span>
             </template>
@@ -591,9 +754,18 @@ void runSearch(1)
             <span class="meta">
               <span v-if="hit.rating" class="rating">★ {{ hit.rating.toFixed(1) }}</span>
               <span v-if="hit.price" class="price">¥{{ Math.round(hit.price) }}{{ priceUnit(hit) }}</span>
-              <span v-if="hit.sourceName" class="source">来源：{{ hit.sourceName }}</span>
+              <span v-if="!hit.rating && !hit.price && hit.sourceName" class="source">
+                {{ hit.sourceName }}
+              </span>
             </span>
-            <button type="button" class="go-plan" @click="planTrip(hit)">去这里</button>
+            <button
+              type="button"
+              class="go-plan"
+              @click.stop="planTrip(hit)"
+              @keydown.enter.stop
+            >
+              去这里
+            </button>
           </div>
         </li>
       </ul>
@@ -604,6 +776,79 @@ void runSearch(1)
         加载更多
       </button>
     </template>
+
+    <!-- 详情抽屉：点卡片从右侧滑出，不跳页，关掉后搜索状态原样保留 -->
+    <div v-if="detailOpen" class="drawer-mask" @click.self="closeDetail">
+      <aside class="drawer" role="dialog" aria-modal="true" aria-label="详情">
+        <header
+          class="drawer-cover"
+          :style="detailHit ? coverStyle(detailHit) : undefined"
+        >
+          <span class="cover-icon">{{ CATEGORY_ICON[detailHit?.category ?? 'attraction'] }}</span>
+          <span class="drawer-glyph">{{ detailHit ? glyphOf(detailHit) : '·' }}</span>
+          <button type="button" class="drawer-close" aria-label="关闭" @click="closeDetail">
+            ×
+          </button>
+        </header>
+
+        <div class="drawer-body">
+          <div class="drawer-title">
+            <h2>{{ detail?.name || detailHit?.title }}</h2>
+            <span v-if="detail?.category" class="badge">
+              {{ CATEGORY_LABEL[detail.category] ?? detail.category }}
+            </span>
+          </div>
+          <p class="drawer-sub">
+            <span v-if="detail?.city">{{ detail.city }}</span>
+            <span v-if="detail?.district">{{ detail.district }}</span>
+            <span v-if="detail?.address && detail.address !== `${detail.city ?? ''}${detail.district ?? ''}`">
+              {{ detail.address }}
+            </span>
+          </p>
+
+          <div class="drawer-stats">
+            <div v-if="detail?.rating" class="stat">
+              <span class="stat-label">评分</span>
+              <span class="stat-value rating">★ {{ detail.rating.toFixed(1) }}</span>
+            </div>
+            <div v-if="detail?.price" class="stat">
+              <span class="stat-label">参考价</span>
+              <span class="stat-value price">
+                ¥{{ Math.round(detail.price) }}/{{ detail.priceUnit ?? '起' }}
+              </span>
+            </div>
+            <div v-if="coordText()" class="stat">
+              <span class="stat-label">坐标</span>
+              <span class="stat-value mono">{{ coordText() }}</span>
+            </div>
+          </div>
+
+          <div v-if="detail?.tags && detail.tags.length > 0" class="drawer-tags">
+            <span v-for="tag in detail.tags" :key="tag" class="drawer-tag">{{ tag }}</span>
+          </div>
+
+          <p v-if="detailLoading" class="drawer-hint">正在加载介绍…</p>
+          <p v-else-if="detailError" class="drawer-hint error">{{ detailError }}</p>
+          <div v-else class="drawer-text">
+            <p v-for="(para, index) in detailParagraphs()" :key="index">{{ para }}</p>
+          </div>
+
+          <p v-if="detail?.sourceName" class="drawer-source">资料来源：{{ detail.sourceName }}</p>
+        </div>
+
+        <footer class="drawer-foot">
+          <button type="button" class="ghost" @click="closeDetail">关闭</button>
+          <button
+            v-if="detailHit"
+            type="button"
+            class="go-plan"
+            @click="planTrip(detailHit)"
+          >
+            用这个安排行程
+          </button>
+        </footer>
+      </aside>
+    </div>
   </section>
 </template>
 
@@ -611,9 +856,11 @@ void runSearch(1)
 .search-page {
   display: grid;
   gap: 18px;
-  max-width: 1000px;
+  /* 四列卡片需要比原来宽，1000px 塞四列会窄到放不下标题 */
+  max-width: 1320px;
   margin: 0 auto;
   padding: 8px 0 40px;
+  box-sizing: border-box;
 }
 
 .hero h1 {
@@ -888,17 +1135,39 @@ button.link {
 
 .result-head {
   display: flex;
+  align-items: center;
   gap: 16px;
+  padding: 8px 4px 0;
   color: #64748b;
   font-size: 13px;
 }
 
+/* 四列卡片墙；窄屏逐级退到 3 / 2 / 1 列 */
 .cards {
   display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 14px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+@media (max-width: 1200px) {
+  .cards {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 900px) {
+  .cards {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 620px) {
+  .cards {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* 三类 Tab：下方细线 + 激活态实心，和卡片风格保持一致 */
@@ -964,38 +1233,111 @@ button.link {
   vertical-align: middle;
 }
 
+/* 卡片：整张可点，顶部固定高封面，正文两行截断，底部贴底 */
 .card {
-  padding: 18px 20px;
-  border: 1px solid #dbe3ef;
-  border-radius: 16px;
+  display: flex;
+  flex-direction: column;
+  padding: 0 0 12px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
   background: #ffffff;
-  box-shadow: 0 10px 30px rgb(15 23 42 / 5%);
+  overflow: hidden;
+  cursor: pointer;
+  transition:
+    border-color 0.15s ease,
+    box-shadow 0.15s ease,
+    transform 0.15s ease;
+}
+
+.card:hover {
+  border-color: #c7d5ea;
+  box-shadow: 0 10px 24px rgb(15 23 42 / 10%);
+  transform: translateY(-2px);
+}
+
+.card:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+/* 封面：库里没有图片字段，用「类别色 + 名称首字」生成稳定且互不相同的封面 */
+.cover {
+  position: relative;
+  height: 104px;
+  background-image: linear-gradient(135deg, var(--cover-from), var(--cover-to));
+  overflow: hidden;
+}
+
+/* 斜向高光，让纯色渐变不至于太平 */
+.cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, rgb(255 255 255 / 22%) 0%, transparent 45%, rgb(0 0 0 / 10%) 100%);
+}
+
+.cover-icon {
+  position: absolute;
+  z-index: 1;
+  top: 8px;
+  left: 10px;
+  font-size: 14px;
+  opacity: 0.9;
+  filter: drop-shadow(0 1px 2px rgb(0 0 0 / 25%));
+}
+
+.cover-glyph {
+  position: absolute;
+  z-index: 1;
+  right: 10px;
+  bottom: -6px;
+  color: rgb(255 255 255 / 26%);
+  font-size: 56px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -2px;
+  user-select: none;
 }
 
 .card-head {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
+  padding: 10px 12px 0;
 }
 
 .card-head h2 {
   margin: 0;
-  font-size: 17px;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.45;
+  /* 长景点名最多两行，不许把卡片撑高 */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 .city {
-  padding: 3px 10px;
+  flex-shrink: 0;
+  padding: 1px 8px;
   border-radius: 999px;
   background: #f1f5f9;
   color: #475569;
-  font-size: 12px;
+  font-size: 11px;
+  line-height: 1.7;
 }
 
 .summary {
-  margin: 8px 0 0;
-  color: #334155;
-  line-height: 1.6;
+  margin: 6px 12px 0;
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 mark {
@@ -1009,8 +1351,10 @@ mark {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  margin-top: 12px;
+  gap: 8px;
+  /* 卡片等高时按钮统一贴底 */
+  margin-top: auto;
+  padding: 10px 12px 0;
   color: #94a3b8;
   font-size: 12px;
 }
@@ -1019,7 +1363,13 @@ mark {
   display: inline-flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 10px;
+  min-height: 18px;
+}
+
+.card-foot .source {
+  color: #a8b3c2;
+  font-size: 11px;
 }
 
 .card-foot .rating {
@@ -1039,13 +1389,14 @@ mark {
 /* 主操作放在最右，把「看一眼」和「去安排」分开 */
 .go-plan {
   margin-left: auto;
-  padding: 6px 16px;
+  padding: 5px 14px;
   border: 1px solid #2563eb;
   border-radius: 999px;
   background: #2563eb;
   color: #ffffff;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .go-plan:hover {
@@ -1059,5 +1410,215 @@ mark {
   border-radius: 16px;
   color: #64748b;
   text-align: center;
+}
+
+/* ---------- 详情抽屉 ---------- */
+
+.drawer-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  justify-content: flex-end;
+  background: rgb(15 23 42 / 38%);
+  backdrop-filter: blur(2px);
+  animation: mask-in 0.18s ease;
+}
+
+.drawer {
+  display: flex;
+  flex-direction: column;
+  width: min(520px, 100%);
+  height: 100%;
+  background: #ffffff;
+  box-shadow: -20px 0 60px rgb(15 23 42 / 18%);
+  animation: drawer-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.drawer-cover {
+  position: relative;
+  flex-shrink: 0;
+  height: 150px;
+  background-image: linear-gradient(135deg, var(--cover-from), var(--cover-to));
+}
+
+.drawer-cover::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, rgb(255 255 255 / 20%) 0%, transparent 50%, rgb(0 0 0 / 12%) 100%);
+}
+
+.drawer-glyph {
+  position: absolute;
+  z-index: 1;
+  right: 22px;
+  bottom: -14px;
+  color: rgb(255 255 255 / 24%);
+  font-size: 96px;
+  font-weight: 700;
+  line-height: 1;
+  user-select: none;
+}
+
+.drawer-close {
+  position: absolute;
+  z-index: 2;
+  top: 12px;
+  right: 12px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  border-radius: 50%;
+  background: rgb(15 23 42 / 35%);
+  color: #ffffff;
+  font-size: 20px;
+  line-height: 1;
+}
+
+.drawer-close:hover {
+  background: rgb(15 23 42 / 55%);
+}
+
+.drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 18px 22px 24px;
+}
+
+.drawer-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.drawer-title h2 {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.35;
+}
+
+.drawer-sub {
+  margin: 6px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  color: #64748b;
+  font-size: 13px;
+}
+
+.drawer-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.stat {
+  display: grid;
+  gap: 2px;
+  padding: 8px 14px;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+
+.stat-label {
+  color: #94a3b8;
+  font-size: 11px;
+}
+
+.stat-value {
+  color: #0f172a;
+  font-size: 16px;
+  font-weight: 650;
+}
+
+.stat-value.rating {
+  color: #f59e0b;
+}
+
+.stat-value.price {
+  color: #0f766e;
+}
+
+.stat-value.mono {
+  font-size: 13px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+
+.drawer-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.drawer-tag {
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 12px;
+}
+
+.drawer-text {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #eef2f7;
+}
+
+.drawer-text p {
+  margin: 0 0 12px;
+  color: #334155;
+  font-size: 14px;
+  line-height: 1.75;
+  text-align: justify;
+}
+
+.drawer-hint {
+  margin: 20px 0 0;
+  color: #94a3b8;
+  font-size: 13px;
+}
+
+.drawer-hint.error {
+  color: #b91c1c;
+}
+
+.drawer-source {
+  margin: 18px 0 0;
+  color: #a8b3c2;
+  font-size: 12px;
+}
+
+.drawer-foot {
+  display: flex;
+  flex-shrink: 0;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 22px;
+  border-top: 1px solid #eef2f7;
+  background: #ffffff;
+}
+
+@keyframes mask-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes drawer-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0.6;
+  }
+  to {
+    transform: translateX(0);
+    opacity: 1;
+  }
 }
 </style>

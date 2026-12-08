@@ -9,6 +9,7 @@ const fetchSearchStatusMock = vi.fn()
 const correctTermMock = vi.fn()
 const fetchCitiesMock = vi.fn()
 const fetchCategoryFacetsMock = vi.fn()
+const fetchPoiDetailMock = vi.fn()
 
 vi.mock('@/api/search', () => ({
   searchPoi: (...args: unknown[]) => searchPoiMock(...args),
@@ -16,7 +17,8 @@ vi.mock('@/api/search', () => ({
   fetchSearchStatus: (...args: unknown[]) => fetchSearchStatusMock(...args),
   correctTerm: (...args: unknown[]) => correctTermMock(...args),
   fetchCities: (...args: unknown[]) => fetchCitiesMock(...args),
-  fetchCategoryFacets: (...args: unknown[]) => fetchCategoryFacetsMock(...args)
+  fetchCategoryFacets: (...args: unknown[]) => fetchCategoryFacetsMock(...args),
+  fetchPoiDetail: (...args: unknown[]) => fetchPoiDetailMock(...args)
 }))
 
 const pushMock = vi.fn()
@@ -69,6 +71,23 @@ describe('SearchView', () => {
       attraction: 4433,
       restaurant: 2071,
       hotel: 1568
+    })
+    fetchPoiDetailMock.mockReset().mockResolvedValue({
+      id: 5,
+      name: '千岛湖',
+      category: 'attraction',
+      city: '杭州',
+      district: '淳安县',
+      address: '浙江省杭州市淳安县',
+      summary: '淳安县千岛湖镇',
+      detail: '千岛湖是人工湖。\n湖区面积 573 平方公里。',
+      rating: 4.6,
+      price: 130,
+      priceUnit: '起',
+      tags: ['湖泊', '亲子'],
+      latitude: 29.6,
+      longitude: 119.0,
+      sourceName: '知识图谱·景点'
     })
     pushMock.mockReset()
   })
@@ -337,5 +356,82 @@ describe('SearchView', () => {
     await wrapper.get('.more').trigger('click')
     await flushPromises()
     expect(wrapper.findAll('.card')).toHaveLength(3)
+  })
+
+  it('点卡片打开详情抽屉，展示完整介绍与坐标', async () => {
+    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 10, hits: [hit()] })
+    const wrapper = mount(SearchView)
+    await flushPromises()
+
+    await wrapper.get('.card').trigger('click')
+    await flushPromises()
+
+    expect(fetchPoiDetailMock).toHaveBeenCalledWith(5)
+    const drawer = wrapper.get('.drawer')
+    expect(drawer.text()).toContain('千岛湖')
+    expect(drawer.text()).toContain('人工湖')
+    expect(drawer.text()).toContain('29.6000, 119.0000')
+    expect(drawer.findAll('.drawer-tag')).toHaveLength(2)
+  })
+
+  it('详情加载失败时抽屉里给出错误提示，不影响列表', async () => {
+    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 10, hits: [hit()] })
+    fetchPoiDetailMock.mockRejectedValue(new Error('详情加载失败'))
+    const wrapper = mount(SearchView)
+    await flushPromises()
+
+    await wrapper.get('.card').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.get('.drawer').text()).toContain('详情加载失败')
+    expect(wrapper.findAll('.card')).toHaveLength(1)
+  })
+
+  it('抽屉可以用关闭按钮关掉', async () => {
+    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 10, hits: [hit()] })
+    const wrapper = mount(SearchView)
+    await flushPromises()
+
+    await wrapper.get('.card').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.drawer').exists()).toBe(true)
+
+    await wrapper.get('.drawer-close').trigger('click')
+    await flushPromises()
+    expect(wrapper.find('.drawer').exists()).toBe(false)
+  })
+
+  it('卡片上的「去这里」不会顺带打开详情抽屉', async () => {
+    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 10, hits: [hit()] })
+    const wrapper = mount(SearchView)
+    await flushPromises()
+
+    await wrapper.get('.card .go-plan').trigger('click')
+    await flushPromises()
+
+    expect(wrapper.find('.drawer').exists()).toBe(false)
+    expect(pushMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('卡片封面按名称生成稳定的渐变色和首字', async () => {
+    searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 10, hits: [hit()] })
+    const wrapper = mount(SearchView)
+    await flushPromises()
+
+    const cover = wrapper.get('.cover')
+    expect(cover.attributes('style')).toContain('--cover-from')
+    expect(cover.get('.cover-glyph').text()).toBe('千')
+  })
+
+  it('副标题只是地名堆叠时不渲染', async () => {
+    searchPoiMock.mockResolvedValue({
+      total: 1,
+      page: 1,
+      size: 10,
+      hits: [hit({ summary: '大理大理市', city: '大理', title: '洱海' })]
+    })
+    const wrapper = mount(SearchView)
+    await flushPromises()
+    expect(wrapper.find('.summary').exists()).toBe(false)
   })
 })
