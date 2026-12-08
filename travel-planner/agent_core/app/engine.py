@@ -145,6 +145,10 @@ def looks_like_smalltalk(text: str) -> bool:
         return False
     if has_travel_signal(t):
         return False
+    # "我想吃辣"这种四字偏好：不带地名、也不带疑问，按长度兜底会被当闲聊，
+    # 于是回一句"想去哪儿"；其实这是在改饮食，交给 adjust
+    if scope_guard.taste_preference(t):
+        return False
     if _SMALLTALK_RE.search(t):
         return True
     # 极短句才算闲聊，而且得"不带问题"：否则"成都天气怎么样"这种短问题
@@ -505,10 +509,30 @@ class TripPlannerEngine:
         elif intent == "adjust":
             payload.update({"adjust_done": False, "review": None, "intent": "adjust"})
 
-        return self._run(payload)
+        return self._run_and_remember(payload, text)
 
     def plan(self, text: str) -> dict[str, Any]:
         return self.chat(text, intent="plan")
+
+    def _run_and_remember(self, payload: dict[str, Any], text: str) -> dict[str, Any]:
+        """跑一轮，并把"问答"的答案写回消息历史。
+
+        以前只有闲聊会把 AI 回复存回去，问答答案一直是"说完就丢"。结果就是
+        用户先问"济南有什么好玩的"，再说"根据这个帮我排行程"——第二句话本身零信息，
+        而 intake 拿不到上一轮那份答案，只能从零问一遍天数人数，用户会觉得自己白说了。
+        行程类结果不存：底稿已经在 draft 里，再往消息里塞一份长 Markdown 只会挤掉历史。
+        """
+        state = self._run(payload)
+        if isinstance(state, dict) and str(state.get("intent") or payload.get("intent")) == "ask":
+            answer = str(state.get("answer") or "").strip()
+            if answer:
+                try:
+                    self.graph.update_state(
+                        self._config(), {"messages": [AIMessage(content=answer[:2000])]}
+                    )
+                except Exception:  # noqa: BLE001 - 记不住不影响这次回答
+                    pass
+        return state
 
     def _recent_messages(self, limit: int = 6) -> list[Any]:
         """图状态里的最近几轮消息；闲聊分支不走图，靠它接上文。"""

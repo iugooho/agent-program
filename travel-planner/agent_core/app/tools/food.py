@@ -25,6 +25,14 @@ def score_food(
     if "不吃辣" in taboos or "清淡" in taboos:
         if any(m in text for m in SPICY_MARKERS):
             score -= 22
+    # 反向偏好：说了"想吃辣"就得把川湘火锅往前提，否则重排还是原来那批清淡馆子
+    wants_spicy = any(
+        k in taboos for k in ("吃辣", "爱吃辣", "能吃辣", "无辣不欢", "重辣", "重口", "麻辣")
+    )
+    if wants_spicy and "不吃辣" not in taboos and "清淡" not in taboos:
+        score += 26 if any(m in text for m in SPICY_MARKERS) else -12
+    elif "微辣" in taboos and "不吃辣" not in taboos:
+        score += 12 if any(m in text for m in SPICY_MARKERS) else -4
     if "素食" in taboos:
         score += 8 if any(m in text for m in VEG_MARKERS) else -25
     if "清真" in taboos:

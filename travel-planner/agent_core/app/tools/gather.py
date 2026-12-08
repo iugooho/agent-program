@@ -472,7 +472,17 @@ def collect_city_bundle(
 
     # ---- 美食 ----
     raw_foods: list[dict[str, Any]] = []
-    for kw in ("餐厅", "小吃", "特色菜"):
+    # 口味偏好要落到检索词上：池子里本来就全是本地菜，
+    # 只在打分阶段加分是挑不出辣的，得先去搜一批辣的进来
+    food_kws = ["餐厅", "小吃", "特色菜"]
+    dietary_text = " ".join(str(x) for x in (requirements.get("dietary") or []))
+    if any(k in dietary_text for k in ("吃辣", "爱吃辣", "能吃辣", "无辣不欢", "重辣", "重口", "麻辣", "微辣")):
+        food_kws = ["川菜", "火锅", "湘菜"] + food_kws
+    elif "素食" in dietary_text:
+        food_kws = ["素食", "轻食"] + food_kws
+    elif "清真" in dietary_text:
+        food_kws = ["清真餐厅"] + food_kws
+    for kw in food_kws:
         try:
             raws = amap.text_search(kw, city=adcode, types="餐饮服务", offset=25)
         except AmapError:
@@ -481,7 +491,7 @@ def collect_city_bundle(
             poi = normalize_poi(raw, display_city)
             if poi and not _is_junk(poi["name"], poi["type"]):
                 raw_foods.append(poi)
-    foods = _dedupe(raw_foods)[:30]
+    foods = _dedupe(raw_foods)[:36]
 
     # ---- 片区 ----
     # 排期要"一天一个片区"，但候选里只有门牌号，模型只能凭名字猜"双廊在湖哪边"。

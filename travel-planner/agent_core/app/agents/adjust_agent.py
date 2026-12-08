@@ -125,6 +125,11 @@ def _heuristic_ops(instruction: str, draft: dict[str, Any]) -> dict[str, Any]:
         ops["requirements_patch"]["taboos"] = ["不购物"]
     if "不吃辣" in instruction:
         ops["requirements_patch"]["dietary"] = ["不吃辣"]
+    elif any(w in instruction for w in ("吃辣", "爱吃辣", "能吃辣", "无辣不欢", "重辣", "重口", "麻辣")):
+        # "我想吃辣"：模型不可用时要能认出来，否则重排后餐厅还是原来那批不辣的
+        ops["requirements_patch"]["dietary"] = ["吃辣"]
+    elif "微辣" in instruction:
+        ops["requirements_patch"]["dietary"] = ["微辣"]
     if "清淡" in instruction:
         ops["requirements_patch"]["dietary"] = ["清淡"]
     if any(w in instruction for w in ("轻松", "不累", "慢一点", "别太赶")):
@@ -141,6 +146,40 @@ def _heuristic_ops(instruction: str, draft: dict[str, Any]) -> dict[str, Any]:
 
 
 MAX_FOCUS_KM = 250.0  # 一日游能接受的最远单程（沙溪距大理古城约 120 km）
+
+SPICY_WORDS = ("吃辣", "爱吃辣", "能吃辣", "无辣不欢", "重辣", "重口", "麻辣", "微辣")
+
+
+def _supplement_foods(city_name: str, bundle: dict[str, Any], keywords: list[str], limit: int = 10) -> int:
+    """按口味补搜餐厅塞进候选池。
+
+    改口味时不会重新 gather，池子里还是原来那批本地菜，
+    加分再高也挑不出辣的，所以得现搜一批川湘火锅进来。
+    """
+    if not bundle.get("foods") and not city_name:
+        return 0
+    amap = get_amap()
+    geo = amap.city_center(city_name)
+    if not geo:
+        return 0
+    foods = bundle.setdefault("foods", [])
+    seen = {str(p.get("id")) for p in foods}
+    added = 0
+    for kw in keywords:
+        try:
+            raws = amap.text_search(kw, city=geo.get("adcode"), types="餐饮服务", offset=15)
+        except AmapError:
+            continue
+        for raw in raws:
+            poi = normalize_poi(raw, geo.get("city") or city_name)
+            if not poi or str(poi.get("id")) in seen:
+                continue
+            foods.insert(0, poi)
+            seen.add(str(poi.get("id")))
+            added += 1
+            if added >= limit:
+                return added
+    return added
 
 
 def _search_new(city_name: str, keyword: str, kind: str) -> dict[str, Any] | None:
@@ -242,6 +281,17 @@ def run(state: dict[str, Any]) -> dict[str, Any]:
         excluded = list(req.get("_excluded") or [])
         excluded.extend(removed)
         req["_excluded"] = list(dict.fromkeys(excluded))
+
+    # ---------- 口味变了就补一批对味的餐厅 ----------
+    dietary_text = " ".join(str(x) for x in (req.get("dietary") or []))
+    if research and any(word in dietary_text for word in SPICY_WORDS):
+        for bundle in research.get("cities") or []:
+            city_name = str(bundle.get("name") or "")
+            if not city_name:
+                continue
+            added = _supplement_foods(city_name, bundle, ["川菜", "火锅", "湘菜"])
+            if added:
+                trace.append(f"[adjust] {city_name} 按口味补了 {added} 家辣味餐厅进候选池")
 
     # ---------- 新增目的地 ----------
     new_dests = [str(x) for x in (ops.get("new_destinations") or []) if str(x).strip()]
