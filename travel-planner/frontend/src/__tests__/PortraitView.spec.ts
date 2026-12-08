@@ -3,13 +3,31 @@ import { createPinia, setActivePinia } from 'pinia'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
-import { fetchProfile, fetchRecentEvents } from '@/api/portrait'
+import { fetchProfile } from '@/api/portrait'
+import { fetchPortraitDetail, fetchPortraitUsers } from '@/api/portraitAdmin'
+import { useAuthStore } from '@/stores/auth'
+import { usePortraitStore } from '@/stores/portrait'
 import PortraitView from '@/views/PortraitView.vue'
-import { clearFavoritesForTest, toggleFavorite } from '@/utils/favorites'
+import { clearFavoritesForTest } from '@/utils/favorites'
+
+vi.mock('@/api/portraitAdmin', () => ({
+  fetchPortraitUsers: vi.fn(),
+  fetchPortraitDetail: vi.fn()
+}))
+
+const emptyProfile = {
+  userId: 1,
+  totalEvents: 0,
+  recent7dEvents: 0,
+  tags: [],
+  behaviors: [],
+  lastEventAt: null,
+  generatedAt: null
+}
 
 vi.mock('@/api/portrait', () => ({
-  fetchProfile: vi.fn(),
-  fetchRecentEvents: vi.fn(),
+  fetchProfile: vi.fn(async () => emptyProfile),
+  fetchRecentEvents: vi.fn(async () => []),
   PortraitApiError: class extends Error {}
 }))
 
@@ -20,33 +38,37 @@ vi.mock('@/telemetry/track', () => ({
   track: vi.fn()
 }))
 
-const mockedFetchProfile = vi.mocked(fetchProfile)
-const mockedFetchRecentEvents = vi.mocked(fetchRecentEvents)
+const mockedUsers = vi.mocked(fetchPortraitUsers)
+const mockedDetail = vi.mocked(fetchPortraitDetail)
 
-/** 一天前的时间戳，用来构造「昨天」分组。 */
-function daysAgo(days: number, hour = 10): string {
-  const date = new Date()
-  date.setDate(date.getDate() - days)
-  date.setHours(hour, 0, 0, 0)
-  return date.toISOString()
-}
-
-function profile(overrides: Record<string, unknown> = {}) {
+function user(overrides: Record<string, unknown> = {}) {
   return {
     userId: 1,
-    totalEvents: 42,
-    recent7dEvents: 12,
-    lastEventAt: daysAgo(0, 9),
-    generatedAt: daysAgo(0, 9),
-    tags: [
-      { name: '西湖', targetType: 'ATTRACTION', score: 12.5, percent: 100 },
-      { name: '马路边边麻辣烫', targetType: 'RESTAURANT', score: 8, percent: 64 }
-    ],
-    behaviors: [
-      { type: 'CLICK', label: '点击', count: 9 },
-      { type: 'FAVORITE', label: '收藏', count: 2 }
-    ],
+    username: 'demo',
+    nickname: '演示用户',
+    totalEvents: 20,
+    recent7dEvents: 6,
+    lastEventAt: new Date().toISOString(),
+    tags: [{ name: '外婆家', targetType: 'RESTAURANT', score: 9, percent: 100 }],
     ...overrides
+  }
+}
+
+function detailOf(target: ReturnType<typeof user>) {
+  return {
+    user: target,
+    behaviors: [{ type: 'CLICK', label: '点击', count: 8 }],
+    events: [
+      {
+        type: 'CLICK',
+        label: '点击',
+        targetType: 'RESTAURANT',
+        targetId: 'r1',
+        targetName: '外婆家',
+        createTime: new Date().toISOString()
+      }
+    ],
+    generatedAt: new Date().toISOString()
   }
 }
 
@@ -65,76 +87,109 @@ async function mountPage() {
   return wrapper
 }
 
-describe('PortraitView', () => {
+/** 给当前登录账号塞权限，模拟普通用户或管理员。 */
+function signIn(permissions: string[], id = 2) {
+  const auth = useAuthStore()
+  auth.user = {
+    id,
+    username: id === 2 ? 'admin' : 'demo',
+    nickname: id === 2 ? '本地管理员' : '演示用户',
+    email: '',
+    phone: '',
+    avatarUrl: '',
+    bio: '',
+    role: '',
+    roles: [],
+    permissions,
+    status: 'ACTIVE',
+    createTime: '',
+    lastLoginTime: ''
+  }
+}
+
+describe('PortraitView（用户画像）', () => {
   beforeEach(() => {
     setActivePinia(createPinia())
     clearFavoritesForTest()
-    mockedFetchProfile.mockReset().mockResolvedValue(profile())
-    mockedFetchRecentEvents.mockReset().mockResolvedValue([])
+    mockedUsers.mockReset().mockResolvedValue({ items: [user()], total: 1, page: 1, size: 8 })
+    mockedDetail.mockReset().mockResolvedValue(detailOf(user()))
+    const portrait = usePortraitStore()
+    portrait.profile = null as never
+    portrait.events = []
   })
 
-  it('摘要用一句话给出结论，而不是只堆数字', async () => {
+  it('管理员进来先拉用户名单，并默认打开第一个人的画像', async () => {
+    signIn(['admin.user.read', 'user.profile.read'])
     const wrapper = await mountPage()
-    const hero = wrapper.get('.hero-text').text()
-    expect(hero).toContain('西湖')
-    expect(hero).toContain('景点')
-    expect(hero).toContain('马路边边麻辣烫')
-    expect(wrapper.get('.hero-stats').text()).toContain('42')
+
+    expect(mockedUsers).toHaveBeenCalledWith('', 1, 8)
+    expect(mockedDetail).toHaveBeenCalledWith(1)
+    expect(wrapper.get('.user-panel').text()).toContain('演示用户')
+    expect(wrapper.text()).toContain('用户画像')
+    // 右侧展示的是被选中那个人的兴趣，不是自己的
+    expect(wrapper.get('.hero-text').text()).toContain('外婆家')
   })
 
-  it('偏好构成按对象类型汇总，图例带占比', async () => {
-    const wrapper = await mountPage()
-    const legend = wrapper.findAll('.legend li').map((li) => li.text())
-    // 12.5 : 8 → 61% : 39%
-    expect(legend[0]).toContain('景点')
-    expect(legend[0]).toContain('61%')
-    expect(legend[1]).toContain('餐厅')
-    expect(legend[1]).toContain('39%')
-    expect(wrapper.findAll('.stack-seg')).toHaveLength(2)
-  })
-
-  it('兴趣排行把类别渲染成彩色 chip，第一名带高亮序号', async () => {
-    const wrapper = await mountPage()
-    const chips = wrapper.findAll('.chip').map((c) => c.text())
-    expect(chips).toEqual(['景点', '餐厅'])
-    expect(wrapper.get('.rank').classes()).toContain('top')
-    // 第一条的横条是满宽，第二条按分值比例缩短
-    expect(wrapper.findAll('.tag-fill')[0].attributes('style')).toContain('100%')
-  })
-
-  it('没有行为时给出空状态与引导，不渲染空的图表', async () => {
-    mockedFetchProfile.mockResolvedValue(
-      profile({ tags: [], behaviors: [], totalEvents: 0, recent7dEvents: 0, lastEventAt: null })
+  it('点另一个用户，右侧换成他的画像', async () => {
+    signIn(['admin.user.read'])
+    mockedUsers.mockResolvedValue({
+      items: [user(), user({ userId: 3, username: 'lisi', nickname: '李四', tags: [] })],
+      total: 2,
+      page: 1,
+      size: 8
+    })
+    mockedDetail.mockImplementation(async (id: number) =>
+      id === 3
+        ? detailOf(user({ userId: 3, username: 'lisi', nickname: '李四', tags: [] }))
+        : detailOf(user())
     )
     const wrapper = await mountPage()
 
-    expect(wrapper.get('.hero-text').text()).toContain('还没有足够的行为')
-    expect(wrapper.find('.stack').exists()).toBe(false)
-    expect(wrapper.text()).toContain('还没有足够的行为数据')
+    await wrapper.findAll('.user-list li')[1].trigger('click')
+    await flushPromises()
+
+    expect(mockedDetail).toHaveBeenLastCalledWith(3)
+    expect(wrapper.get('.subject-name').text()).toContain('李四')
   })
 
-  it('最近行为按天分组，今天与昨天分开', async () => {
-    mockedFetchRecentEvents.mockResolvedValue([
-      { type: 'CLICK', label: '点击', targetType: 'RESTAURANT', targetId: 'r1', targetName: '火锅店', createTime: daysAgo(0, 11) },
-      { type: 'FAVORITE', label: '收藏', targetType: 'ATTRACTION', targetId: 'a1', targetName: '西湖', createTime: daysAgo(0, 9) },
-      { type: 'SEARCH', label: '搜索', targetType: 'KEYWORD', targetId: '川菜', targetName: '川菜', createTime: daysAgo(1, 15) }
-    ])
+  it('输入关键字后按第 1 页重新检索', async () => {
+    signIn(['admin.user.read'])
     const wrapper = await mountPage()
 
-    const labels = wrapper.findAll('.day-label').map((n) => n.text())
-    expect(labels).toEqual(['今天', '昨天'])
-    expect(wrapper.findAll('.event-list li')).toHaveLength(3)
-    // 关键词类行为展示检索词本身
-    expect(wrapper.text()).toContain('川菜')
+    await wrapper.get('.user-search').setValue('李四')
+    await flushPromises()
+
+    expect(mockedUsers).toHaveBeenLastCalledWith('李四', 1, 8)
   })
 
-  it('收藏夹与检索页共享同一份数据，空时给出引导', async () => {
-    const empty = await mountPage()
-    expect(empty.text()).toContain('还没有收藏')
+  it('人数超过一页时可以翻页', async () => {
+    signIn(['admin.user.read'])
+    mockedUsers.mockResolvedValue({ items: [user()], total: 20, page: 1, size: 8 })
+    const wrapper = await mountPage()
 
-    toggleFavorite({ id: 7, title: '外婆家', category: 'restaurant', city: '杭州' })
-    const filled = await mountPage()
-    expect(filled.get('.fav-title').text()).toBe('外婆家')
-    expect(filled.get('.fav-meta').text()).toContain('餐厅')
+    expect(wrapper.get('.user-pager').text()).toContain('1 / 3')
+    await wrapper.findAll('.user-pager button')[1].trigger('click')
+    await flushPromises()
+    expect(mockedUsers).toHaveBeenLastCalledWith('', 2, 8)
+  })
+
+  it('没有管理权限时不显示用户名单，只展示自己的画像', async () => {
+    signIn(['user.profile.read'], 1)
+    vi.mocked(fetchProfile).mockResolvedValue({
+      userId: 1,
+      totalEvents: 5,
+      recent7dEvents: 5,
+      tags: [{ name: '西湖', targetType: 'ATTRACTION', score: 3, percent: 100 }],
+      behaviors: [{ type: 'CLICK', label: '点击', count: 5 }],
+      lastEventAt: new Date().toISOString(),
+      generatedAt: new Date().toISOString()
+    })
+
+    const wrapper = await mountPage()
+
+    expect(mockedUsers).not.toHaveBeenCalled()
+    expect(wrapper.find('.user-panel').exists()).toBe(false)
+    expect(wrapper.text()).toContain('没有查看他人画像的权限')
+    expect(wrapper.get('.hero-text').text()).toContain('西湖')
   })
 })

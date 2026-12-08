@@ -1,26 +1,48 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
+import { fetchPortraitDetail, fetchPortraitUsers } from '@/api/portraitAdmin'
+import type { PortraitUserDetailView, PortraitUserView } from '@/api/portraitAdmin'
 import type { EventView, TagView } from '@/api/schema'
+import { useAuthStore } from '@/stores/auth'
 import { usePortraitStore } from '@/stores/portrait'
 import { flush, trackDwell, trackPageView } from '@/telemetry/track'
 import { favorites } from '@/utils/favorites'
 
+const auth = useAuthStore()
 const portrait = usePortraitStore()
 const router = useRouter()
 
 const DEMO_TARGET = { targetType: 'ATTRACTION', targetId: '1024', targetName: '西湖' }
-const PAGE_TARGET = { targetType: 'PAGE', targetId: 'portrait', targetName: '我的画像' }
+const PAGE_TARGET = { targetType: 'PAGE', targetId: 'portrait', targetName: '用户画像' }
+
+/** 左栏每页人数。8 条一屏，再多就盖过右侧画像本身。 */
+const USER_PAGE_SIZE = 8
+
+/**
+ * 有 admin.user.read 的人看全站用户，其他人只看自己。
+ *
+ * <p>不是两套页面：同一个布局，左栏在无权限时整块不渲染，右侧照常显示自己的画像。
+ * 这样普通用户点进「用户画像」不会撞上 403，管理员也不用额外记一个入口。</p>
+ */
+const adminMode = computed(() => auth.can('admin.user.read'))
+
+const users = ref<PortraitUserView[]>([])
+const userTotal = ref(0)
+const userPage = ref(1)
+const keyword = ref('')
+const selectedId = ref<number | null>(null)
+const detail = ref<PortraitUserDetailView | null>(null)
+
+const listLoading = ref(false)
+const detailLoading = ref(false)
+const errorText = ref('')
 
 let mountedAt = Date.now()
 
-/**
- * 对象类型 → 展示元信息。
- *
- * <p>颜色是这套页面的主线索：兴趣排行、类别占比、行为时间轴都用同一套色，
- * 用户扫一眼就知道自己「偏吃还是偏玩」。</p>
- */
+/* ---------------- 展示元信息 ---------------- */
+
 const TYPE_META: Record<string, { label: string; color: string; icon: string }> = {
   ATTRACTION: { label: '景点', color: '#2563eb', icon: '⛰' },
   RESTAURANT: { label: '餐厅', color: '#ea580c', icon: '🍜' },
@@ -30,7 +52,6 @@ const TYPE_META: Record<string, { label: string; color: string; icon: string }> 
   PAGE: { label: '页面', color: '#64748b', icon: '📄' }
 }
 
-/** 行为类型 → 图标，时间轴上一眼分辨是「看」还是「藏」。 */
 const EVENT_ICON: Record<string, string> = {
   VIEW: '👁',
   SEARCH: '🔍',
@@ -46,10 +67,6 @@ function metaOf(type?: string) {
   return TYPE_META[type ?? ''] ?? { label: type ?? '未知', color: '#94a3b8', icon: '·' }
 }
 
-/**
- * 收藏条目里存的是检索页的类别（attraction / restaurant / hotel），
- * 画像这套用的是 targetType（ATTRACTION / ...），两边对一下才能共用配色。
- */
 function categoryType(category?: string): string {
   const map: Record<string, string> = {
     attraction: 'ATTRACTION',
@@ -59,30 +76,60 @@ function categoryType(category?: string): string {
   return map[category ?? ''] ?? 'ATTRACTION'
 }
 
-/* ---------------- 派生数据 ---------------- */
+/* ---------------- 当前展示哪一个用户 ---------------- */
 
-/** 累计行为与近期活跃的「最近一次」文本。 */
-const lastActiveText = computed(() => {
-  const raw = portrait.profile?.lastEventAt
-  if (!raw) {
-    return '还没有行为'
+/** 管理员选中自己时，行为也算「本人」，可以看收藏和演示面板。 */
+const viewingSelf = computed(() => !adminMode.value || selectedId.value === auth.user?.id)
+
+const currentTags = computed<TagView[]>(() =>
+  adminMode.value ? detail.value?.user.tags ?? [] : portrait.tags
+)
+const currentBehaviors = computed(() =>
+  adminMode.value ? detail.value?.behaviors ?? [] : portrait.behaviors
+)
+const currentEvents = computed<EventView[]>(() =>
+  adminMode.value ? detail.value?.events ?? [] : portrait.events
+)
+const currentTotal = computed(() =>
+  adminMode.value ? detail.value?.user.totalEvents ?? 0 : portrait.totalEvents
+)
+const currentRecent = computed(() =>
+  adminMode.value ? detail.value?.user.recent7dEvents ?? 0 : portrait.recent7dEvents
+)
+const currentLastEventAt = computed(() =>
+  adminMode.value ? detail.value?.user.lastEventAt : portrait.profile?.lastEventAt
+)
+
+/** 标题上的人名：管理员看别人时是「昵称（账号）」，看自己时是「我的画像」。 */
+const subjectName = computed(() => {
+  if (!adminMode.value) {
+    return auth.user?.nickname || auth.user?.username || '我'
   }
-  const date = new Date(raw)
-  if (Number.isNaN(date.getTime())) {
-    return '还没有行为'
+  const user = detail.value?.user
+  if (!user) {
+    return '未选择用户'
   }
-  return relativeTime(date)
+  const nickname = user.nickname?.trim()
+  const username = user.username?.trim()
+  if (nickname && username && nickname !== username) {
+    return `${nickname}（${username}）`
+  }
+  return nickname || username || `用户 #${user.userId}`
 })
 
-/**
- * 按对象类型汇总兴趣得分。
- *
- * <p>只统计后端返回的前 N 个标签，因此这里算的是「已上榜兴趣」的构成比例，
- * 用来回答「我更常看吃的还是玩的」，不是全量行为的精确占比。</p>
- */
+const subjectInitial = computed(() => (subjectName.value || '·').slice(0, 1))
+
+/* ---------------- 派生数据 ---------------- */
+
+const lastActiveText = computed(() => {
+  const raw = currentLastEventAt.value
+  const date = parseDate(raw)
+  return date ? relativeTime(date) : '还没有行为'
+})
+
 const categoryStats = computed(() => {
   const totals = new Map<string, { score: number; count: number }>()
-  for (const tag of portrait.tags) {
+  for (const tag of currentTags.value) {
     const key = tag.targetType ?? 'PAGE'
     const current = totals.get(key) ?? { score: 0, count: 0 }
     current.score += tag.score ?? 0
@@ -103,43 +150,39 @@ const categoryStats = computed(() => {
     .sort((a, b) => b.score - a.score)
 })
 
-/** 一句话摘要：让人不用看图表也知道画像说了什么。 */
 const summaryText = computed(() => {
-  if (portrait.tags.length === 0) {
-    return '还没有足够的行为。去检索页点几个景点、餐厅或酒店，这里会立刻长出你的偏好。'
+  if (currentTags.value.length === 0) {
+    return '这个用户还没有足够的行为。有人在检索页点几个景点、餐厅或酒店，这里就会长出偏好。'
   }
-  const top = portrait.tags[0]
+  const top = currentTags.value[0]
   const topMeta = metaOf(top.targetType)
-  const runnerUp = portrait.tags[1]
+  const runnerUp = currentTags.value[1]
   const categoryLine = categoryStats.value[0]
   const parts = [
     `最感兴趣的是「${top.name}」（${topMeta.label}）`,
     runnerUp ? `其次是「${runnerUp.name}」` : '',
     categoryLine && categoryLine.percent >= 50
-      ? `从品类看，你的注意力有 ${categoryLine.percent}% 落在${categoryLine.label}上`
+      ? `注意力有 ${categoryLine.percent}% 落在${categoryLine.label}上`
       : ''
   ].filter(Boolean)
   return `${parts.join('，')}。`
 })
 
-/** 兴趣排行的横条宽度：以第一名作为 100%，看相对差距。 */
 function tagWidth(tag: TagView): number {
-  const max = portrait.tags[0]?.score ?? 0
+  const max = currentTags.value[0]?.score ?? 0
   if (max <= 0) {
     return 0
   }
   return Math.max(4, Math.round(((tag.score ?? 0) * 100) / max))
 }
 
-/**
- * 最近行为按天分组。
- *
- * <p>流水一股脑列 20 条看不出节奏，按「今天 / 昨天 / 日期」分开，
- * 才能看出「今天集中看餐厅」这种模式。</p>
- */
+const maxBehavior = computed(() =>
+  currentBehaviors.value.reduce((max, item) => Math.max(max, item.count ?? 0), 1)
+)
+
 const groupedEvents = computed(() => {
   const groups: Array<{ label: string; items: EventView[] }> = []
-  for (const event of portrait.events) {
+  for (const event of currentEvents.value) {
     const label = dayLabel(event.createTime)
     const last = groups[groups.length - 1]
     if (last && last.label === label) {
@@ -151,10 +194,86 @@ const groupedEvents = computed(() => {
   return groups
 })
 
-/** 收藏夹只放最近 6 条，多了这一块会盖过画像本身。 */
 const recentFavorites = computed(() => favorites.value.slice(0, 6))
+const totalUserPages = computed(() => Math.max(1, Math.ceil(userTotal.value / USER_PAGE_SIZE)))
+
+/* ---------------- 数据加载 ---------------- */
+
+async function loadUsers(targetPage = 1): Promise<void> {
+  listLoading.value = true
+  errorText.value = ''
+  try {
+    const result = await fetchPortraitUsers(keyword.value, targetPage, USER_PAGE_SIZE)
+    users.value = result.items ?? []
+    userTotal.value = result.total ?? 0
+    userPage.value = result.page ?? targetPage
+    // 选中项不在当前页时退到第一个人，避免右侧显示的人和左栏对不上
+    const stillVisible = users.value.some((item) => item.userId === selectedId.value)
+    if (!stillVisible) {
+      selectedId.value = users.value[0]?.userId ?? null
+    }
+  } catch (error: unknown) {
+    errorText.value = readError(error, '加载用户列表失败')
+    users.value = []
+    userTotal.value = 0
+  } finally {
+    listLoading.value = false
+  }
+}
+
+async function loadDetail(userId: number): Promise<void> {
+  detailLoading.value = true
+  errorText.value = ''
+  try {
+    detail.value = await fetchPortraitDetail(userId)
+  } catch (error: unknown) {
+    errorText.value = readError(error, '加载画像详情失败')
+    detail.value = null
+  } finally {
+    detailLoading.value = false
+  }
+}
+
+function selectUser(userId: number): void {
+  if (selectedId.value === userId) {
+    return
+  }
+  selectedId.value = userId
+}
+
+async function refresh(): Promise<void> {
+  if (adminMode.value) {
+    await loadUsers(userPage.value)
+    if (selectedId.value !== null) {
+      await loadDetail(selectedId.value)
+    }
+    return
+  }
+  await portrait.load()
+}
+
+function goUserPage(target: number): void {
+  if (target < 1 || target > totalUserPages.value || target === userPage.value) {
+    return
+  }
+  void loadUsers(target)
+}
+
+watch(selectedId, (next) => {
+  if (adminMode.value && next !== null) {
+    void loadDetail(next)
+  }
+})
+
+watch(keyword, () => {
+  void loadUsers(1)
+})
 
 /* ---------------- 工具函数 ---------------- */
+
+function readError(error: unknown, fallback: string): string {
+  return error instanceof Error ? error.message : fallback
+}
 
 function dayLabel(value?: string): string {
   const date = parseDate(value)
@@ -163,7 +282,8 @@ function dayLabel(value?: string): string {
   }
   const today = new Date()
   const startOfToday = new Date(today.getFullYear(), today.getMonth(), today.getDate()).getTime()
-  const diffDays = Math.floor((startOfToday - new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()) / 86_400_000)
+  const startOfThatDay = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime()
+  const diffDays = Math.floor((startOfToday - startOfThatDay) / 86_400_000)
   if (diffDays === 0) {
     return '今天'
   }
@@ -202,7 +322,6 @@ function formatTime(value?: string): string {
     : ''
 }
 
-/** 停留时长写成「2 分 30 秒」比百分比更好懂。 */
 function dwellText(ms?: number): string {
   if (!ms || ms < 1_000) {
     return ''
@@ -233,8 +352,14 @@ function goSearch(): void {
 
 onMounted(async () => {
   mountedAt = Date.now()
-  trackPageView('portrait', '我的画像')
+  trackPageView('portrait', '用户画像')
   await portrait.load()
+  if (adminMode.value) {
+    await loadUsers(1)
+    if (selectedId.value !== null) {
+      await loadDetail(selectedId.value)
+    }
+  }
 })
 
 onBeforeUnmount(() => {
@@ -246,196 +371,280 @@ onBeforeUnmount(() => {
 <template>
   <section class="portrait-page">
     <header class="page-head">
-      <p class="eyebrow">BEHAVIOR PROFILE</p>
+      <p class="eyebrow">{{ adminMode ? 'USER PORTRAITS' : 'BEHAVIOR PROFILE' }}</p>
       <div class="head-row">
         <div>
-          <h1>我的画像</h1>
+          <h1>用户画像</h1>
           <p class="subtitle">
-            点击、搜索、点赞、收藏、分享与停留时长会实时累加成兴趣特征，旧行为按 14 天半衰期衰减。
+            <template v-if="adminMode">
+              全站用户的行为画像。点击、搜索、点赞、收藏、分享与停留时长实时累加成兴趣特征，
+              旧行为按 14 天半衰期衰减。选左侧某个人，右侧就是他一个人的画像。
+            </template>
+            <template v-else>
+              当前账号没有查看他人画像的权限，这里显示的是你自己的画像。
+            </template>
           </p>
         </div>
-        <button type="button" class="refresh" :disabled="portrait.loading" @click="portrait.load">
-          {{ portrait.loading ? '刷新中…' : '刷新画像' }}
+        <button type="button" class="refresh" :disabled="listLoading || detailLoading" @click="refresh">
+          {{ listLoading || detailLoading ? '加载中…' : '刷新' }}
         </button>
       </div>
     </header>
 
-    <div v-if="portrait.error" class="alert" role="alert">
-      <span>{{ portrait.error }}</span>
-      <button type="button" @click="portrait.dismissError">知道了</button>
+    <div v-if="errorText || portrait.error" class="alert" role="alert">
+      <span>{{ errorText || portrait.error }}</span>
+      <button type="button" @click="errorText = ''; portrait.dismissError()">知道了</button>
     </div>
 
-    <!-- 摘要：先给结论，再给图表。不让人自己去读横条 -->
-    <section class="hero">
-      <div class="hero-main">
-        <span class="hero-label">画像摘要</span>
-        <p class="hero-text">{{ summaryText }}</p>
-      </div>
-      <dl class="hero-stats">
-        <div>
-          <dt>累计行为</dt>
-          <dd>{{ portrait.totalEvents }}</dd>
+    <div class="layout" :class="{ split: adminMode }">
+      <!-- 左栏：用户名单。没有管理权限时整块不渲染 -->
+      <aside v-if="adminMode" class="user-panel">
+        <div class="panel-head">
+          <h2>用户</h2>
+          <span class="hint">共 {{ userTotal }} 人</span>
         </div>
-        <div>
-          <dt>近 7 天</dt>
-          <dd>{{ portrait.recent7dEvents }}</dd>
-        </div>
-        <div>
-          <dt>最近活跃</dt>
-          <dd class="hero-small">{{ lastActiveText }}</dd>
-        </div>
-      </dl>
-    </section>
-
-    <!-- 类别构成：一条堆叠条 + 图例，比四个并排的百分数好读 -->
-    <section v-if="categoryStats.length > 0" class="card">
-      <header class="card-head">
-        <h2>偏好构成</h2>
-        <span class="hint">按已上榜兴趣的衰减得分计算</span>
-      </header>
-      <div class="stack" role="img" aria-label="各类别兴趣占比">
-        <span
-          v-for="item in categoryStats"
-          :key="item.key"
-          class="stack-seg"
-          :style="{ width: `${item.percent}%`, background: item.color }"
-          :title="`${item.label} ${item.percent}%`"
-        />
-      </div>
-      <ul class="legend">
-        <li v-for="item in categoryStats" :key="item.key">
-          <span class="dot" :style="{ background: item.color }" />
-          <span class="legend-label">{{ item.icon }} {{ item.label }}</span>
-          <span class="legend-value">{{ item.percent }}%</span>
-          <span class="legend-count">{{ item.count }} 条</span>
-        </li>
-      </ul>
-    </section>
-
-    <div class="grid">
-      <!-- 兴趣排行：类别色点 + 相对条 + 分数 -->
-      <section class="card">
-        <header class="card-head">
-          <h2>兴趣排行</h2>
-          <span class="hint">按衰减得分排序</span>
-        </header>
-        <p v-if="portrait.tags.length === 0" class="empty">
-          还没有足够的行为数据，去检索页点几个地方试试。
-        </p>
-        <ul v-else class="tag-list">
-          <li v-for="(tag, index) in portrait.tags" :key="`${tag.targetType}-${tag.name}`" class="tag-row">
-            <span class="rank" :class="{ top: index === 0 }">{{ index + 1 }}</span>
-            <span class="tag-main">
-              <span class="tag-title">
-                <span class="tag-name">{{ tag.name }}</span>
-                <span class="chip" :style="{ color: metaOf(tag.targetType).color, background: `${metaOf(tag.targetType).color}14` }">
-                  {{ metaOf(tag.targetType).label }}
+        <input v-model="keyword" class="user-search" placeholder="账号 / 昵称 / 邮箱" />
+        <ul v-if="users.length > 0" class="user-list">
+          <li
+            v-for="item in users"
+            :key="item.userId"
+            :class="{ active: item.userId === selectedId }"
+            @click="selectUser(item.userId)"
+          >
+            <span class="avatar">{{ (item.nickname || item.username || '·').slice(0, 1) }}</span>
+            <span class="user-main">
+              <span class="user-name">
+                {{ item.nickname || item.username }}
+                <span v-if="item.userId === auth.user?.id" class="self-tag">我</span>
+              </span>
+              <span class="user-meta">
+                {{ item.totalEvents }} 次行为 · {{ item.recent7dEvents }} 次近 7 天
+              </span>
+              <span v-if="item.tags.length > 0" class="user-tags">
+                <span
+                  v-for="tag in item.tags"
+                  :key="`${item.userId}-${tag.targetType}-${tag.name}`"
+                  class="user-tag"
+                >
+                  {{ tag.name }}
                 </span>
               </span>
-              <span class="tag-bar">
-                <span
-                  class="tag-fill"
-                  :style="{ width: `${tagWidth(tag)}%`, background: metaOf(tag.targetType).color }"
-                />
-              </span>
             </span>
-            <span class="tag-score">{{ tag.score?.toFixed(1) }}</span>
+            <span class="user-dot" :style="{ background: metaOf(item.tags[0]?.targetType).color }" />
           </li>
         </ul>
-      </section>
+        <p v-else-if="!listLoading" class="empty">没有匹配的用户。</p>
 
-      <!-- 行为分布：保留六类行为的绝对次数 -->
-      <section class="card">
-        <header class="card-head">
-          <h2>行为分布</h2>
-          <span class="hint">累计次数</span>
-        </header>
-        <p v-if="portrait.behaviors.length === 0" class="empty">暂无行为记录。</p>
-        <ul v-else class="behavior-list">
-          <li v-for="item in portrait.behaviors" :key="item.type" class="behavior-row">
-            <span class="behavior-icon">{{ EVENT_ICON[item.type ?? ''] ?? '·' }}</span>
-            <span class="behavior-label">{{ item.label }}</span>
-            <span class="behavior-bar">
-              <span
-                class="behavior-fill"
-                :style="{ width: `${Math.round(((item.count ?? 0) * 100) / portrait.maxBehavior)}%` }"
-              />
-            </span>
-            <span class="behavior-count">{{ item.count }}</span>
-          </li>
-        </ul>
-      </section>
-    </div>
+        <div v-if="totalUserPages > 1" class="user-pager">
+          <button type="button" :disabled="userPage <= 1 || listLoading" @click="goUserPage(userPage - 1)">
+            上一页
+          </button>
+          <span>{{ userPage }} / {{ totalUserPages }}</span>
+          <button
+            type="button"
+            :disabled="userPage >= totalUserPages || listLoading"
+            @click="goUserPage(userPage + 1)"
+          >
+            下一页
+          </button>
+        </div>
+      </aside>
 
-    <!-- 收藏夹：与检索页共享同一份本地收藏 -->
-    <section class="card">
-      <header class="card-head">
-        <h2>我的收藏</h2>
-        <span class="hint">收藏权重 5，是点击的 5 倍</span>
-      </header>
-      <p v-if="recentFavorites.length === 0" class="empty">
-        还没有收藏。在检索页点卡片右上角的心形就能收进来。
-      </p>
-      <template v-else>
-        <ul class="fav-grid">
-          <li v-for="item in recentFavorites" :key="item.id" class="fav-item">
-            <span class="fav-bar" :style="{ background: metaOf(categoryType(item.category)).color }" />
-            <span class="fav-body">
-              <span class="fav-title">{{ item.title }}</span>
-              <span class="fav-meta">
-                {{ metaOf(categoryType(item.category)).icon }}
-                {{ metaOf(categoryType(item.category)).label }}
-                <template v-if="item.city"> · {{ item.city }}</template>
-              </span>
-            </span>
-          </li>
-        </ul>
-        <button type="button" class="link-btn" @click="goSearch">去检索页看看</button>
-      </template>
-    </section>
+      <div class="content">
+        <!-- 选中的人是谁：管理员看别人时必须先把身份亮出来 -->
+        <section v-if="adminMode" class="subject">
+          <span class="avatar avatar-lg">{{ subjectInitial }}</span>
+          <div>
+            <p class="subject-name">{{ subjectName }}</p>
+            <p class="subject-meta">
+              <template v-if="selectedId !== null">用户 #{{ selectedId }} · </template>
+              最近活跃 {{ lastActiveText }}
+            </p>
+          </div>
+        </section>
 
-    <!-- 最近行为：按天分组的时间轴 -->
-    <section class="card">
-      <header class="card-head">
-        <h2>最近行为</h2>
-        <span class="hint">最多 20 条</span>
-      </header>
-      <p v-if="portrait.events.length === 0" class="empty">还没有上过报的行为。</p>
-      <div v-else class="timeline">
-        <div v-for="group in groupedEvents" :key="group.label" class="day-group">
-          <span class="day-label">{{ group.label }}</span>
-          <ul class="event-list">
-            <li v-for="(event, index) in group.items" :key="`${event.createTime}-${index}`">
-              <span class="event-icon">{{ EVENT_ICON[event.type ?? ''] ?? '·' }}</span>
-              <span class="event-type">{{ event.label }}</span>
-              <span class="event-target">{{ eventTargetName(event) }}</span>
-              <span class="event-meta">
-                <span v-if="dwellText(event.dwellMs)" class="event-dwell">{{ dwellText(event.dwellMs) }}</span>
-                <time>{{ formatTime(event.createTime) }}</time>
-              </span>
+        <section class="hero">
+          <div class="hero-main">
+            <span class="hero-label">画像摘要</span>
+            <p class="hero-text">{{ summaryText }}</p>
+          </div>
+          <dl class="hero-stats">
+            <div>
+              <dt>累计行为</dt>
+              <dd>{{ currentTotal }}</dd>
+            </div>
+            <div>
+              <dt>近 7 天</dt>
+              <dd>{{ currentRecent }}</dd>
+            </div>
+            <div>
+              <dt>最近活跃</dt>
+              <dd class="hero-small">{{ lastActiveText }}</dd>
+            </div>
+          </dl>
+        </section>
+
+        <section v-if="categoryStats.length > 0" class="card">
+          <header class="card-head">
+            <h2>偏好构成</h2>
+            <span class="hint">按已上榜兴趣的衰减得分计算</span>
+          </header>
+          <div class="stack" role="img" aria-label="各类别兴趣占比">
+            <span
+              v-for="item in categoryStats"
+              :key="item.key"
+              class="stack-seg"
+              :style="{ width: `${item.percent}%`, background: item.color }"
+              :title="`${item.label} ${item.percent}%`"
+            />
+          </div>
+          <ul class="legend">
+            <li v-for="item in categoryStats" :key="item.key">
+              <span class="dot" :style="{ background: item.color }" />
+              <span class="legend-label">{{ item.icon }} {{ item.label }}</span>
+              <span class="legend-value">{{ item.percent }}%</span>
+              <span class="legend-count">{{ item.count }} 条</span>
             </li>
           </ul>
-        </div>
-      </div>
-    </section>
+        </section>
 
-    <!-- 演示面板收进折叠区：答辩要演示，日常看画像不需要它占版面 -->
-    <details class="card demo">
-      <summary>
-        <span>埋点演示</span>
-        <span class="hint">点一下立刻上报，用于验证链路</span>
-      </summary>
-      <div class="demo-actions">
-        <button type="button" @click="demo('CLICK')">点击「西湖」</button>
-        <button type="button" @click="demo('LIKE')">点赞</button>
-        <button type="button" @click="demo('FAVORITE')">收藏</button>
-        <button type="button" @click="demo('SHARE')">分享</button>
-        <button type="button" @click="demo('DWELL', 60_000)">模拟停留 1 分钟</button>
+        <div class="grid">
+          <section class="card">
+            <header class="card-head">
+              <h2>兴趣排行</h2>
+              <span class="hint">按衰减得分排序</span>
+            </header>
+            <p v-if="currentTags.length === 0" class="empty">
+              还没有足够的行为数据。
+            </p>
+            <ul v-else class="tag-list">
+              <li
+                v-for="(tag, index) in currentTags"
+                :key="`${tag.targetType}-${tag.name}`"
+                class="tag-row"
+              >
+                <span class="rank" :class="{ top: index === 0 }">{{ index + 1 }}</span>
+                <span class="tag-main">
+                  <span class="tag-title">
+                    <span class="tag-name">{{ tag.name }}</span>
+                    <span
+                      class="chip"
+                      :style="{
+                        color: metaOf(tag.targetType).color,
+                        background: `${metaOf(tag.targetType).color}14`
+                      }"
+                    >
+                      {{ metaOf(tag.targetType).label }}
+                    </span>
+                  </span>
+                  <span class="tag-bar">
+                    <span
+                      class="tag-fill"
+                      :style="{ width: `${tagWidth(tag)}%`, background: metaOf(tag.targetType).color }"
+                    />
+                  </span>
+                </span>
+                <span class="tag-score">{{ tag.score?.toFixed(1) }}</span>
+              </li>
+            </ul>
+          </section>
+
+          <section class="card">
+            <header class="card-head">
+              <h2>行为分布</h2>
+              <span class="hint">累计次数</span>
+            </header>
+            <p v-if="currentBehaviors.length === 0" class="empty">暂无行为记录。</p>
+            <ul v-else class="behavior-list">
+              <li v-for="item in currentBehaviors" :key="item.type" class="behavior-row">
+                <span class="behavior-icon">{{ EVENT_ICON[item.type ?? ''] ?? '·' }}</span>
+                <span class="behavior-label">{{ item.label }}</span>
+                <span class="behavior-bar">
+                  <span
+                    class="behavior-fill"
+                    :style="{ width: `${Math.round(((item.count ?? 0) * 100) / maxBehavior)}%` }"
+                  />
+                </span>
+                <span class="behavior-count">{{ item.count }}</span>
+              </li>
+            </ul>
+          </section>
+        </div>
+
+        <!-- 收藏是浏览器本地数据，只有看自己时才有意义 -->
+        <section v-if="viewingSelf" class="card">
+          <header class="card-head">
+            <h2>我的收藏</h2>
+            <span class="hint">收藏权重 5，是点击的 5 倍</span>
+          </header>
+          <p v-if="recentFavorites.length === 0" class="empty">
+            还没有收藏。在检索页点卡片右上角的心形就能收进来。
+          </p>
+          <template v-else>
+            <ul class="fav-grid">
+              <li v-for="item in recentFavorites" :key="item.id" class="fav-item">
+                <span
+                  class="fav-bar"
+                  :style="{ background: metaOf(categoryType(item.category)).color }"
+                />
+                <span class="fav-body">
+                  <span class="fav-title">{{ item.title }}</span>
+                  <span class="fav-meta">
+                    {{ metaOf(categoryType(item.category)).icon }}
+                    {{ metaOf(categoryType(item.category)).label }}
+                    <template v-if="item.city"> · {{ item.city }}</template>
+                  </span>
+                </span>
+              </li>
+            </ul>
+            <button type="button" class="link-btn" @click="goSearch">去检索页看看</button>
+          </template>
+        </section>
+
+        <section class="card">
+          <header class="card-head">
+            <h2>最近行为</h2>
+            <span class="hint">最多 20 条</span>
+          </header>
+          <p v-if="currentEvents.length === 0" class="empty">还没有上过报的行为。</p>
+          <div v-else class="timeline">
+            <div v-for="group in groupedEvents" :key="group.label" class="day-group">
+              <span class="day-label">{{ group.label }}</span>
+              <ul class="event-list">
+                <li v-for="(event, index) in group.items" :key="`${event.createTime}-${index}`">
+                  <span class="event-icon">{{ EVENT_ICON[event.type ?? ''] ?? '·' }}</span>
+                  <span class="event-type">{{ event.label }}</span>
+                  <span class="event-target">{{ eventTargetName(event) }}</span>
+                  <span class="event-meta">
+                    <span v-if="dwellText(event.dwellMs)" class="event-dwell">
+                      {{ dwellText(event.dwellMs) }}
+                    </span>
+                    <time>{{ formatTime(event.createTime) }}</time>
+                  </span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </section>
+
+        <details v-if="viewingSelf" class="card demo">
+          <summary>
+            <span>埋点演示</span>
+            <span class="hint">点一下立刻上报，用于验证链路</span>
+          </summary>
+          <div class="demo-actions">
+            <button type="button" @click="demo('CLICK')">点击「西湖」</button>
+            <button type="button" @click="demo('LIKE')">点赞</button>
+            <button type="button" @click="demo('FAVORITE')">收藏</button>
+            <button type="button" @click="demo('SHARE')">分享</button>
+            <button type="button" @click="demo('DWELL', 60_000)">模拟停留 1 分钟</button>
+          </div>
+          <p class="demo-note">
+            权重：搜索 1.5、点击 1、点赞 3、分享 4、收藏 5、停留每分钟 1 分（单次最多 10 分钟）。
+          </p>
+        </details>
       </div>
-      <p class="demo-note">
-        权重：搜索 1.5、点击 1、点赞 3、分享 4、收藏 5、停留每分钟 1 分（单次最多 10 分钟）。
-      </p>
-    </details>
+    </div>
   </section>
 </template>
 
@@ -447,7 +656,7 @@ export default {
 
 <style scoped>
 .portrait-page {
-  max-width: 1100px;
+  max-width: 1180px;
   margin: 0 auto;
   display: grid;
   gap: 16px;
@@ -481,7 +690,7 @@ h1 {
   margin: 0;
   color: #64748b;
   font-size: 13px;
-  max-width: 620px;
+  max-width: 680px;
   line-height: 1.7;
 }
 
@@ -506,7 +715,215 @@ h1 {
   color: #94a3b8;
 }
 
-/* 摘要：深色底让页面第一屏就有重心，和下面的白卡形成层级 */
+/* 两栏：左名单固定宽，右侧画像是主体 */
+.layout {
+  display: grid;
+  gap: 16px;
+}
+
+.layout.split {
+  grid-template-columns: 268px minmax(0, 1fr);
+  align-items: start;
+}
+
+.user-panel {
+  display: grid;
+  gap: 10px;
+  padding: 14px;
+  border: 1px solid #dbe3ef;
+  border-radius: 16px;
+  background: #ffffff;
+  position: sticky;
+  top: 12px;
+}
+
+.panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.panel-head h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.user-search {
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid #dbe3ef;
+  border-radius: 10px;
+  font-size: 13px;
+  outline: none;
+}
+
+.user-search:focus {
+  border-color: #93c5fd;
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 10%);
+}
+
+.user-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  max-height: 560px;
+  overflow-y: auto;
+}
+
+.user-list li {
+  position: relative;
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 9px;
+  align-items: start;
+  padding: 9px 10px;
+  border: 1px solid transparent;
+  border-radius: 11px;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.user-list li:hover {
+  background: #f8fafc;
+}
+
+.user-list li.active {
+  background: #eff6ff;
+  border-color: #bfdbfe;
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.avatar-lg {
+  width: 42px;
+  height: 42px;
+  border-radius: 12px;
+  font-size: 17px;
+}
+
+.user-main {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.user-name {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.self-tag {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #e0f2fe;
+  color: #0369a1;
+  font-size: 10px;
+  font-weight: 500;
+}
+
+.user-meta {
+  font-size: 11px;
+  color: #94a3b8;
+}
+
+.user-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.user-tag {
+  max-width: 90px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #f1f5f9;
+  color: #64748b;
+  font-size: 10px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-dot {
+  position: absolute;
+  top: 10px;
+  right: 8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+}
+
+.user-pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  color: #64748b;
+}
+
+.user-pager button {
+  padding: 5px 9px;
+  border: 1px solid #dbe3ef;
+  border-radius: 8px;
+  background: #ffffff;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.user-pager button:disabled {
+  color: #cbd5e1;
+  cursor: not-allowed;
+}
+
+.content {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+}
+
+.subject {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  border: 1px solid #dbe3ef;
+  border-radius: 14px;
+  background: #ffffff;
+}
+
+.subject-name {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+}
+
+.subject-meta {
+  margin: 3px 0 0;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
 .hero {
   display: grid;
   grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
@@ -560,7 +977,7 @@ h1 {
 
 .grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
   gap: 16px;
 }
 
@@ -597,7 +1014,6 @@ h1 {
   line-height: 1.7;
 }
 
-/* 偏好构成：一条满宽堆叠条 */
 .stack {
   display: flex;
   height: 12px;
@@ -650,7 +1066,6 @@ h1 {
   font-size: 12px;
 }
 
-/* 兴趣排行 */
 .tag-list,
 .behavior-list,
 .event-list {
@@ -739,7 +1154,6 @@ h1 {
   font-weight: 600;
 }
 
-/* 行为分布 */
 .behavior-row {
   display: grid;
   grid-template-columns: 20px 64px minmax(0, 1fr) 40px;
@@ -767,7 +1181,6 @@ h1 {
   font-variant-numeric: tabular-nums;
 }
 
-/* 收藏 */
 .fav-grid {
   list-style: none;
   margin: 0;
@@ -822,7 +1235,6 @@ h1 {
   cursor: pointer;
 }
 
-/* 时间轴 */
 .timeline {
   display: grid;
   gap: 14px;
@@ -851,16 +1263,6 @@ h1 {
   border-left: 3px solid #e2e8f0;
 }
 
-/* 停留时长和时刻一起靠右，没有停留时也不会空出一列 */
-.event-meta {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  color: #64748b;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
 .event-icon {
   text-align: center;
   font-size: 13px;
@@ -877,14 +1279,15 @@ h1 {
   white-space: nowrap;
 }
 
-.event-dwell,
-.event-list time {
+.event-meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   color: #64748b;
   font-size: 12px;
   white-space: nowrap;
 }
 
-/* 演示折叠区 */
 .demo summary {
   display: flex;
   align-items: baseline;
@@ -949,6 +1352,16 @@ h1 {
   background: transparent;
   color: inherit;
   cursor: pointer;
+}
+
+@media (max-width: 980px) {
+  .layout.split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .user-panel {
+    position: static;
+  }
 }
 
 @media (max-width: 860px) {

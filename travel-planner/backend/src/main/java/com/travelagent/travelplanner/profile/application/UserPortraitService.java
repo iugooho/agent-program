@@ -7,7 +7,6 @@ import com.travelagent.travelplanner.profile.domain.UserProfile;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDateTime;
-import java.time.temporal.ChronoUnit;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
@@ -69,7 +68,7 @@ public class UserPortraitService {
         LocalDateTime now = LocalDateTime.now();
         List<InterestFeature> features = repository.features(userId, properties.featureLimit())
                 .stream()
-                .map(feature -> decay(feature, now))
+                .map(feature -> feature.decayedBy(properties.halfLifeDays(), now))
                 .sorted(Comparator.comparingDouble(InterestFeature::score).reversed())
                 .toList();
         int total = repository.countEvents(userId);
@@ -84,25 +83,6 @@ public class UserPortraitService {
                 lastEventAt,
                 properties.topTags(),
                 now);
-    }
-
-    private InterestFeature decay(InterestFeature feature, LocalDateTime now) {
-        double halfLifeDays = Math.max(0.1, properties.halfLifeDays());
-        LocalDateTime base = feature.lastEventAt() == null ? now : feature.lastEventAt();
-        long minutes = Math.max(0L, ChronoUnit.MINUTES.between(base, now));
-        double decayed = feature.score() * Math.pow(0.5, minutes / 1440.0 / halfLifeDays);
-        return new InterestFeature(
-                feature.userId(),
-                feature.targetType(),
-                feature.targetId(),
-                feature.targetName(),
-                feature.clickCount(),
-                feature.likeCount(),
-                feature.favoriteCount(),
-                feature.shareCount(),
-                feature.dwellMs(),
-                decayed,
-                feature.lastEventAt());
     }
 
     private Duration cacheTtl() {

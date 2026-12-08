@@ -30,7 +30,7 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     requiresAuth: true
   },
   {
-    label: '我的画像',
+    label: '用户画像',
     to: '/portrait',
     module: 'user',
     permission: 'user.profile.read',
