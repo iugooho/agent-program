@@ -27,6 +27,9 @@
     "name" : "实时对话",
     "description" : "旅行规划多轮对话、消息历史与流式回复"
   }, {
+    "name" : "后台用户画像",
+    "description" : "按用户查看行为画像，用于运营选人、内容投放与问题排查"
+  }, {
     "name" : "定时任务",
     "description" : "查看定时任务运行状态，必要时手动补跑一次"
   }, {
@@ -77,6 +80,9 @@
   }, {
     "name" : "后台权限",
     "description" : "后台角色与功能权限校验"
+  }, {
+    "name" : "客户端日志",
+    "description" : "浏览器运行时错误上报"
   }, {
     "name" : "运营后台",
     "description" : "运行统计与话术风格配置"
@@ -1564,6 +1570,36 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseToolResultAttractionDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search/poi" : {
+      "post" : {
+        "tags" : [ "旅行检索-全文搜索与联想" ],
+        "summary" : "三类实体检索（景点/餐厅/酒店）",
+        "description" : "keyword 为空时按热度浏览；mode=semantic 走 kNN；category 为空则三类混排",
+        "operationId" : "searchPoi",
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/SearchRequest"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSearchResult"
                 }
               }
             }
@@ -3472,6 +3508,63 @@
         }
       }
     },
+    "/api/v1/search/poi/{id}" : {
+      "get" : {
+        "tags" : [ "旅行检索-全文搜索与联想" ],
+        "summary" : "POI 详情",
+        "description" : "含完整介绍、地址、标签、经纬度与价格单位",
+        "operationId" : "poiDetail",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponsePoiDetail"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/search/facets" : {
+      "get" : {
+        "tags" : [ "旅行检索-全文搜索与联想" ],
+        "summary" : "类别分面",
+        "description" : "返回景点/餐厅/酒店的条目数",
+        "operationId" : "facets",
+        "parameters" : [ {
+          "name" : "city",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseMapStringLong"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/search/correct" : {
       "get" : {
         "tags" : [ "旅行检索-全文搜索与联想" ],
@@ -4951,6 +5044,83 @@
         }
       }
     },
+    "/api/v1/admin/portraits" : {
+      "get" : {
+        "tags" : [ "后台用户画像" ],
+        "summary" : "分页查询用户画像",
+        "description" : "需要 admin.user.read 权限；按累计行为数倒序",
+        "operationId" : "list_8",
+        "parameters" : [ {
+          "name" : "keyword",
+          "in" : "query",
+          "description" : "账号 / 昵称 / 邮箱关键字",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 12
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminPageResponsePortraitUserResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/portraits/{userId}" : {
+      "get" : {
+        "tags" : [ "后台用户画像" ],
+        "summary" : "查看某个用户的画像",
+        "description" : "需要 admin.user.read 权限",
+        "operationId" : "detail_5",
+        "parameters" : [ {
+          "name" : "userId",
+          "in" : "path",
+          "description" : "用户主键",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseDetailResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/knowledge/runs" : {
       "get" : {
         "tags" : [ "后台知识图谱" ],
@@ -5082,7 +5252,7 @@
         "tags" : [ "后台审计日志" ],
         "summary" : "查询操作日志",
         "description" : "需要 admin.audit.read 权限；只记录后台写操作",
-        "operationId" : "list_8",
+        "operationId" : "list_9",
         "parameters" : [ {
           "name" : "actor",
           "in" : "query",
@@ -5180,7 +5350,7 @@
         "tags" : [ "后台审计日志" ],
         "summary" : "查询操作日志详情",
         "description" : "需要 admin.audit.read 权限",
-        "operationId" : "detail_5",
+        "operationId" : "detail_6",
         "parameters" : [ {
           "name" : "id",
           "in" : "path",
@@ -7912,6 +8082,9 @@
           },
           "mode" : {
             "type" : "string"
+          },
+          "category" : {
+            "type" : "string"
           }
         }
       },
@@ -7965,6 +8138,20 @@
           },
           "degraded" : {
             "type" : "boolean"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "price" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "rating" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "imageUrl" : {
+            "type" : "string"
           }
         }
       },
@@ -10181,6 +10368,106 @@
           }
         }
       },
+      "ApiResponsePoiDetail" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/PoiDetail"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "PoiDetail" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          },
+          "category" : {
+            "type" : "string"
+          },
+          "city" : {
+            "type" : "string"
+          },
+          "district" : {
+            "type" : "string"
+          },
+          "province" : {
+            "type" : "string"
+          },
+          "address" : {
+            "type" : "string"
+          },
+          "summary" : {
+            "type" : "string"
+          },
+          "detail" : {
+            "type" : "string"
+          },
+          "rating" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "price" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "priceUnit" : {
+            "type" : "string"
+          },
+          "tags" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          },
+          "imageUrl" : {
+            "type" : "string"
+          },
+          "latitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "longitude" : {
+            "type" : "number",
+            "format" : "double"
+          },
+          "sourceName" : {
+            "type" : "string"
+          }
+        }
+      },
+      "ApiResponseMapStringLong" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "object",
+            "additionalProperties" : {
+              "type" : "integer",
+              "format" : "int64"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
       "ApiResponseCorrectionResult" : {
         "type" : "object",
         "properties" : {
@@ -12040,6 +12327,124 @@
           }
         },
         "required" : [ "code", "data", "message" ]
+      },
+      "AdminPageResponsePortraitUserResponse" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/PortraitUserResponse"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "page", "size", "total" ]
+      },
+      "ApiResponseAdminPageResponsePortraitUserResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminPageResponsePortraitUserResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "PortraitUserResponse" : {
+        "type" : "object",
+        "description" : "后台用户画像",
+        "properties" : {
+          "userId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "nickname" : {
+            "type" : "string"
+          },
+          "avatarUrl" : {
+            "type" : "string"
+          },
+          "totalEvents" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "recent7dEvents" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "lastEventAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "tags" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TagView"
+            }
+          }
+        }
+      },
+      "ApiResponseDetailResponse" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/DetailResponse"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "DetailResponse" : {
+        "type" : "object",
+        "description" : "后台用户画像详情",
+        "properties" : {
+          "user" : {
+            "$ref" : "#/components/schemas/PortraitUserResponse"
+          },
+          "behaviors" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/BehaviorView"
+            }
+          },
+          "events" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/EventView"
+            }
+          },
+          "generatedAt" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
       },
       "ApiResponseListMapStringObject" : {
         "type" : "object",
