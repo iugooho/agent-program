@@ -165,6 +165,7 @@ public class SupportChatService {
         supportMapper.touchConversation(targetId);
         supportMapper.incrementUnreadForAdmin(targetId);
         publisher.pushToUser(userId, message);
+        publisher.pushMessageToAdmins(message);
         publisher.pushToAdmins(SupportConversationView.from(supportMapper.findById(targetId)));
         return message;
     }
@@ -197,6 +198,7 @@ public class SupportChatService {
         supportMapper.touchConversation(conversationId);
         supportMapper.incrementUnreadForUser(conversationId);
         publisher.pushToUser(conversation.userId(), message);
+        publisher.pushMessageToAdmins(message);
         publisher.pushToAdmins(SupportConversationView.from(supportMapper.findById(conversationId)));
         return message;
     }

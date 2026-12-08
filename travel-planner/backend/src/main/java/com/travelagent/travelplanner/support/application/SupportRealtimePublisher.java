@@ -58,6 +58,19 @@ public class SupportRealtimePublisher {
     }
 
     /**
+     * 把一条新消息推给所有在线管理员。
+     *
+     * <p>管理员这边有两个东西要更新：列表里的未读与排序（走 {@link #pushToAdmins}），
+     * 以及正在看的那条会话的消息流。只推会话摘要的话，管理员得手动刷新才能看到新消息，
+     * 自己刚发出去的那条也回显不出来——所以消息本身也要推一份到管理端主题。</p>
+     *
+     * @param message 消息
+     */
+    public void pushMessageToAdmins(SupportMessageView message) {
+        messagingTemplate.convertAndSend(ADMIN_TOPIC, message);
+    }
+
+    /**
      * 把一条错误提示回给发送人。
      *
      * <p>不用 STOMP 的 ERROR 帧：默认的 SimpleBroker 不会把 {@code @MessageMapping}
