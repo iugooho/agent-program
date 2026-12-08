@@ -336,11 +336,11 @@ describe('SearchView', () => {
     expect(wrapper.text()).toContain('智能搜索没找到相关内容')
   })
 
-  it('翻页是追加而不是覆盖', async () => {
+  it('翻页是整页替换，不是追加', async () => {
     searchPoiMock.mockResolvedValueOnce({
-      total: 3,
+      total: 30,
       page: 1,
-      size: 2,
+      size: 10,
       hits: [hit({ id: 1, title: '西湖' }), hit({ id: 2, title: '灵隐寺' })]
     })
     const wrapper = mount(SearchView)
@@ -348,14 +348,60 @@ describe('SearchView', () => {
     expect(wrapper.findAll('.card')).toHaveLength(2)
 
     searchPoiMock.mockResolvedValueOnce({
-      total: 3,
+      total: 30,
       page: 2,
-      size: 2,
+      size: 10,
       hits: [hit({ id: 3, title: '千岛湖' })]
     })
-    await wrapper.get('.more').trigger('click')
+    await wrapper
+      .findAll('.pager-btn')
+      .filter((b) => b.text() === '2')[0]
+      .trigger('click')
     await flushPromises()
-    expect(wrapper.findAll('.card')).toHaveLength(3)
+
+    // 旧的一页要被换掉，不能留在上面
+    expect(wrapper.findAll('.card')).toHaveLength(1)
+    expect(wrapper.text()).toContain('千岛湖')
+    expect(wrapper.text()).not.toContain('灵隐寺')
+    expect(searchPoiMock).toHaveBeenLastCalledWith({ page: 2, size: 10, category: 'attraction' })
+  })
+
+  it('页码条给出首尾页与当前页附近的窗口，中间用省略号', async () => {
+    searchPoiMock.mockResolvedValue({ total: 2071, page: 1, size: 10, hits: [] })
+    const wrapper = mount(SearchView)
+    await flushPromises()
+
+    const labels = wrapper.findAll('.pager-btn').map((b) => b.text())
+    // 上一页 / 1 2 3 ... 208 / 下一页
+    expect(labels).toContain('208')
+    expect(labels).toContain('上一页')
+    expect(wrapper.findAll('.pager-gap')).toHaveLength(1)
+    expect(wrapper.text()).toContain('第 1 / 208 页')
+  })
+
+  it('第一页时上一页禁用，最后一页时下一页禁用', async () => {
+    searchPoiMock.mockResolvedValue({ total: 30, page: 1, size: 10, hits: [] })
+    const first = mount(SearchView)
+    await flushPromises()
+    const prevOnFirst = first.findAll('.pager-btn').filter((b) => b.text() === '上一页')[0]
+    const nextOnFirst = first.findAll('.pager-btn').filter((b) => b.text() === '下一页')[0]
+    expect(prevOnFirst.attributes('disabled')).toBeDefined()
+    expect(nextOnFirst.attributes('disabled')).toBeUndefined()
+
+    searchPoiMock.mockResolvedValue({ total: 30, page: 3, size: 10, hits: [] })
+    const last = mount(SearchView)
+    await flushPromises()
+    const prevOnLast = last.findAll('.pager-btn').filter((b) => b.text() === '上一页')[0]
+    const nextOnLast = last.findAll('.pager-btn').filter((b) => b.text() === '下一页')[0]
+    expect(prevOnLast.attributes('disabled')).toBeUndefined()
+    expect(nextOnLast.attributes('disabled')).toBeDefined()
+  })
+
+  it('只有一页时不渲染页码条', async () => {
+    searchPoiMock.mockResolvedValue({ total: 3, page: 1, size: 10, hits: [hit()] })
+    const wrapper = mount(SearchView)
+    await flushPromises()
+    expect(wrapper.find('.pager').exists()).toBe(false)
   })
 
   it('点卡片打开详情抽屉，展示完整介绍与坐标', async () => {

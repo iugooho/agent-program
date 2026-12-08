@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import {
@@ -104,7 +104,44 @@ const currentPlaceholder = computed(() =>
     : activeTabMeta.value.placeholder
 )
 
-const hasMore = computed(() => hits.value.length < total.value)
+/** 总页数，至少 1 页，避免「第 1 / 0 页」这种显示。 */
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / size)))
+
+/**
+ * 页码条要显示的数字。
+ *
+ * <p>2071 条 = 208 页，全铺出来会把页面撑爆，所以只给当前页前后各 2 页，
+ * 首尾页常驻，中间用省略号，最多 7 个格子。</p>
+ */
+const pageNumbers = computed<Array<number | 'gap'>>(() => {
+  const last = totalPages.value
+  const current = page.value
+  if (last <= 7) {
+    return Array.from({ length: last }, (_, i) => i + 1)
+  }
+  const start = Math.max(2, current - 2)
+  const end = Math.min(last - 1, current + 2)
+  const items: Array<number | 'gap'> = [1]
+  if (start > 2) {
+    items.push('gap')
+  }
+  for (let i = start; i <= end; i += 1) {
+    items.push(i)
+  }
+  if (end < last - 1) {
+    items.push('gap')
+  }
+  items.push(last)
+  return items
+})
+
+/** 跳页，越界直接忽略，避免发出 page=0 这种请求。 */
+function goPage(target: number): void {
+  if (searching.value || target < 1 || target > totalPages.value || target === page.value) {
+    return
+  }
+  void runSearch(target)
+}
 
 /** Tab 上显示的数量：全部 = 三类之和。 */
 function tabCount(key: TabKey): number | null {
@@ -398,8 +435,8 @@ async function runSearch(targetPage = 1): Promise<void> {
   try {
     const payload = buildPayload(targetPage)
     const result = await searchPoi(payload)
-    // 翻页是追加，首屏/切换条件才是替换
-    hits.value = targetPage > 1 ? [...hits.value, ...(result.hits ?? [])] : result.hits ?? []
+    // 页码分页：每次都是一整页替换，不做追加
+    hits.value = result.hits ?? []
     total.value = result.total ?? 0
     page.value = result.page ?? targetPage
     if (total.value === 0 && keyword.value.trim()) {
@@ -566,10 +603,11 @@ function onDetailKeydown(event: KeyboardEvent): void {
   }
 }
 
-function loadMore(): void {
-  if (hasMore.value && !searching.value) {
-    void runSearch(page.value + 1)
-  }
+/** 换页后回到结果区顶部，否则用户会停在页面底部看不到新内容。 */
+async function goPageAndScroll(target: number): Promise<void> {
+  goPage(target)
+  await nextTick()
+  document.querySelector('.result-head')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
 watch(keyword, () => {
@@ -798,9 +836,38 @@ void runSearch(1)
 
       <p v-else-if="emptyHint" class="empty">{{ emptyHint }}</p>
 
-      <button v-if="hasMore" type="button" class="more" :disabled="searching" @click="loadMore">
-        加载更多
-      </button>
+      <nav v-if="totalPages > 1" class="pager" aria-label="分页">
+        <button
+          type="button"
+          class="pager-btn"
+          :disabled="page <= 1 || searching"
+          @click="goPageAndScroll(page - 1)"
+        >
+          上一页
+        </button>
+        <template v-for="(item, index) in pageNumbers" :key="`${item}-${index}`">
+          <span v-if="item === 'gap'" class="pager-gap">…</span>
+          <button
+            v-else
+            type="button"
+            class="pager-btn"
+            :class="{ active: item === page }"
+            :disabled="searching"
+            @click="goPageAndScroll(item)"
+          >
+            {{ item }}
+          </button>
+        </template>
+        <button
+          type="button"
+          class="pager-btn"
+          :disabled="page >= totalPages || searching"
+          @click="goPageAndScroll(page + 1)"
+        >
+          下一页
+        </button>
+        <span class="pager-info">第 {{ page }} / {{ totalPages }} 页</span>
+      </nav>
     </template>
 
     <!-- 详情抽屉：点卡片从右侧滑出，不跳页，关掉后搜索状态原样保留 -->
@@ -1131,14 +1198,6 @@ button.ghost {
   background: #ffffff;
 }
 
-button.more {
-  justify-self: center;
-  padding: 10px 24px;
-  border: 1px solid #cbd5e1;
-  border-radius: 12px;
-  background: #ffffff;
-}
-
 button:disabled {
   cursor: not-allowed;
   opacity: 0.6;
@@ -1173,6 +1232,62 @@ button.link {
   padding: 8px 4px 0;
   color: #64748b;
   font-size: 13px;
+  /* 翻页后 scrollIntoView 落点，留一点上边距，别贴着视口顶 */
+  scroll-margin-top: 16px;
+}
+
+/* 页码条：居中，两端对齐留白 */
+.pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 6px 0 4px;
+}
+
+.pager-btn {
+  min-width: 34px;
+  height: 34px;
+  padding: 0 10px;
+  border: 1px solid #dbe3ef;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #475569;
+  font-size: 13px;
+  line-height: 1;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.pager-btn:hover:not(:disabled) {
+  border-color: #2563eb;
+  color: #1d4ed8;
+}
+
+.pager-btn.active {
+  border-color: #2563eb;
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: 650;
+}
+
+.pager-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.pager-gap {
+  padding: 0 2px;
+  color: #94a3b8;
+}
+
+.pager-info {
+  margin-left: 8px;
+  color: #94a3b8;
+  font-size: 12px;
 }
 
 /* 四列卡片墙；窄屏逐级退到 3 / 2 / 1 列 */
