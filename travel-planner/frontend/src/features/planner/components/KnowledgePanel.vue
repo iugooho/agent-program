@@ -165,7 +165,7 @@ onBeforeUnmount(() => {
     </p>
     <p v-else-if="hits.length === 0" class="kg-panel__empty">
       等 Agent
-      查知识库。它一旦调用，命中的景点、餐饮、住宿会在这里铺成一张小图，亮起来的就是这次用到的。
+      查询知识库。它一旦调用，命中的景点、餐饮、住宿会在这里铺成一张小图，看起来的就是这次用到的。
     </p>
 
     <template v-else>

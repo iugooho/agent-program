@@ -10,6 +10,9 @@ vi.mock('../api', () => ({
   resumeRun: vi.fn(),
   cancelRun: vi.fn(),
   fetchItinerary: vi.fn(),
+  fetchPlanningSessions: vi.fn(),
+  fetchPlanningHistory: vi.fn(),
+  fetchRunKnowledge: vi.fn(),
   reworkItinerary: vi.fn(),
   describeError: vi.fn((error: unknown) => String(error))
 }))
@@ -18,7 +21,24 @@ vi.mock('../events', () => ({
   openRunEvents: vi.fn()
 }))
 
-import { fetchItinerary, generateTrip, resumeRun } from '../api'
+const routeState = vi.hoisted(() => ({
+  query: {} as Record<string, unknown>
+}))
+const routerReplaceMock = vi.fn()
+
+vi.mock('vue-router', () => ({
+  useRoute: () => ({ query: routeState.query }),
+  useRouter: () => ({ replace: routerReplaceMock })
+}))
+
+import {
+  fetchItinerary,
+  fetchPlanningHistory,
+  fetchPlanningSessions,
+  fetchRunKnowledge,
+  generateTrip,
+  resumeRun
+} from '../api'
 import { openRunEvents } from '../events'
 import PlannerView from '../views/PlannerView.vue'
 
@@ -41,9 +61,14 @@ async function sendMessage(wrapper: ReturnType<typeof mount>, text = QUERY) {
 
 describe('PlannerView（对话框）', () => {
   beforeEach(() => {
+    routeState.query = {}
+    routerReplaceMock.mockReset()
     vi.mocked(generateTrip).mockReset()
     vi.mocked(resumeRun).mockReset()
     vi.mocked(fetchItinerary).mockReset()
+    vi.mocked(fetchPlanningSessions).mockReset().mockResolvedValue([])
+    vi.mocked(fetchPlanningHistory).mockReset()
+    vi.mocked(fetchRunKnowledge).mockReset()
     vi.mocked(openRunEvents).mockReset()
   })
 
@@ -74,6 +99,58 @@ describe('PlannerView（对话框）', () => {
       0
     )
     expect(wrapper.find('[data-testid="progress"]').exists()).toBe(true)
+  })
+
+  it('从景点「想去」进入时，在新会话自动发送对应地点', async () => {
+    routeState.query = { prompt: '我想去千岛湖', autoSend: '1' }
+    vi.mocked(generateTrip).mockResolvedValue(accepted as never)
+    vi.mocked(openRunEvents).mockReturnValue({ close: vi.fn() })
+
+    const wrapper = mount(PlannerView)
+    await flushPromises()
+
+    expect(wrapper.text()).toContain('我想去千岛湖')
+    expect(generateTrip).toHaveBeenCalledTimes(1)
+    expect(vi.mocked(generateTrip).mock.calls[0][1]).toBe('我想去千岛湖')
+    expect(routerReplaceMock).toHaveBeenCalledWith({ query: {} })
+  })
+
+  it('从我的行程进入时按 tripId 和 threadId 恢复历史成稿', async () => {
+    routeState.query = { tripId: 'trip-1', threadId: 'thread-1' }
+    vi.mocked(fetchPlanningSessions).mockResolvedValue([
+      {
+        conversationId: 1,
+        threadId: 'thread-1',
+        tripId: 'trip-1',
+        title: '成都 4 日游',
+        latestRunId: 'run-1',
+        messageCount: 2,
+        lastMessagePreview: '去成都',
+        lastMessageTime: '2026-12-10T10:00:00'
+      } as never
+    ])
+    vi.mocked(fetchPlanningHistory).mockResolvedValue({
+      conversationId: 1,
+      tripId: 'trip-1',
+      latestRunId: 'run-1',
+      messages: []
+    })
+    vi.mocked(fetchRunKnowledge).mockResolvedValue({
+      calls: 0,
+      available: false,
+      hits: []
+    })
+    vi.mocked(fetchItinerary).mockResolvedValue({
+      status: 'completed',
+      itinerary: { title: '成都 4 日轻松游', days: [] },
+      error: ''
+    })
+
+    const wrapper = mount(PlannerView)
+    await flushPromises()
+
+    expect(fetchPlanningHistory).toHaveBeenCalledWith('trip-1')
+    expect(wrapper.text()).toContain('成都 4 日轻松游')
   })
 
   it('step.start + agent.result 在进度气泡里生成耗时条目', async () => {

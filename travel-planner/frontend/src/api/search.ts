@@ -139,7 +139,7 @@ export async function fetchCategoryFacets(city?: string): Promise<CategoryFacets
       throw new Error(response.data.message)
     }
     return response.data.data ?? {}
-  } catch (error: unknown) {
+  } catch {
     // 分面只是锦上添花的数字，失败不该阻塞搜索，静默返回空
     return {}
   }

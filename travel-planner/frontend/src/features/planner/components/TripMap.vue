@@ -16,6 +16,7 @@ import { CanvasRenderer } from 'echarts/renderers'
 import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 
 import { http } from '@/api/http'
+import tripMapLandscape from '@/assets/trip-map-landscape.png'
 
 echarts.use([ScatterChart, GeoComponent, LegendComponent, TooltipComponent, CanvasRenderer])
 
@@ -407,18 +408,28 @@ defineExpose({ reload: () => render(), failure })
       data-testid="trip-map-canvas"
     />
     <p v-if="mode === 'loading'" class="trip-map__hint" :style="{ height: height }">地图加载中…</p>
-    <p v-else-if="mode === 'empty'" class="trip-map__hint" :style="{ height: height }">
-      这版行程里还没有带经纬度的点。生成一版新行程后，景点、餐厅、酒店会按三种颜色落到这里。
-    </p>
+    <div
+      v-else-if="mode === 'empty'"
+      class="trip-map__empty"
+      :style="{
+        height: height,
+        backgroundImage: `url(${tripMapLandscape})`
+      }"
+    >
+      <p class="trip-map__hint">
+        这版行程里还没有带经纬度的点。生成一版新行程后，景点、餐厅、酒店会按三种颜色落到这里。
+      </p>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .trip-map {
   position: relative;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  background: #f8fafc;
+  border: 1px solid rgba(186, 230, 253, 0.72);
+  border-radius: 16px;
+  background:
+    linear-gradient(180deg, rgba(240, 249, 255, 0.78), rgba(255, 255, 255, 0.42));
   overflow: hidden;
 }
 
@@ -426,13 +437,41 @@ defineExpose({ reload: () => render(), failure })
   width: 100%;
 }
 
+.trip-map__empty {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 18px 16px;
+  background-color: #eef8ff;
+  background-position: center;
+  background-size: cover;
+  background-repeat: no-repeat;
+}
+
+.trip-map__empty::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(239, 248, 255, 0.08) 0%,
+    rgba(239, 248, 255, 0.34) 42%,
+    rgba(239, 248, 255, 0.9) 100%
+  );
+  pointer-events: none;
+}
+
 .trip-map__hint {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   margin: 0;
-  padding: 0 14px;
-  color: #94a3b8;
+  padding: 0 8px;
+  color: #52677d;
   font-size: 12px;
   line-height: 1.7;
   text-align: center;

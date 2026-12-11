@@ -14,9 +14,7 @@ import {
   fetchEdges,
   fetchNodes,
   type KgEdge,
-  type KgEdgePayload,
-  type KgNode,
-  type KgNodePayload
+  type KgNode
 } from '@/api/knowledge'
 import KnowledgeEditDialog from '@/components/knowledge/KnowledgeEditDialog.vue'
 

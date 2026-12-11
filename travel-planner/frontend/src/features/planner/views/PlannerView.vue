@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 import {
   cancelRun,
@@ -23,6 +24,8 @@ import type { PlannerKnowledgeHit } from '@/features/planner/components/Knowledg
 import TripMap from '@/features/planner/components/TripMap.vue'
 import type { MapPoint } from '@/features/planner/components/TripMap.vue'
 import PoiCard from '@/features/planner/components/PoiCard.vue'
+import plannerTravelBg from '@/assets/planner-travel-bg.png'
+import xiaofengAvatar from '@/assets/xiaofeng-avatar.webp'
 import {
   agentTitle,
   type ClarifyQuestion,
@@ -31,6 +34,9 @@ import {
   type RunEvent,
   type TimelineStep
 } from '../types'
+
+const route = useRoute()
+const router = useRouter()
 
 const SAMPLES: string[] = [
   '从成都去西安玩4天，两个人，预算5000，想看兵马俑',
@@ -267,7 +273,7 @@ async function loadSessions() {
   sessionsLoading.value = true
   sessionError.value = ''
   try {
-    sessions.value = await fetchPlanningSessions()
+    sessions.value = (await fetchPlanningSessions()) ?? []
   } catch (error) {
     sessionError.value = describeError(error)
   } finally {
@@ -339,6 +345,22 @@ async function openSession(session: PlanningSession) {
   await scrollToBottom()
 }
 
+/** 从“我的行程”卡片进入时，按 tripId/threadId 自动恢复对应规划。 */
+async function openSessionFromQuery(): Promise<void> {
+  const tripIdValue = route.query.tripId
+  const threadIdValue = route.query.threadId
+  if (typeof tripIdValue !== 'string' || typeof threadIdValue !== 'string') return
+
+  const session = sessions.value.find(
+    (item) => item.tripId === tripIdValue && item.threadId === threadIdValue
+  )
+  if (!session) {
+    sessionError.value = '没有找到这条行程记录，可能已被删除。'
+    return
+  }
+  await openSession(session)
+}
+
 /**
  * 历史会话的知识库命中要单独回查：它原来只跟着 SSE 事件流走，
  * 关掉页面就没了，右栏会以为"这轮没查过知识库"。
@@ -369,8 +391,55 @@ async function removeSession(session: PlanningSession) {
   }
 }
 
-onMounted(() => {
-  void loadSessions()
+async function applyInitialPrompt(): Promise<void> {
+  const value = route.query.prompt
+  if (typeof value !== 'string' || !value.trim()) return
+
+  const prompt = value.trim()
+  const shouldAutoSend = route.query.autoSend === '1'
+
+  if (!shouldAutoSend) {
+    draft.value = prompt
+    await nextTick()
+    document.getElementById('planner-input')?.focus()
+    return
+  }
+
+  // 从景点「想去」进入时，明确开一个新会话，避免把地点发到旧对话里。
+  await resetChat()
+  draft.value = prompt
+  await nextTick()
+  await send()
+
+  // 自动发送后清掉 query，避免刷新页面时重复发起同一轮请求。
+  const nextQuery = { ...route.query }
+  delete nextQuery.prompt
+  delete nextQuery.autoSend
+  await router.replace({ query: nextQuery })
+}
+
+watch(() => route.query.prompt, () => {
+  void applyInitialPrompt()
+})
+
+function autoResizeDraft(): void {
+  const element = document.getElementById('planner-input') as HTMLTextAreaElement | null
+  if (!element) return
+  element.style.height = 'auto'
+  element.style.height = `${Math.min(element.scrollHeight, 144)}px`
+}
+
+watch(draft, () => {
+  void nextTick(autoResizeDraft)
+})
+
+onMounted(async () => {
+  await applyInitialPrompt()
+  await loadSessions()
+  if (!route.query.prompt) {
+    await openSessionFromQuery()
+  }
+  void nextTick(autoResizeDraft)
 })
 
 function snapshotProgress() {
@@ -1126,7 +1195,8 @@ onBeforeUnmount(closeStream)
 </script>
 
 <template>
-  <div class="planner-shell">
+  <div class="planner-page" :style="{ '--planner-bg': `url(${plannerTravelBg})` }">
+    <div class="planner-shell">
     <aside class="sessions" data-testid="planner-sessions">
       <div class="sessions-head">
         <span>规划会话</span>
@@ -1179,7 +1249,13 @@ onBeforeUnmount(closeStream)
           class="msg"
           :class="`msg--${message.role}`"
         >
-          <span class="avatar">{{ message.role === 'user' ? '我' : 'AI' }}</span>
+          <span v-if="message.role === 'user'" class="avatar">我</span>
+          <img
+            v-else
+            class="avatar avatar--ai"
+            :src="xiaofengAvatar"
+            alt="小风"
+          />
           <div class="bubble" :class="{ 'bubble--error': message.kind === 'error' }">
             <MarkdownText v-if="message.text" class="text" :content="message.text" />
 
@@ -1644,7 +1720,7 @@ onBeforeUnmount(closeStream)
           <textarea
             id="planner-input"
             v-model="draft"
-            rows="2"
+            rows="1"
             :disabled="busy"
             :placeholder="
               phase === 'clarify'
@@ -1696,15 +1772,16 @@ onBeforeUnmount(closeStream)
         </p>
       </section>
     </aside>
+    </div>
   </div>
 </template>
 
 <style scoped>
 .planner-shell {
   display: grid;
-  grid-template-columns: 240px minmax(0, 1fr) 340px;
+  grid-template-columns: 240px minmax(0, 920px) 340px;
   gap: 16px;
-  max-width: 1620px;
+  max-width: 1500px;
   margin: 0 auto;
 }
 
@@ -1923,9 +2000,10 @@ onBeforeUnmount(closeStream)
 .chat {
   display: flex;
   flex-direction: column;
+  width: 100%;
   height: calc(100vh - 128px);
   min-height: 560px;
-  max-width: 940px;
+  max-width: 920px;
   margin: 0 auto;
   border: 1px solid #e5e7eb;
   border-radius: 16px;
@@ -2913,6 +2991,619 @@ textarea:disabled {
 
   .seg-time {
     display: none;
+  }
+}
+
+/* 旅行背景融合：三栏使用统一的轻玻璃质感，保留消息和输入区的可读性 */
+.sessions,
+.chat,
+.trip {
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.12);
+  backdrop-filter: blur(22px) saturate(1.25);
+  -webkit-backdrop-filter: blur(22px) saturate(1.25);
+}
+
+.sessions {
+  background: rgba(255, 255, 255, 0.5);
+}
+
+.chat {
+  background: rgba(255, 255, 255, 0.66);
+}
+
+.trip {
+  background: rgba(255, 255, 255, 0.58);
+}
+
+.session {
+  background: rgba(255, 255, 255, 0.58);
+}
+
+.session:hover {
+  background: rgba(255, 255, 255, 0.78);
+  border-color: rgba(199, 210, 254, 0.9);
+}
+
+.session--active {
+  background: rgba(219, 234, 254, 0.84);
+  border-color: rgba(37, 99, 235, 0.36);
+}
+
+.chat-head,
+.composer {
+  border-color: rgba(148, 163, 184, 0.24);
+}
+
+.messages {
+  background: transparent;
+}
+
+.composer {
+  background: rgba(255, 255, 255, 0.52);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+}
+
+.chip {
+  background: rgba(255, 255, 255, 0.68);
+  border-color: rgba(199, 210, 254, 0.82);
+}
+
+textarea {
+  background: rgba(255, 255, 255, 0.82);
+}
+
+.ghost {
+  background: rgba(255, 255, 255, 0.72);
+}
+
+:deep(.kg-panel) {
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  background: rgba(255, 255, 255, 0.58);
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.12);
+  backdrop-filter: blur(22px) saturate(1.25);
+  -webkit-backdrop-filter: blur(22px) saturate(1.25);
+}
+
+:deep(.trip-map) {
+  border-color: rgba(255, 255, 255, 0.68);
+  background: rgba(248, 250, 252, 0.56);
+}
+
+/* 右侧知识库与行程地图合并为同一个玻璃面板，仅用分隔线区分 */
+.kg {
+  gap: 0;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.58);
+  box-shadow: 0 18px 50px rgba(15, 23, 42, 0.12);
+  backdrop-filter: blur(22px) saturate(1.25);
+  -webkit-backdrop-filter: blur(22px) saturate(1.25);
+}
+
+.kg > :deep(.kg-panel),
+.kg > .trip {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.kg > :deep(.kg-panel) {
+  padding: 14px 16px 12px;
+}
+
+.kg > .trip {
+  gap: 8px;
+  padding: 14px 16px 16px;
+  border-top: 1px solid rgba(148, 163, 184, 0.24);
+}
+
+@media (max-width: 1120px) {
+  .kg {
+    flex-direction: row;
+  }
+
+  .kg > .trip {
+    border-top: 0;
+    border-left: 1px solid rgba(148, 163, 184, 0.24);
+  }
+}
+
+@media (max-width: 900px) {
+  .kg {
+    flex-direction: column;
+  }
+
+  .kg > .trip {
+    border-left: 0;
+    border-top: 1px solid rgba(148, 163, 184, 0.24);
+  }
+}
+
+/* 三栏合并为一个整体玻璃工作台，仅保留栏间分隔线 */
+.planner-shell {
+  gap: 0;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.58);
+  box-shadow: 0 22px 60px rgba(15, 23, 42, 0.14);
+  backdrop-filter: blur(24px) saturate(1.25);
+  -webkit-backdrop-filter: blur(24px) saturate(1.25);
+  overflow: hidden;
+}
+
+.sessions,
+.chat,
+.kg {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+.sessions {
+  border-right: 1px solid rgba(148, 163, 184, 0.24);
+}
+
+.chat {
+  border-right: 1px solid rgba(148, 163, 184, 0.24);
+}
+
+.kg {
+  padding: 0;
+}
+
+@media (max-width: 1120px) {
+  .planner-shell {
+    border-radius: 16px;
+  }
+
+  .chat {
+    border-right: 0;
+  }
+
+  .kg {
+    border-top: 1px solid rgba(148, 163, 184, 0.24);
+  }
+}
+
+@media (max-width: 900px) {
+  .sessions,
+  .chat {
+    border-right: 0;
+    border-bottom: 1px solid rgba(148, 163, 184, 0.24);
+  }
+
+  .kg {
+    border-top: 0;
+  }
+}
+
+/* 统一对话排版：固定头像列、消息宽度、气泡圆角与段落间距 */
+.messages {
+  gap: 22px;
+  padding: 26px clamp(18px, 3vw, 34px) 22px;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.55) transparent;
+}
+
+.messages::-webkit-scrollbar {
+  width: 8px;
+}
+
+.messages::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.45);
+}
+
+.msg {
+  width: 100%;
+  max-width: 880px;
+  gap: 12px;
+  margin: 0 auto;
+}
+
+.msg--user {
+  /* row-reverse 下 flex-start 才是物理右侧 */
+  justify-content: flex-start;
+}
+
+.avatar {
+  width: 64px;
+  height: 64px;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.14);
+}
+
+.msg--assistant .avatar {
+  background: linear-gradient(135deg, #2563eb, #38bdf8);
+}
+
+.avatar--ai {
+  padding: 0;
+  object-fit: cover;
+  background: #ffffff;
+  border-color: rgba(255, 255, 255, 0.92);
+}
+
+.msg--user .avatar {
+  background: linear-gradient(135deg, #0f172a, #334155);
+}
+
+.bubble {
+  max-width: min(720px, 86%);
+  padding: 13px 16px;
+  border-radius: 16px;
+  line-height: 1.75;
+}
+
+.msg--assistant .bubble {
+  border-color: rgba(226, 232, 240, 0.92);
+  border-bottom-left-radius: 6px;
+  background: rgba(255, 255, 255, 0.88);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+
+.msg--user .bubble {
+  max-width: min(680px, 82%);
+  border-color: rgba(37, 99, 235, 0.96);
+  border-bottom-right-radius: 6px;
+  background: linear-gradient(135deg, #2563eb, #1d4ed8);
+  box-shadow: 0 10px 26px rgba(37, 99, 235, 0.22);
+}
+
+.msg--assistant .bubble:has(.clarify),
+.msg--assistant .bubble:has(.itinerary) {
+  width: 100%;
+  max-width: 100%;
+}
+
+.text {
+  font-size: 14.5px;
+}
+
+.text :deep(p) {
+  margin: 0 0 8px;
+}
+
+.text :deep(p:last-child) {
+  margin-bottom: 0;
+}
+
+.text :deep(ul),
+.text :deep(ol) {
+  margin: 8px 0 0;
+  padding-left: 20px;
+}
+
+.text :deep(li + li) {
+  margin-top: 4px;
+}
+
+.msg--user .text :deep(a) {
+  color: #dbeafe;
+}
+
+@media (max-width: 760px) {
+  .messages {
+    gap: 18px;
+    padding: 20px 14px;
+  }
+
+  .msg {
+    gap: 9px;
+  }
+
+  .avatar {
+    width: 48px;
+    height: 48px;
+    font-size: 14px;
+  }
+
+  .bubble {
+    max-width: calc(100% - 38px);
+    padding: 11px 13px;
+    border-radius: 14px;
+  }
+
+  .msg--user .bubble {
+    max-width: calc(100% - 38px);
+  }
+}
+
+/* 海岸旅行背景与连续玻璃工作台：参考设计稿的最终视觉层 */
+.planner-page {
+  position: relative;
+  min-height: calc(100vh - 76px);
+  margin: -24px;
+  padding: 24px;
+  background-image:
+    linear-gradient(180deg, rgba(239, 248, 255, 0.64), rgba(224, 242, 254, 0.42)),
+    var(--planner-bg);
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+}
+
+.planner-shell {
+  grid-template-columns: 264px minmax(0, 920px) 348px;
+  max-width: 1560px;
+  border-radius: 24px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.58), rgba(255, 255, 255, 0.38));
+  box-shadow:
+    0 28px 80px rgba(15, 42, 78, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(26px) saturate(1.32);
+  -webkit-backdrop-filter: blur(26px) saturate(1.32);
+}
+
+.sessions {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.48), rgba(255, 255, 255, 0.28));
+}
+
+.chat {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.40), rgba(255, 255, 255, 0.22));
+}
+
+.kg {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.46), rgba(255, 255, 255, 0.30));
+}
+
+.sessions-head {
+  padding: 4px 6px 12px;
+  color: #1e3a5f;
+  font-size: 14px;
+}
+
+.session {
+  padding: 11px 28px 11px 12px;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.56);
+  box-shadow: 0 6px 18px rgba(30, 64, 175, 0.05);
+}
+
+.session:hover {
+  border-color: rgba(96, 165, 250, 0.72);
+  background: rgba(255, 255, 255, 0.76);
+}
+
+.session--active {
+  border-color: rgba(37, 99, 235, 0.42);
+  background: linear-gradient(135deg, rgba(219, 234, 254, 0.92), rgba(239, 246, 255, 0.72));
+  box-shadow: 0 10px 24px rgba(37, 99, 235, 0.12);
+}
+
+.session strong {
+  font-size: 13.5px;
+}
+
+.session span {
+  color: #64748b;
+}
+
+.chat-head {
+  padding: 20px 26px 16px;
+  border-bottom-color: rgba(255, 255, 255, 0.58);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.16));
+}
+
+.eyebrow {
+  margin-bottom: 7px;
+  font-size: 12.5px;
+  letter-spacing: 0.11em;
+}
+
+.chat-head h1 {
+  font-size: 25px;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+.phase {
+  padding: 6px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  border-radius: 999px;
+  box-shadow: 0 5px 14px rgba(15, 23, 42, 0.06);
+}
+
+.phase--idle {
+  background: rgba(248, 235, 207, 0.92);
+  color: #9a6b2f;
+}
+
+.chat-head .ghost {
+  min-height: 40px;
+  padding: 0 18px;
+  border-color: rgba(147, 197, 253, 0.82);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.78);
+  color: #1d4ed8;
+  font-weight: 650;
+  box-shadow: 0 8px 20px rgba(37, 99, 235, 0.10);
+  transition:
+    transform 0.18s ease,
+    background 0.18s ease,
+    box-shadow 0.18s ease;
+}
+
+.chat-head .ghost:hover {
+  transform: translateY(-1px);
+  background: rgba(255, 255, 255, 0.96);
+  box-shadow: 0 12px 26px rgba(37, 99, 235, 0.16);
+}
+
+.composer {
+  margin: 0 18px 18px;
+  padding: 14px 16px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.46);
+  border-radius: 20px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.20));
+  box-shadow:
+    0 14px 34px rgba(56, 116, 184, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.58);
+  backdrop-filter: blur(20px) saturate(1.12);
+  -webkit-backdrop-filter: blur(20px) saturate(1.12);
+}
+
+.samples {
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.chip {
+  padding: 7px 12px;
+  border: 1px solid rgba(174, 207, 244, 0.58);
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.28);
+  color: #3d6fae;
+  box-shadow: none;
+  transition:
+    transform 0.16s ease,
+    background 0.16s ease,
+    border-color 0.16s ease;
+}
+
+.chip:hover {
+  transform: translateY(-1px);
+  border-color: rgba(104, 158, 226, 0.72);
+  background: rgba(255, 255, 255, 0.52);
+}
+
+textarea {
+  height: 48px;
+  min-height: 48px;
+  max-height: 144px;
+  padding: 12px 15px;
+  line-height: 1.55;
+  border-color: rgba(198, 222, 248, 0.58);
+  border-radius: 15px;
+  background: rgba(255, 255, 255, 0.34);
+  color: #334e68;
+  box-shadow: inset 0 1px 2px rgba(56, 116, 184, 0.03);
+  overflow-y: auto;
+}
+
+textarea::placeholder {
+  color: #8aa0b8;
+}
+
+textarea:focus {
+  border-color: rgba(112, 169, 238, 0.82);
+  outline: 0;
+  background: rgba(255, 255, 255, 0.52);
+  box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.11);
+}
+
+.send {
+  align-self: flex-end;
+  min-height: 48px;
+  padding: 0 27px;
+  border-color: transparent;
+  border-radius: 14px;
+  background: linear-gradient(135deg, #6aa5f7, #3f83ed);
+  box-shadow: 0 9px 20px rgba(63, 131, 237, 0.18);
+  color: #ffffff;
+  font-weight: 650;
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease,
+    background 0.16s ease;
+}
+
+.send:disabled {
+  opacity: 1;
+  background: linear-gradient(135deg, #b8d2f6, #a7c6f2);
+  box-shadow: none;
+  color: rgba(255, 255, 255, 0.92);
+  cursor: not-allowed;
+}
+
+.send:not(:disabled):hover {
+  transform: translateY(-1px);
+  background: linear-gradient(135deg, #5b9af5, #2f74e6);
+  box-shadow: 0 12px 26px rgba(63, 131, 237, 0.24);
+}
+
+.hint {
+  margin-top: 9px;
+  color: #7890a8;
+}
+
+:deep(.kg-panel) {
+  padding: 18px 18px 14px;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+:deep(.kg-panel__head) {
+  color: #1e3a5f;
+  font-size: 15px;
+}
+
+:deep(.kg-panel__empty) {
+  color: #64748b;
+  font-size: 12.5px;
+  line-height: 1.75;
+}
+
+.kg > .trip {
+  padding: 16px 18px 18px;
+}
+
+.trip-head {
+  color: #1e3a5f;
+  font-size: 15px;
+}
+
+@media (max-width: 1360px) {
+  .planner-shell {
+    grid-template-columns: 220px minmax(0, 1fr) 310px;
+  }
+}
+
+@media (max-width: 1120px) {
+  .planner-shell {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 900px) {
+  .planner-shell {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 680px) {
+  .planner-page {
+    min-height: calc(100vh - 64px);
+    margin: -16px;
+    padding: 16px;
+    background-attachment: scroll;
+  }
+
+  .chat-head {
+    padding: 16px 18px 14px;
+  }
+
+  .chat-head h1 {
+    font-size: 21px;
+  }
+
+  .composer {
+    margin: 0 12px 12px;
+    padding: 13px 13px 11px;
+    border-radius: 17px;
   }
 }
 </style>

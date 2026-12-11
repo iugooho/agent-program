@@ -341,7 +341,7 @@ mvn -f backend/pom.xml spring-boot:run
 
 正式生成入口是前端 `/planner`，通过 Java 后端异步调用 `agent_core`。Python 智能体使用 DeepSeek
 解析需求，高德补充景点、餐饮、住宿、路径和未来四天天气，Java 后端负责落库、权限、校验和后续管理。
-旧的同步入口 `/api/v1/trips/plan` 已标记废弃，前端不再调用；`/trips` 只保留为 `/planner` 的兼容跳转。
+旧的同步生成入口 `/api/v1/trips/plan` 及其专属规则解析、行程编排和指标切面已删除；`/trips` 用于“我的行程”页面，历史计划的查询和删除接口仍保留。
 
 密钥只通过环境变量注入，参考 [`.env.example`](.env.example)，不要提交真实值：
 
@@ -585,8 +585,7 @@ Docker Compose 使用独立 `avatar-data` volume。
 
 | 方法 | 路径 | 说明 |
 | --- | --- | --- |
-| POST | `/api/v1/trips/plan` | 旧版同步生成接口，已废弃，仅保留兼容周期 |
-| GET | `/api/v1/trips` | 查询当前数据范围内可见计划 |
+| GET | `/api/v1/trips` | 查询当前数据范围内可见历史计划 |
 | GET | `/api/v1/trips/{planId}` | 查询计划详情并校验资源归属 |
 | DELETE | `/api/v1/trips/{planId}` | 删除计划并校验资源归属 |
 | GET | `/api/v1/health` | 统一业务健康检查 |

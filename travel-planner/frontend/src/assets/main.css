@@ -6,11 +6,26 @@
     'Microsoft YaHei',
     sans-serif;
   color: #111827;
-  background-color: #f9fafb;
+  background-color: #e9e3d8;
 }
 
 body {
+  min-height: 100vh;
   margin: 0;
+  background-color: #e9e3d8;
+  background-image:
+    linear-gradient(135deg, rgba(248, 250, 252, 0.58), rgba(248, 250, 252, 0.32) 46%, rgba(224, 242, 254, 0.24)),
+    url('./world-travel-bg.jpg');
+  background-position: center center;
+  background-size: cover;
+  background-repeat: no-repeat;
+  background-attachment: fixed;
+}
+
+@media (max-width: 768px) {
+  body {
+    background-attachment: scroll;
+  }
 }
 
 a {

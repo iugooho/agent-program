@@ -15,7 +15,7 @@ import { CanvasRenderer } from 'echarts/renderers'
 import { onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 
 import type { KgEdge, KgNode } from '@/api/knowledge'
-import { colorOf, LIT_COLOR, TYPE_COLORS } from '@/features/knowledge/colors'
+import { colorOf, LIT_COLOR } from '@/features/knowledge/colors'
 
 echarts.use([GraphChart, LegendComponent, TooltipComponent, CanvasRenderer])
 

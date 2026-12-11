@@ -149,7 +149,7 @@ public class StatsDemoHistorySeeder implements ApplicationRunner {
                 .forEach((city, count) -> statsMapper.insertDim(date, DIM_CITY, city, count, 0));
         exportDistribution(demo.exportCnt())
                 .forEach((form, count) -> statsMapper.insertDim(date, DIM_EXPORT_TYPE, form, count, 0));
-        // 环节耗时在库里以 0.1 毫秒为单位存（见 AgentStepMetricsAspect），这里把配置里的毫秒值乘 10
+        // 环节耗时在库里以 0.1 毫秒为单位存，这里把配置里的毫秒值乘 10
         demo.steps().forEach((step, avgMs) -> statsMapper.insertDim(date, DIM_STEP, step, demo.tripCnt(), avgMs * 10));
     }
 

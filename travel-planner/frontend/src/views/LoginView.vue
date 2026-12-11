@@ -66,11 +66,14 @@ async function submit(): Promise<void> {
     } else {
       await auth.loginWithEmailCode(form.email, form.emailCode)
     }
-    // 默认落点跟着身份与权限走：后台账号去数据大屏，普通用户能规划就规划，
-    // 免得刚登录就被自己的守卫弹到 403。
-    const fallback = `/${landingRoute(auth.can('admin.console.access'), auth.can('trip.read'))}`
-    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : fallback
-    await router.replace(redirect)
+    // 普通用户登录后统一进入搜索式首页；后台账号进入数据大屏。
+    const isAdmin = auth.can('admin.console.access')
+    const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
+    if (isAdmin && redirect) {
+      await router.replace(redirect)
+    } else {
+      await router.replace({ name: landingRoute(isAdmin) })
+    }
   } catch (error: unknown) {
     if (error instanceof AuthApiError && (error.code === 1003 || error.code === 1010)) {
       loginCaptchaRequired.value = true
@@ -267,18 +270,17 @@ onUnmounted(() => {
   min-height: calc(100vh - 130px);
   place-items: center;
   padding: 24px;
-  background:
-    radial-gradient(circle at 15% 20%, rgb(54 132 255 / 18%), transparent 34%),
-    radial-gradient(circle at 85% 80%, rgb(21 190 147 / 18%), transparent 30%), #f7f9fc;
+  background: transparent;
 }
 
 .login-card {
   width: min(100%, 460px);
   padding: 36px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid rgb(255 255 255 / 72%);
   border-radius: 24px;
-  background: rgb(255 255 255 / 94%);
-  box-shadow: 0 24px 80px rgb(15 23 42 / 12%);
+  background: rgb(255 255 255 / 82%);
+  box-shadow: 0 24px 80px rgb(15 23 42 / 18%);
+  backdrop-filter: blur(18px);
 }
 
 .brand h1 {

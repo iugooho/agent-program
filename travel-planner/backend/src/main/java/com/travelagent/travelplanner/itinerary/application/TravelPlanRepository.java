@@ -9,23 +9,6 @@ import java.util.Set;
 public interface TravelPlanRepository {
 
     /**
-     * 保存旅行计划。
-     *
-     * @param ownerId 所有者主键
-     * @param departmentId 所属部门主键
-     * @param requestJson 需求 JSON
-     * @param itineraryJson 行程 JSON
-     * @param mode 生成模式
-     * @return 保存后的计划
-     */
-    SavedTravelPlan save(
-            long ownerId,
-            Long departmentId,
-            String requestJson,
-            String itineraryJson,
-            String mode);
-
-    /**
      * 查询用户可见计划。
      *
      * @param userId 当前用户主键

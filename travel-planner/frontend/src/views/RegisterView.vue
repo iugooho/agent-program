@@ -197,18 +197,17 @@ onUnmounted(() => {
   min-height: calc(100vh - 130px);
   place-items: center;
   padding: 24px;
-  background:
-    radial-gradient(circle at 15% 20%, rgb(54 132 255 / 18%), transparent 34%),
-    radial-gradient(circle at 85% 80%, rgb(21 190 147 / 18%), transparent 30%), #f7f9fc;
+  background: transparent;
 }
 
 .register-card {
   width: min(100%, 480px);
   padding: 36px;
-  border: 1px solid #e2e8f0;
+  border: 1px solid rgb(255 255 255 / 72%);
   border-radius: 24px;
-  background: rgb(255 255 255 / 94%);
-  box-shadow: 0 24px 80px rgb(15 23 42 / 12%);
+  background: rgb(255 255 255 / 82%);
+  box-shadow: 0 24px 80px rgb(15 23 42 / 18%);
+  backdrop-filter: blur(18px);
 }
 
 .brand h1 {

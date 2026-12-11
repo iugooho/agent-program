@@ -1,4 +1,4 @@
-import { Client, type IMessage, type StompSubscription } from '@stomp/stompjs'
+import { Client, type IMessage } from '@stomp/stompjs'
 
 import { getAccessToken } from '@/auth/tokenStorage'
 import { wsBrokerUrl } from '@/realtime/broker'
@@ -80,7 +80,6 @@ export function createSupportChatClient(options: SupportChatClientOptions): Supp
   }
 
   let connected = false
-  let subscription: StompSubscription | null = null
 
   const client = new Client({
     brokerURL: wsBrokerUrl(token),
@@ -102,7 +101,7 @@ export function createSupportChatClient(options: SupportChatClientOptions): Supp
       if (!topic) {
         return
       }
-      subscription = client.subscribe(topic, (frame: IMessage) => {
+      client.subscribe(topic, (frame: IMessage) => {
         let payload: SupportPushFrame
         try {
           payload = JSON.parse(frame.body) as SupportPushFrame
@@ -132,7 +131,6 @@ export function createSupportChatClient(options: SupportChatClientOptions): Supp
     },
     onWebSocketClose: () => {
       connected = false
-      subscription = null
       options.onStatus?.(false)
     }
   })

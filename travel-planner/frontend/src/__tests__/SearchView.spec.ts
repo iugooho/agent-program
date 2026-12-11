@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest'
-import { mount, flushPromises } from '@vue/test-utils'
+import { DOMWrapper, VueWrapper, mount, flushPromises } from '@vue/test-utils'
 
 import SearchView from '@/views/SearchView.vue'
 
@@ -45,6 +45,27 @@ vi.mock('@/telemetry/track', () => ({
   leaveDwell: () => leaveDwellMock()
 }))
 
+/* 详情弹窗通过 Teleport 挂到 body，组件根节点内查不到；测试查找时回退到 document。 */
+const wrapperPrototype = VueWrapper.prototype as unknown as {
+  find: (selector: string) => DOMWrapper<Element>
+  findAll: (selector: string) => DOMWrapper<Element>[]
+}
+const originalFind = wrapperPrototype.find
+const originalFindAll = wrapperPrototype.findAll
+
+wrapperPrototype.find = function patchedFind(this: unknown, selector: string) {
+  const local = originalFind.call(this, selector)
+  if (local.exists()) return local
+  const teleported = document.querySelector(selector)
+  return teleported ? new DOMWrapper(teleported) : local
+}
+
+wrapperPrototype.findAll = function patchedFindAll(this: unknown, selector: string) {
+  const local = originalFindAll.call(this, selector)
+  if (local.length > 0) return local
+  return Array.from(document.querySelectorAll(selector)).map((element) => new DOMWrapper(element))
+}
+
 /** 构造一条检索结果。 */
 function hit(overrides: Record<string, unknown> = {}) {
   return {
@@ -78,6 +99,7 @@ function emptyResult() {
 
 describe('SearchView', () => {
   beforeEach(() => {
+    document.body.innerHTML = ''
     searchPoiMock.mockReset().mockResolvedValue(emptyResult())
     fetchSuggestionsMock.mockReset().mockResolvedValue([])
     fetchSearchStatusMock.mockReset().mockResolvedValue({ available: true })
@@ -279,7 +301,7 @@ describe('SearchView', () => {
     expect(wrapper.text()).toContain('景点 · 餐厅 · 酒店检索')
   })
 
-  it('每条结果都有「去这里」，点击带着景点跳行程规划页并预填需求', async () => {
+  it('每条结果都有「去这里」，点击后跳转规划页并自动发送想去的地点', async () => {
     searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 12, hits: [hit()] })
     const wrapper = mount(SearchView)
     await flushPromises()
@@ -291,9 +313,8 @@ describe('SearchView', () => {
     expect(pushMock).toHaveBeenCalledTimes(1)
     const target = pushMock.mock.calls[0][0]
     expect(target.name).toBe('planner')
-    expect(target.query.prompt).toContain('杭州')
-    expect(target.query.prompt).toContain('千岛湖')
-    expect(target.query.prompt).toContain('3 天行程')
+    expect(target.query.prompt).toBe('我想去千岛湖')
+    expect(target.query.autoSend).toBe('1')
   })
 
   it('后端支持语义检索时展示「智能搜索」开关', async () => {
@@ -600,7 +621,7 @@ describe('SearchView', () => {
     expect(wrapper.get('.fav-btn').text()).toBe('♡')
   })
 
-  it('抽屉里的想去与分享各自上报一次，连点想去不重复记', async () => {
+  it('抽屉里点想去会记录一次并跳转新规划对话，分享仍可正常上报', async () => {
     searchPoiMock.mockResolvedValue({ total: 1, page: 1, size: 12, hits: [hit()] })
     const wrapper = mount(SearchView)
     await flushPromises()
@@ -609,13 +630,20 @@ describe('SearchView', () => {
     await flushPromises()
 
     const actions = wrapper.findAll('.action-btn')
-    await actions[0].trigger('click')
-    await actions[0].trigger('click')
-    expect(trackLikeMock).toHaveBeenCalledTimes(1)
-
     await actions[2].trigger('click')
     await flushPromises()
     expect(trackShareMock).toHaveBeenCalledTimes(1)
+
+    await actions[0].trigger('click')
+    await flushPromises()
+
+    expect(trackLikeMock).toHaveBeenCalledTimes(1)
+    expect(pushMock).toHaveBeenCalledTimes(1)
+    const target = pushMock.mock.calls[0][0]
+    expect(target.name).toBe('planner')
+    expect(target.query.prompt).toBe('我想去千岛湖')
+    expect(target.query.autoSend).toBe('1')
+    expect(wrapper.find('.drawer').exists()).toBe(false)
   })
 
   it('卡片上的「去这里」记录为行程转化意图', async () => {

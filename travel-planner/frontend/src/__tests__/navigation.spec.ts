@@ -63,7 +63,7 @@ describe('导航按权限与身份隐藏', () => {
       (item) => item.label
     )
     expect(labels).toContain('行程规划')
-    expect(labels).toContain('景点检索')
+    expect(labels).not.toContain('景点检索')
     expect(labels).toContain('首页')
     expect(labels).toContain('个人中心')
     expect(labels).not.toContain('用户画像')
@@ -141,10 +141,8 @@ describe('前台页面的身份守卫', () => {
     expect(audienceRedirect(undefined, false)).toBeNull()
   })
 
-  it('登录落点：后台去大屏，普通用户优先去行程规划', () => {
-    expect(landingRoute(true, true)).toBe('dashboard')
-    expect(landingRoute(true, false)).toBe('dashboard')
-    expect(landingRoute(false, true)).toBe('planner')
-    expect(landingRoute(false, false)).toBe('home')
+  it('登录落点：后台去大屏，普通用户统一回搜索式首页', () => {
+    expect(landingRoute(true)).toBe('dashboard')
+    expect(landingRoute(false)).toBe('home')
   })
 })

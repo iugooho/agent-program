@@ -6,9 +6,7 @@ import com.travelagent.travelplanner.itinerary.application.TravelPlanRepository;
 import com.travelagent.travelplanner.itinerary.domain.Itinerary;
 import com.travelagent.travelplanner.itinerary.domain.SavedTravelPlan;
 import com.travelagent.travelplanner.itinerary.domain.TripRequest;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import org.springframework.stereotype.Repository;
@@ -31,29 +29,6 @@ public class MyBatisTravelPlanRepository implements TravelPlanRepository {
             ObjectMapper objectMapper) {
         this.mapper = mapper;
         this.objectMapper = objectMapper;
-    }
-
-    @Override
-    public SavedTravelPlan save(
-            long ownerId,
-            Long departmentId,
-            String requestJson,
-            String itineraryJson,
-            String mode) {
-        Map<String, Object> parameters = new LinkedHashMap<>();
-        parameters.put("ownerId", ownerId);
-        parameters.put("departmentId", departmentId);
-        parameters.put("requestPayload", requestJson);
-        parameters.put("itineraryPayload", itineraryJson);
-        parameters.put("mode", mode);
-        mapper.insert(parameters);
-        Object generatedId = parameters.get("id");
-        if (!(generatedId instanceof Number id)) {
-            throw new IllegalStateException("旅行计划保存后未返回主键");
-        }
-        return Optional.ofNullable(mapper.findById(id.longValue()))
-                .map(this::toDomain)
-                .orElseThrow(() -> new IllegalStateException("旅行计划保存后未能查询到"));
     }
 
     @Override

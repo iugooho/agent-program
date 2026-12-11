@@ -27,6 +27,7 @@ export interface NavigationItem {
 }
 
 export const NAVIGATION_ITEMS: NavigationItem[] = [
+  { label: '首页', to: '/', audience: 'user' },
   {
     label: '行程规划',
     to: '/planner',
@@ -35,13 +36,12 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
     requiresAuth: true
   },
   {
-    label: '景点检索',
-    to: '/search',
+    label: '我的行程',
+    to: '/trips',
     module: 'trip',
     audience: 'user',
     requiresAuth: true
   },
-  { label: '首页', to: '/', audience: 'user' },
   {
     label: '个人中心',
     to: '/profile',
@@ -158,16 +158,11 @@ export function audienceRedirect(
 /**
  * 登录成功后落哪个页面。
  *
+ * 普通用户统一先进入搜索式首页，由首页决定是否生成行程；后台账号仍进运营大屏。
+ *
  * @param isAdmin 是否后台账号
- * @param canPlan 是否有行程权限
  * @returns 目标路由名
  */
-export function landingRoute(
-  isAdmin: boolean,
-  canPlan: boolean
-): 'dashboard' | 'planner' | 'home' {
-  if (isAdmin) {
-    return 'dashboard'
-  }
-  return canPlan ? 'planner' : 'home'
+export function landingRoute(isAdmin: boolean): 'dashboard' | 'home' {
+  return isAdmin ? 'dashboard' : 'home'
 }

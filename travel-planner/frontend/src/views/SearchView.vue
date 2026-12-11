@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 
 import {
@@ -167,6 +167,20 @@ function markLike(hit: SearchHit): void {
   next.add(hit.id)
   likedIds.value = next
   trackLike(poiTarget(hit))
+}
+
+/** 点击「想去」：记录兴趣后进入新的规划对话，并自动发送「我想去xx」。 */
+function wantToVisit(hit: SearchHit): void {
+  markLike(hit)
+  const place = hit.title?.trim() || hit.city?.trim() || '这个景点'
+  closeDetail()
+  void router.push({
+    name: 'planner',
+    query: {
+      prompt: `我想去${place}`,
+      autoSend: '1'
+    }
+  })
 }
 
 /** 采集点：分享。复制链接失败也照常上报，分享动作本身已经发生。 */
@@ -376,6 +390,23 @@ async function loadCities(): Promise<void> {
   } finally {
     cityLoading.value = false
   }
+}
+
+/** 卡片上的「去这里」：直接进入新的规划对话，并自动发送想去的地点。 */
+function goHere(hit: SearchHit): void {
+  trackClick({
+    targetType: 'ITINERARY',
+    targetId: String(hit.id ?? ''),
+    targetName: hit.title ?? ''
+  })
+  const place = hit.title?.trim() || hit.city?.trim() || '这个景点'
+  void router.push({
+    name: 'planner',
+    query: {
+      prompt: `我想去${place}`,
+      autoSend: '1'
+    }
+  })
 }
 
 /**
@@ -692,6 +723,18 @@ function closeDetail(): void {
   detailError.value = ''
 }
 
+let previousBodyOverflow = ''
+
+watch(detailOpen, (open) => {
+  if (!open) {
+    document.body.style.overflow = previousBodyOverflow
+    return
+  }
+
+  previousBodyOverflow = document.body.style.overflow
+  document.body.style.overflow = 'hidden'
+})
+
 /** 详细介绍按换行分段，避免一整段文字糊在抽屉里。 */
 function detailParagraphs(): string[] {
   const text = detail.value?.detail || detail.value?.summary || ''
@@ -733,13 +776,10 @@ onBeforeUnmount(() => {
     clearTimeout(debounceTimer)
   }
   window.removeEventListener('keydown', onDetailKeydown)
-  document.body.style.overflow = ''
+  document.body.style.overflow = previousBodyOverflow
 })
 
-// 抽屉打开时锁住背景滚动，并支持 Esc 关闭
-watch(detailOpen, (open) => {
-  document.body.style.overflow = open ? 'hidden' : ''
-})
+// 支持 Esc 关闭详情弹窗
 window.addEventListener('keydown', onDetailKeydown)
 
 void loadStatus()
@@ -950,7 +990,7 @@ void runSearch(1)
             <button
               type="button"
               class="go-plan"
-              @click.stop="planTrip(hit)"
+              @click.stop="goHere(hit)"
               @keydown.enter.stop
             >
               去这里
@@ -995,9 +1035,10 @@ void runSearch(1)
       </nav>
     </template>
 
-    <!-- 详情抽屉：点卡片从右侧滑出，不跳页，关掉后搜索状态原样保留 -->
-    <div v-if="detailOpen" class="drawer-mask" @click.self="closeDetail">
-      <aside class="drawer" role="dialog" aria-modal="true" aria-label="详情">
+    <!-- 详情弹窗：传送到 body，避免页面容器的 transform/filter 改变 fixed 定位基准 -->
+    <Teleport to="body">
+      <div v-if="detailOpen" class="drawer-mask" @click.self="closeDetail">
+        <aside class="drawer" role="dialog" aria-modal="true" aria-label="详情">
         <header
           class="drawer-cover"
           :style="detailHit ? coverStyle(detailHit) : undefined"
@@ -1010,7 +1051,9 @@ void runSearch(1)
             referrerpolicy="no-referrer"
           />
           <span v-else class="cover-icon">{{ CATEGORY_ICON[detailHit?.category ?? 'attraction'] }}</span>
-          <span class="drawer-glyph">{{ detailHit ? glyphOf(detailHit) : '·' }}</span>
+          <span v-if="!detail?.imageUrl" class="drawer-glyph">
+            {{ detailHit ? glyphOf(detailHit) : '·' }}
+          </span>
           <button type="button" class="drawer-close" aria-label="关闭" @click="closeDetail">
             ×
           </button>
@@ -1067,7 +1110,7 @@ void runSearch(1)
               type="button"
               class="action-btn"
               :class="{ on: likedIds.has(Number(detailHit.id)) }"
-              @click="markLike(detailHit)"
+              @click="wantToVisit(detailHit)"
             >
               {{ likedIds.has(Number(detailHit.id)) ? '已想去' : '想去' }}
             </button>
@@ -1083,7 +1126,6 @@ void runSearch(1)
               {{ sharedId === Number(detailHit.id) ? '已复制' : '分享' }}
             </button>
           </div>
-          <button type="button" class="ghost" @click="closeDetail">关闭</button>
           <button
             v-if="detailHit"
             type="button"
@@ -1093,25 +1135,26 @@ void runSearch(1)
             用这个安排行程
           </button>
         </footer>
-      </aside>
-    </div>
+        </aside>
+      </div>
+    </Teleport>
   </section>
 </template>
 
 <style scoped>
 .search-page {
   display: grid;
-  gap: 18px;
-  /* 四列卡片需要比原来宽，1000px 塞四列会窄到放不下标题 */
-  max-width: 1320px;
+  gap: 14px;
+  max-width: 1680px;
   margin: 0 auto;
-  padding: 8px 0 40px;
+  padding: 4px 0 8px;
   box-sizing: border-box;
 }
 
 .hero h1 {
-  margin: 4px 0 8px;
-  font-size: clamp(24px, 3.5vw, 34px);
+  margin: 2px 0 6px;
+  font-size: clamp(24px, 2.6vw, 32px);
+  line-height: 1.2;
 }
 
 .eyebrow {
@@ -1138,10 +1181,10 @@ void runSearch(1)
 
 .panel {
   display: grid;
-  gap: 14px;
-  padding: 20px;
+  gap: 12px;
+  padding: 16px 18px;
   border: 1px solid #dbe3ef;
-  border-radius: 16px;
+  border-radius: 18px;
   background: #ffffff;
   box-shadow: 0 14px 40px rgb(15 23 42 / 6%);
 }
@@ -1207,15 +1250,15 @@ void runSearch(1)
 .filters {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: 14px;
+  align-items: center;
+  gap: 12px 16px;
 }
 
 .mode-switch {
   display: flex;
   align-items: center;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 2px;
 }
 
 .mode-btn {
@@ -1251,22 +1294,25 @@ void runSearch(1)
 }
 
 .filters label {
-  display: grid;
-  gap: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   color: #475569;
   font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .filters input {
-  padding: 9px 12px;
+  padding: 8px 11px;
   border: 1px solid #cbd5e1;
   border-radius: 10px;
   font: inherit;
 }
 
 .filters select {
-  min-width: 160px;
-  padding: 9px 12px;
+  min-width: 142px;
+  padding: 8px 11px;
   border: 1px solid #cbd5e1;
   border-radius: 10px;
   background: #ffffff;
@@ -1389,14 +1435,24 @@ button.link {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  padding: 6px 0 4px;
+  width: fit-content;
+  max-width: 100%;
+  margin: 24px auto 0;
+  padding: 10px 14px;
+  border: 1px solid rgba(255, 255, 255, 0.86);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.84);
+  box-shadow: 0 18px 46px rgba(15, 23, 42, 0.14);
+  backdrop-filter: blur(18px) saturate(1.2);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
 }
 
 .pager-btn {
   min-width: 34px;
   height: 34px;
   padding: 0 10px;
-  border: 1px solid #dbe3ef;
+  border: 1px solid rgba(203, 213, 225, 0.9);
+  background: rgba(255, 255, 255, 0.86);
   border-radius: 9px;
   background: #ffffff;
   color: #475569;
@@ -1440,7 +1496,7 @@ button.link {
 .cards {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 14px;
+  gap: 16px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -1557,7 +1613,7 @@ button.link {
 /* 封面：库里没有图片字段，用「类别色 + 名称首字」生成稳定且互不相同的封面 */
 .cover {
   position: relative;
-  height: 104px;
+  height: clamp(132px, 11vw, 176px);
   background-image: linear-gradient(135deg, var(--cover-from), var(--cover-to));
   overflow: hidden;
 }
@@ -1578,6 +1634,12 @@ button.link {
   height: 100%;
   object-fit: cover;
   display: block;
+}
+
+.drawer-cover .cover-img {
+  object-fit: cover;
+  object-position: center;
+  background: rgb(15 23 42 / 8%);
 }
 
 .cover-icon {
@@ -1608,14 +1670,14 @@ button.link {
   align-items: flex-start;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px 0;
+  padding: 12px 14px 0;
 }
 
 .card-head h2 {
   margin: 0;
-  font-size: 14px;
-  font-weight: 650;
-  line-height: 1.45;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.4;
   /* 长景点名最多两行，不许把卡片撑高 */
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -1634,10 +1696,10 @@ button.link {
 }
 
 .summary {
-  margin: 6px 12px 0;
+  margin: 7px 14px 0;
   color: #64748b;
-  font-size: 12px;
-  line-height: 1.5;
+  font-size: 12.5px;
+  line-height: 1.55;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
@@ -1658,7 +1720,7 @@ mark {
   gap: 8px;
   /* 卡片等高时按钮统一贴底 */
   margin-top: auto;
-  padding: 10px 12px 0;
+  padding: 12px 14px 0;
   color: #94a3b8;
   font-size: 12px;
 }
@@ -1723,26 +1785,57 @@ mark {
   inset: 0;
   z-index: 60;
   display: flex;
-  justify-content: flex-end;
-  background: rgb(15 23 42 / 38%);
-  backdrop-filter: blur(2px);
+  align-items: safe center;
+  justify-content: safe center;
+  padding: 28px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: rgb(15 23 42 / 42%);
+  backdrop-filter: blur(4px);
   animation: mask-in 0.18s ease;
 }
 
 .drawer {
-  display: flex;
-  flex-direction: column;
-  width: min(520px, 100%);
-  height: 100%;
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 340px);
+  grid-template-rows: auto auto;
+  width: min(880px, calc(100vw - 56px));
+  max-height: min(86vh, 920px);
+  max-height: min(calc(100dvh - 56px), 920px);
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border-radius: 22px;
   background: #ffffff;
-  box-shadow: -20px 0 60px rgb(15 23 42 / 18%);
+  box-shadow: 0 32px 90px rgb(15 23 42 / 28%);
+  transform: translate(-50%, -50%);
   animation: drawer-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  scrollbar-width: thin;
+  scrollbar-color: rgba(148, 163, 184, 0.65) transparent;
+}
+
+.drawer::-webkit-scrollbar {
+  width: 8px;
+}
+
+.drawer::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  background: rgba(148, 163, 184, 0.55);
 }
 
 .drawer-cover {
-  position: relative;
-  flex-shrink: 0;
-  height: 150px;
+  position: sticky;
+  top: 0;
+  align-self: start;
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  min-height: 460px;
+  height: min(86vh, 920px);
+  max-height: 100%;
+  border-radius: 0 22px 22px 0;
   background-image: linear-gradient(135deg, var(--cover-from), var(--cover-to));
 }
 
@@ -1750,7 +1843,9 @@ mark {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(115deg, rgb(255 255 255 / 20%) 0%, transparent 50%, rgb(0 0 0 / 12%) 100%);
+  background:
+    linear-gradient(180deg, rgb(15 23 42 / 10%) 0%, transparent 34%, rgb(15 23 42 / 18%) 100%),
+    linear-gradient(115deg, rgb(255 255 255 / 18%) 0%, transparent 52%, rgb(0 0 0 / 10%) 100%);
 }
 
 .drawer-glyph {
@@ -1785,9 +1880,11 @@ mark {
 }
 
 .drawer-body {
-  flex: 1;
-  overflow-y: auto;
-  padding: 18px 22px 24px;
+  grid-column: 1;
+  grid-row: 1;
+  min-height: 0;
+  overflow: visible;
+  padding: 24px 26px 24px;
 }
 
 .drawer-title {
@@ -1897,17 +1994,24 @@ mark {
 }
 
 .drawer-foot {
+  position: sticky;
+  bottom: 0;
+  z-index: 4;
+  grid-column: 1;
+  grid-row: 2;
   display: flex;
   flex-shrink: 0;
   align-items: center;
   justify-content: flex-end;
   gap: 10px;
-  padding: 14px 22px;
+  padding: 14px 26px;
   border-top: 1px solid #eef2f7;
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.96);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
-/* 收藏 / 想去 / 分享：三个采集点的入口，靠左排，和「关闭」「安排行程」分开 */
+/* 收藏 / 想去 / 分享：三个采集点的入口，靠左排，和「安排行程」分开 */
 .drawer-actions {
   display: flex;
   gap: 8px;
@@ -1980,13 +2084,64 @@ mark {
   }
 }
 
+@media (max-width: 640px) {
+  .drawer-mask {
+    padding: 0;
+  }
+
+  .drawer {
+    top: 0;
+    left: 0;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto auto;
+    width: 100vw;
+    max-height: 100vh;
+    max-height: 100dvh;
+    height: 100vh;
+    height: 100dvh;
+    border-radius: 0;
+    transform: none;
+    animation: none;
+  }
+
+  .drawer-cover {
+    position: static;
+    grid-column: 1;
+    grid-row: 1;
+    min-height: 0;
+    height: 190px;
+    border-radius: 0;
+  }
+
+  .drawer-body {
+    grid-column: 1;
+    grid-row: 2;
+    padding: 18px 18px 22px;
+  }
+
+  .drawer-foot {
+    grid-column: 1;
+    grid-row: 3;
+  }
+
+  .drawer-foot {
+    flex-wrap: wrap;
+    padding: 12px 18px;
+  }
+
+  .drawer-actions {
+    width: 100%;
+    margin-right: 0;
+  }
+}
+
 @keyframes drawer-in {
   from {
-    transform: translateX(24px);
-    opacity: 0.6;
+    transform: translate(-50%, calc(-50% + 18px)) scale(0.98);
+    opacity: 0;
   }
   to {
-    transform: translateX(0);
+    transform: translate(-50%, -50%) scale(1);
     opacity: 1;
   }
 }

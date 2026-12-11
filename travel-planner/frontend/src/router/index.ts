@@ -67,7 +67,8 @@ const routes: RouteRecordRaw[] = [
   {
     path: '/trips',
     name: 'trips',
-    redirect: { name: 'planner' }
+    component: () => import('@/views/MyTripsView.vue'),
+    meta: { requiresAuth: true, module: 'trip', audience: 'user' }
   },
   {
     path: '/profile',
@@ -107,9 +108,13 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, permission: 'admin.console.access' }
   },
   {
+    // 目的地检索已并入首页滚动区；保留旧地址、分享链接和 name 跳转。
     path: '/search',
     name: 'search',
-    component: () => import('@/views/SearchView.vue'),
+    redirect: (to) => ({
+      path: '/',
+      query: { ...to.query, section: 'destinations' }
+    }),
     meta: { requiresAuth: true, module: 'trip', permission: 'tool.attraction', audience: 'user' }
   },
   {
@@ -156,8 +161,8 @@ router.beforeEach(async (to) => {
     return { name: audienceTarget }
   }
   if ((to.name === 'login' || to.name === 'register') && getAccessToken()) {
-    // 登录后落到用户真能进的首页面：避免一登录就被自己的权限守卫弹到 403
-    return { name: landingRoute(auth.can('admin.console.access'), auth.can('trip.read')) }
+    // 已登录用户访问登录页时，普通用户回到搜索式首页，后台账号回到数据大屏。
+    return { name: landingRoute(auth.can('admin.console.access')) }
   }
   return true
 })

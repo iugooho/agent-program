@@ -12,9 +12,6 @@ import {
 } from '@/api/support'
 import { createSupportChatClient, type SupportChatClient } from '@/realtime/supportChat'
 import { SUPPORT_STICKERS, previewOf, stickerLabel, stickerSrc } from '@/components/supportStickers'
-import { useAuthStore } from '@/stores/auth'
-
-const auth = useAuthStore()
 
 const PAGE_SIZE = 10
 
