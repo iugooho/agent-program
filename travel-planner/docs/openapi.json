@@ -12,9 +12,6 @@
     "name" : "统计大屏",
     "description" : "后台数据大屏的汇总、趋势与榜单"
   }, {
-    "name" : "历史旅行计划",
-    "description" : "查询和删除旧版同步规划生成的历史计划"
-  }, {
     "name" : "后台内容审核",
     "description" : "提交审核记录、通过或驳回"
   }, {
@@ -1062,8 +1059,7 @@
     },
     "/api/v1/trips" : {
       "get" : {
-        "tags" : [ "历史旅行计划" ],
-        "summary" : "查询旅行计划列表",
+        "tags" : [ "trip-controller" ],
         "operationId" : "list",
         "responses" : {
           "200" : {
@@ -1270,37 +1266,6 @@
             }
           }
         }
-      }
-    },
-    "/api/v1/trips/plan" : {
-      "post" : {
-        "tags" : [ "历史旅行计划" ],
-        "summary" : "生成旅行计划（已废弃）",
-        "description" : "旧版同步链路，仅保留兼容；新前端统一使用 agent_core 异步规划",
-        "operationId" : "plan",
-        "requestBody" : {
-          "content" : {
-            "application/json" : {
-              "schema" : {
-                "$ref" : "#/components/schemas/TripPlanRequest"
-              }
-            }
-          },
-          "required" : true
-        },
-        "responses" : {
-          "200" : {
-            "description" : "OK",
-            "content" : {
-              "*/*" : {
-                "schema" : {
-                  "$ref" : "#/components/schemas/ApiResponseTripPlanResponse"
-                }
-              }
-            }
-          }
-        },
-        "deprecated" : true
       }
     },
     "/api/v1/trips/export" : {
@@ -3365,8 +3330,7 @@
     },
     "/api/v1/trips/{planId}" : {
       "get" : {
-        "tags" : [ "历史旅行计划" ],
-        "summary" : "查询旅行计划详情",
+        "tags" : [ "trip-controller" ],
         "operationId" : "detail",
         "parameters" : [ {
           "name" : "planId",
@@ -3391,8 +3355,7 @@
         }
       },
       "delete" : {
-        "tags" : [ "历史旅行计划" ],
-        "summary" : "删除旅行计划",
+        "tags" : [ "trip-controller" ],
         "operationId" : "delete",
         "parameters" : [ {
           "name" : "planId",
@@ -7194,32 +7157,6 @@
           }
         },
         "required" : [ "query" ]
-      },
-      "TripPlanRequest" : {
-        "type" : "object",
-        "properties" : {
-          "message" : {
-            "type" : "string",
-            "minLength" : 1
-          }
-        },
-        "required" : [ "message" ]
-      },
-      "ApiResponseTripPlanResponse" : {
-        "type" : "object",
-        "properties" : {
-          "code" : {
-            "type" : "integer",
-            "format" : "int32"
-          },
-          "message" : {
-            "type" : "string"
-          },
-          "data" : {
-            "$ref" : "#/components/schemas/TripPlanResponse"
-          }
-        },
-        "required" : [ "code", "data", "message" ]
       },
       "BudgetSummaryResponse" : {
         "type" : "object",

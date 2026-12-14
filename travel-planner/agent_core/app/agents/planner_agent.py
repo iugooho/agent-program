@@ -1681,16 +1681,24 @@ def _build_meals(
         picked[idx] = food
         used.add(brand_of(food["name"]))
 
-    for idx, (slot, anchor_pt) in enumerate((("午餐", lunch_anchor), ("晚餐", dinner_anchor))):
+    # 先给晚餐挑：晚餐锚在住处周边，可选店本来就少（吃完就回房）；午餐在动线上，
+    # 挑不到还有「途中简餐」兜底。反过来先挑午餐，会把住处附近唯一一家平价店占掉，
+    # 晚餐只剩简餐——「白天就在古城、晚饭还得吃简餐」就是这么来的。
+    for idx in (1, 0):  # 1=晚餐先挑，0=午餐后挑
         if picked[idx] is not None:
             continue
-        extras = choose_meals(food_pool, anchor_pt, req, used_names=used)
-        if extras:
-            loc = parse_location(extras[0].get("location"))
-            over_band = float(extras[0].get("cost") or 0) > max_avg
-            if not over_band and (not loc or not anchor_pt or haversine_km(loc, anchor_pt) <= 6):
-                picked[idx] = extras[0]
-                used.add(brand_of(extras[0]["name"]))
+        anchor_pt = dinner_anchor if idx == 1 else lunch_anchor
+        # 按排名往下找第一个「餐标内 + 动线 6 km 内」的店：只看第一名会把
+        # 「排名第一但超餐标」的情况直接判成没餐厅，排第二的平价店明明可用
+        for candidate in choose_meals(food_pool, anchor_pt, req, used_names=used):
+            loc = parse_location(candidate.get("location"))
+            if float(candidate.get("cost") or 0) > max_avg:
+                continue
+            if loc and anchor_pt and haversine_km(loc, anchor_pt) > 6:
+                continue
+            picked[idx] = candidate
+            used.add(brand_of(candidate["name"]))
+            break
 
     meals: list[dict[str, Any]] = []
     default_cost = prof["meal_band"]

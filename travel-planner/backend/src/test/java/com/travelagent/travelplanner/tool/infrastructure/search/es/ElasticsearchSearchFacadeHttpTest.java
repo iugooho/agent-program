@@ -22,8 +22,8 @@ import static org.assertj.core.api.Assertions.assertThat;
  * ES 检索门面的 HTTP 层单测。
  *
  * <p>用 JDK 自带的 {@link HttpServer} 假扮 Elasticsearch，断言真正发出去的 DSL：
- * 语义检索必须是 knn 查询、关键词检索必须带 four-way should、纠错只在零命中时触发。
- * 这样不用起真 ES 也能守住查询结构不被改坏。</p>
+ * 语义检索必须是 knn 查询、关键词检索必须带 four-way should、纠错只对「单条命中或零命中」
+ * 的存疑输入触发，且正确输入不会被改词。</p>
  */
 class ElasticsearchSearchFacadeHttpTest {
 
@@ -32,6 +32,13 @@ class ElasticsearchSearchFacadeHttpTest {
     private final AtomicInteger searchCount = new AtomicInteger();
     /** 每次搜索返回的响应体，按调用顺序消费。 */
     private final List<String> responses = new ArrayList<>();
+    /**
+     * 非空时按请求体决定响应，替代上面的顺序队列。
+     *
+     * <p>只要用例关心的是「某类请求得到什么结果」，就不该依赖请求的先后顺序：
+     * 检索流程多加一步探测，顺序队列就会整体错位，用例看起来像坏了但功能其实是好的。</p>
+     */
+    private java.util.function.Function<String, String> responder;
 
     private ElasticsearchSearchFacade facade;
 
@@ -62,7 +69,8 @@ class ElasticsearchSearchFacadeHttpTest {
             response = "{\"status\":\"green\"}";
         } else if (path.endsWith("/_search")) {
             int index = searchCount.getAndIncrement();
-            response = index < responses.size() ? responses.get(index) : emptyHits();
+            String queued = index < responses.size() ? responses.get(index) : emptyHits();
+            response = responder != null ? responder.apply(body) : queued;
         } else {
             response = "{}";
         }
@@ -87,6 +95,19 @@ class ElasticsearchSearchFacadeHttpTest {
 
     private static String oneHit(String name, String city) {
         return "{\"hits\":{\"total\":{\"value\":1},\"hits\":[" + hitJson(name, city) + "]}}";
+    }
+
+    /** 纠错候选命中：纠错链路要读 fullPinyin 与 popularity 才判得出该不该采纳。 */
+    private static String candidateHit(String name, String fullPinyin, int popularity) {
+        return "{\"hits\":{\"total\":{\"value\":1},\"hits\":[{\"_id\":\"111\",\"_score\":9.5,"
+                + "\"_source\":{\"name\":\"" + name + "\",\"fullPinyin\":\"" + fullPinyin + "\","
+                + "\"popularity\":" + popularity + "}}]}}";
+    }
+
+    /** 精确计数 + 热度两步探测的响应：命中的东西够热门，说明用户输对了。 */
+    private static String exactProbe(String popularity) {
+        return "{\"hits\":{\"total\":{\"value\":1},\"hits\":[{\"_source\":{\"popularity\":"
+                + popularity + "}}]}}";
     }
 
     @Test
@@ -151,11 +172,24 @@ class ElasticsearchSearchFacadeHttpTest {
 
     @Test
     void zeroHitTriggersCorrectionAndRetries() {
-        // 调用顺序：①纠错前的精确判定 count ②原词搜索（零命中）③纠错 fuzzy ④纠错后重检
-        responses.add("{\"hits\":{\"total\":{\"value\":0},\"hits\":[]}}");
-        responses.add("{\"hits\":{\"total\":{\"value\":0},\"hits\":[]}}");
-        responses.add("{\"hits\":{\"total\":{\"value\":1},\"hits\":[" + hitJson("西湖风景区", "杭州市") + "]}}");
-        responses.add(oneHit("西湖风景区", "杭州市"));
+        // 原词零命中 → 先确认不是正确输入（精确计数 0）→ 纠错候选 → 用纠错词重检。
+        // 按请求内容应答：纠错链路里「同音纠错」和「编辑距离」哪一步先命中，
+        // 取决于本地拼音词表是否可用，用例不该绑定这个先后顺序。
+        responder = body -> {
+            if (body.contains("\"track_total_hits\":true")) {
+                return emptyHits(); // 原词不算正确输入
+            }
+            if (body.contains("西湖风景区")) {
+                return oneHit("西湖风景区", "杭州市"); // 纠错后重检
+            }
+            if (body.contains("namePinyin") || body.contains("function_score")) {
+                return candidateHit("西湖风景区", "xihufengjingqu", 95); // 同音 / 编辑距离候选
+            }
+            if (body.contains("fullPinyin")) {
+                return emptyHits(); // 拼音前缀探测
+            }
+            return emptyHits(); // 原词检索零命中
+        };
 
         var result = facade.searchAttractions(
                 com.travelagent.travelplanner.tool.application.SearchQuery.of("西胡"));
@@ -163,19 +197,37 @@ class ElasticsearchSearchFacadeHttpTest {
         assertThat(result.corrected()).isTrue();
         assertThat(result.correctedFrom()).isEqualTo("西胡");
         assertThat(result.correctedTo()).isEqualTo("西湖风景区");
+        assertThat(result.hits()).isNotEmpty();
         assertThat(searchCount.get()).isGreaterThanOrEqualTo(4);
         assertThat(requestBodies.stream().anyMatch(b -> b.contains("西湖风景区"))).isTrue();
     }
 
     @Test
     void hitDoesNotTriggerCorrection() {
-        responses.add(oneHit("西湖风景区", "杭州市"));
+        // 单条命中也会走纠错判定（库里确实存在「西胡林天主堂」这种冷门同名），
+        // 但只要精确命中且热度达标，就判定为用户输对了：不改词、不重检。
+        responder = body -> {
+            if (body.contains("\"track_total_hits\":true")) {
+                return "{\"hits\":{\"total\":{\"value\":1},\"hits\":[]}}";
+            }
+            if (body.contains("\"_source\":[\"popularity\"]")) {
+                return exactProbe("90");
+            }
+            if (body.contains("function_score")) {
+                return emptyHits();
+            }
+            return oneHit("西湖风景区", "杭州市");
+        };
+
         var result = facade.searchAttractions(
                 com.travelagent.travelplanner.tool.application.SearchQuery.of("西湖"));
 
         assertThat(result.corrected()).isFalse();
         assertThat(result.correctedFrom()).isEmpty();
-        assertThat(searchCount.get()).isEqualTo(1);
+        assertThat(result.total()).isEqualTo(1);
+        // 只有「检索 + 精确计数 + 热度」三次请求，没有拿纠错词重检
+        assertThat(searchCount.get()).isEqualTo(3);
+        assertThat(requestBodies.stream().noneMatch(b -> b.contains("function_score"))).isTrue();
     }
 
     @Test

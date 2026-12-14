@@ -65,6 +65,13 @@ export interface AdminPageResponseAdminUserResponse {
   size: number
 }
 
+export interface AdminPageResponsePortraitUserResponse {
+  items: PortraitUserResponse[]
+  total: number
+  page: number
+  size: number
+}
+
 export interface AdminReviewResponse {
   id: number
   targetType: string
@@ -217,6 +224,12 @@ export interface ApiResponseAdminPageResponseAdminUserResponse {
   data: AdminPageResponseAdminUserResponse
 }
 
+export interface ApiResponseAdminPageResponsePortraitUserResponse {
+  code: number
+  message: string
+  data: AdminPageResponsePortraitUserResponse
+}
+
 export interface ApiResponseAdminReviewResponse {
   code: number
   message: string
@@ -305,6 +318,12 @@ export interface ApiResponseCorrectionResult {
   code: number
   message: string
   data: CorrectionResult
+}
+
+export interface ApiResponseDetailResponse {
+  code: number
+  message: string
+  data: DetailResponse
 }
 
 export interface ApiResponseEmailCodeResponse {
@@ -493,6 +512,12 @@ export interface ApiResponseListSuggestion {
   data: Suggestion[]
 }
 
+export interface ApiResponseListSupportMessageView {
+  code: number
+  message: string
+  data: SupportMessageView[]
+}
+
 export interface ApiResponseListTravelPlanSummaryResponse {
   code: number
   message: string
@@ -509,6 +534,12 @@ export interface ApiResponseManualRunResponse {
   code: number
   message: string
   data: ManualRunResponse
+}
+
+export interface ApiResponseMapStringLong {
+  code: number
+  message: string
+  data: Record<string, number>
 }
 
 export interface ApiResponseMapStringObject {
@@ -545,6 +576,12 @@ export interface ApiResponsePlanningHistoryView {
   code: number
   message: string
   data: PlanningHistoryView
+}
+
+export interface ApiResponsePoiDetail {
+  code: number
+  message: string
+  data: PoiDetail
 }
 
 export interface ApiResponseProductLineView {
@@ -643,6 +680,18 @@ export interface ApiResponseShareResponse {
   data: ShareResponse
 }
 
+export interface ApiResponseSupportConversationPage {
+  code: number
+  message: string
+  data: SupportConversationPage
+}
+
+export interface ApiResponseSupportConversationView {
+  code: number
+  message: string
+  data: SupportConversationView
+}
+
 export interface ApiResponseToolCallEvidenceResponse {
   code: number
   message: string
@@ -707,12 +756,6 @@ export interface ApiResponseTripCreatedResponse {
   code: number
   message: string
   data: TripCreatedResponse
-}
-
-export interface ApiResponseTripPlanResponse {
-  code: number
-  message: string
-  data: TripPlanResponse
 }
 
 export interface ApiResponseTripSourceResponse {
@@ -948,6 +991,13 @@ export interface DepartmentUpdateRequest {
   leaderUserId?: number
   status?: string
   sortOrder?: number
+}
+
+export interface DetailResponse {
+  user?: PortraitUserResponse
+  behaviors?: BehaviorView[]
+  events?: EventView[]
+  generatedAt?: string
 }
 
 export interface EmailCodeRequest {
@@ -1363,6 +1413,37 @@ export interface PlanningSessionView {
   lastMessageTime?: string
 }
 
+export interface PoiDetail {
+  id?: number
+  name?: string
+  category?: string
+  city?: string
+  district?: string
+  province?: string
+  address?: string
+  summary?: string
+  detail?: string
+  rating?: number
+  price?: number
+  priceUnit?: string
+  tags?: string[]
+  imageUrl?: string
+  latitude?: number
+  longitude?: number
+  sourceName?: string
+}
+
+export interface PortraitUserResponse {
+  userId?: number
+  username?: string
+  nickname?: string
+  avatarUrl?: string
+  totalEvents?: number
+  recent7dEvents?: number
+  lastEventAt?: string
+  tags?: TagView[]
+}
+
 export interface ProductLineCommand {
   code?: string
   title?: string
@@ -1773,14 +1854,10 @@ export interface SearchHit {
   highlights?: Record<string, string[]>
   sourceName?: string
   degraded?: boolean
-  /** 实体类别：attraction / restaurant / hotel */
   category?: string
-  /** 参考价格：景点门票 / 酒店每晚 / 餐厅人均 */
   price?: number
-  /** 评分 0~5 */
   rating?: number
-  /** 缩略图地址（抓取到的实景图）；缺省时前端回退到生成的渐变封面 */
-  imageUrl?: string | null
+  imageUrl?: string
 }
 
 export interface SearchRequest {
@@ -1792,7 +1869,6 @@ export interface SearchRequest {
   page?: number
   size?: number
   mode?: string
-  /** 实体类别：attraction / restaurant / hotel；为空表示三类混排 */
   category?: string
 }
 
@@ -1867,6 +1943,38 @@ export interface Suggestion {
   type?: string
   weight?: number
   city?: string
+}
+
+export interface SupportConversationPage {
+  items?: SupportConversationView[]
+  total?: number
+  page?: number
+  size?: number
+}
+
+export interface SupportConversationView {
+  id?: number
+  userId?: number
+  username?: string
+  nickname?: string
+  status?: string
+  assigneeId?: number
+  unreadForUser?: number
+  unreadForAdmin?: number
+  lastMessageAt?: string
+  lastMessage?: string
+  lastMessageType?: string
+}
+
+export interface SupportMessageView {
+  id?: number
+  conversationId?: number
+  senderId?: number
+  senderRole?: string
+  content?: string
+  contentType?: string
+  clientMsgId?: string
+  createTime?: string
 }
 
 export interface TagView {
@@ -2064,10 +2172,6 @@ export interface TripItineraryItemResponse {
   cost: number
   fixed: boolean
   notes: string
-}
-
-export interface TripPlanRequest {
-  message: string
 }
 
 export interface TripPlanResponse {

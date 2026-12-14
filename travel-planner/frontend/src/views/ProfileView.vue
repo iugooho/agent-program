@@ -87,6 +87,10 @@ const statusLabel = computed(() => {
 
 const nextTrip = computed(() => overview.value?.nextTrip ?? null)
 const recentTrips = computed(() => overview.value?.recentTrips ?? [])
+const visibleRecentTrips = computed(() => {
+  const nextTripId = nextTrip.value?.id
+  return recentTrips.value.filter((trip) => trip.id !== nextTripId)
+})
 const tripStats = computed(() => ({
   totalTrips: overview.value?.totalTrips ?? 0,
   upcomingTrips: overview.value?.upcomingTrips ?? 0,
@@ -446,132 +450,136 @@ function errorMessage(error: unknown, fallback: string): string {
         aria-labelledby="profile-tab-overview"
         tabindex="0"
       >
-        <section class="metric-band" aria-label="个人行程统计">
-          <div>
-            <span>累计行程</span>
-            <strong>{{ tripLoading ? '…' : tripStats.totalTrips }}</strong>
-          </div>
-          <div>
-            <span>即将出发</span>
-            <strong>{{ tripLoading ? '…' : tripStats.upcomingTrips }}</strong>
-          </div>
-          <div>
-            <span>去过城市</span>
-            <strong>{{ tripLoading ? '…' : tripStats.cities }}</strong>
-          </div>
-          <div>
-            <span>累计天数</span>
-            <strong>{{ tripLoading ? '…' : tripStats.totalDays }}</strong>
-          </div>
-        </section>
-
         <p v-if="tripError" class="message error" role="alert">
           {{ tripError }}
           <button class="inline-action" type="button" @click="loadOverview">重试</button>
         </p>
 
-        <div class="overview-grid">
-          <div class="overview-main">
-            <section class="surface next-trip-panel">
-              <header class="surface-header">
-                <div>
-                  <p class="section-kicker">下一段行程</p>
-                  <h2>{{ nextTrip ? nextTrip.title : '还没有即将出发的行程' }}</h2>
-                </div>
-                <RouterLink to="/planner">全部行程</RouterLink>
-              </header>
-              <template v-if="nextTrip">
-                <p class="trip-route">{{ nextTrip.destinations.join('、') }}</p>
-                <div class="trip-facts">
-                  <span>{{ nextTrip.startDate }}</span>
-                  <span>{{ nextTrip.days }} 天</span>
-                  <span>{{ money(nextTrip.totalBudget) }}</span>
-                </div>
-                <p class="trip-countdown">{{ upcomingLabel(nextTrip.startDate) }}</p>
-              </template>
-              <div v-else class="empty-state">
-                到行程规划页描述你的下一次旅行，生成的计划会自动出现在这里。
-              </div>
-            </section>
+        <section class="surface overview-all">
+          <section class="metric-band" aria-label="个人行程统计">
+            <div>
+              <span>累计行程</span>
+              <strong>{{ tripLoading ? '…' : tripStats.totalTrips }}</strong>
+            </div>
+            <div>
+              <span>即将出发</span>
+              <strong>{{ tripLoading ? '…' : tripStats.upcomingTrips }}</strong>
+            </div>
+            <div>
+              <span>去过城市</span>
+              <strong>{{ tripLoading ? '…' : tripStats.cities }}</strong>
+            </div>
+            <div>
+              <span>累计天数</span>
+              <strong>{{ tripLoading ? '…' : tripStats.totalDays }}</strong>
+            </div>
+          </section>
 
-            <section class="surface">
-              <header class="surface-header">
-                <div>
-                  <p class="section-kicker">最近行程</p>
-                  <h2>旅行记录</h2>
-                </div>
-                <span class="subtle-count">{{ recentTrips.length }} 条</span>
-              </header>
-              <div v-if="tripLoading" class="empty-state">正在读取个人行程…</div>
-              <div v-else-if="recentTrips.length === 0" class="empty-state">暂无个人行程记录。</div>
-              <ol v-else class="trip-list">
-                <li v-for="trip in recentTrips" :key="trip.id">
+          <div class="overview-columns">
+            <div class="overview-main">
+              <div class="overview-block">
+                <header class="surface-header">
                   <div>
-                    <strong>{{ trip.title }}</strong>
-                    <span>{{ trip.destinations.join('、') }} · {{ trip.days }} 天</span>
+                    <p class="section-kicker">我的行程</p>
+                    <h2>旅行记录</h2>
                   </div>
-                  <div class="trip-list-meta">
-                    <time :datetime="trip.startDate">{{ trip.startDate }}</time>
-                    <span>{{ money(trip.totalBudget) }}</span>
+                  <div class="overview-card-actions">
+                    <span class="subtle-count">{{ visibleRecentTrips.length }} 条</span>
+                    <RouterLink to="/trips">全部行程</RouterLink>
                   </div>
-                </li>
-              </ol>
-            </section>
-          </div>
+                </header>
 
-          <aside class="overview-side">
-            <section class="surface">
-              <header class="surface-header">
-                <div>
-                  <p class="section-kicker">旅行偏好</p>
-                  <h2>默认设置</h2>
-                </div>
-                <button class="inline-action" type="button" @click="selectTab('preferences')">
-                  调整
-                </button>
-              </header>
-              <p v-if="preferenceError" class="message error" role="alert">
-                {{ preferenceError }}
-                <button class="inline-action" type="button" @click="loadPreferences">重试</button>
-              </p>
-              <div v-else-if="preferenceTags.length > 0" class="tag-list">
-                <span v-for="tag in preferenceTags" :key="tag">{{ tag }}</span>
+                <div v-if="tripLoading" class="empty-state">正在读取个人行程…</div>
+                <template v-else>
+                  <div v-if="nextTrip" class="next-trip-block">
+                    <p class="block-kicker">下一段行程</p>
+                    <h3>{{ nextTrip.title }}</h3>
+                    <p class="trip-route">{{ nextTrip.destinations.join('、') }}</p>
+                    <div class="trip-facts">
+                      <span>{{ nextTrip.startDate }}</span>
+                      <span>{{ nextTrip.days }} 天</span>
+                      <span>{{ money(nextTrip.totalBudget) }}</span>
+                    </div>
+                    <p class="trip-countdown">{{ upcomingLabel(nextTrip.startDate) }}</p>
+                  </div>
+
+                  <div v-if="visibleRecentTrips.length" class="recent-trips">
+                    <p class="block-kicker">最近行程</p>
+                    <ol class="trip-list">
+                      <li v-for="trip in visibleRecentTrips" :key="trip.id">
+                        <div>
+                          <strong>{{ trip.title }}</strong>
+                          <span>{{ trip.destinations.join('、') }} · {{ trip.days }} 天</span>
+                        </div>
+                        <div class="trip-list-meta">
+                          <time :datetime="trip.startDate">{{ trip.startDate }}</time>
+                          <span>{{ money(trip.totalBudget) }}</span>
+                        </div>
+                      </li>
+                    </ol>
+                  </div>
+
+                  <div v-if="!nextTrip && visibleRecentTrips.length === 0" class="empty-state">
+                    到行程规划页描述你的下一次旅行，生成的计划会自动出现在这里。
+                  </div>
+                </template>
               </div>
-              <div v-else class="empty-state">还没有设置长期偏好，规划时会按本次需求生成。</div>
-            </section>
+            </div>
 
-            <section class="surface">
-              <header class="surface-header">
-                <div>
-                  <p class="section-kicker">账号安全</p>
-                  <h2>当前状态</h2>
+            <aside class="overview-side">
+              <div class="overview-block">
+                <header class="surface-header">
+                  <div>
+                    <p class="section-kicker">旅行偏好</p>
+                    <h2>默认设置</h2>
+                  </div>
+                  <button class="inline-action" type="button" @click="selectTab('preferences')">
+                    调整
+                  </button>
+                </header>
+                <p v-if="preferenceError" class="message error" role="alert">
+                  {{ preferenceError }}
+                  <button class="inline-action" type="button" @click="loadPreferences">重试</button>
+                </p>
+                <div v-else-if="preferenceTags.length > 0" class="tag-list">
+                  <span v-for="tag in preferenceTags" :key="tag">{{ tag }}</span>
                 </div>
-                <span class="status-badge">已启用</span>
-              </header>
-              <dl class="details-list">
-                <div>
-                  <dt>登录邮箱</dt>
-                  <dd>{{ auth.user?.email }}</dd>
-                </div>
-                <div>
-                  <dt>联系电话</dt>
-                  <dd>{{ auth.user?.phone || '未填写' }}</dd>
-                </div>
-                <div>
-                  <dt>安全验证</dt>
-                  <dd>敏感修改需邮箱验证码</dd>
-                </div>
-              </dl>
-              <button
-                class="secondary-button full-width"
-                type="button"
-                @click="selectTab('account')"
-              >
-                进入安全设置
-              </button>
-            </section>
-          </aside>
-        </div>
+                <div v-else class="empty-state">还没有设置长期偏好，规划时会按本次需求生成。</div>
+              </div>
+
+              <div class="overview-block">
+                <header class="surface-header">
+                  <div>
+                    <p class="section-kicker">账号安全</p>
+                    <h2>当前状态</h2>
+                  </div>
+                  <span class="status-badge">已启用</span>
+                </header>
+                <dl class="details-list">
+                  <div>
+                    <dt>登录邮箱</dt>
+                    <dd>{{ auth.user?.email }}</dd>
+                  </div>
+                  <div>
+                    <dt>联系电话</dt>
+                    <dd>{{ auth.user?.phone || '未填写' }}</dd>
+                  </div>
+                  <div>
+                    <dt>安全验证</dt>
+                    <dd>敏感修改需邮箱验证码</dd>
+                  </div>
+                </dl>
+                <button
+                  class="secondary-button full-width"
+                  type="button"
+                  @click="selectTab('account')"
+                >
+                  进入安全设置
+                </button>
+              </div>
+            </aside>
+          </div>
+        </section>
       </section>
 
       <section
@@ -1050,18 +1058,60 @@ a:focus-visible {
   line-height: 1;
 }
 
-.overview-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1.65fr) minmax(260px, 0.85fr);
-  gap: 16px;
-  align-items: start;
+.overview-all {
+  padding: 0;
+  overflow: hidden;
 }
 
-.overview-main,
+.overview-all .metric-band {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.overview-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(260px, 0.85fr);
+  align-items: stretch;
+  padding: 24px;
+}
+
+.overview-main {
+  display: flex;
+  min-width: 0;
+  padding-right: 24px;
+  border-right: 1px solid var(--line);
+}
+
+.overview-main .overview-block {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+}
+
+.overview-main .empty-state {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  text-align: center;
+}
+
 .overview-side {
   display: grid;
-  gap: 16px;
+  gap: 24px;
   min-width: 0;
+  padding-left: 24px;
+}
+
+.overview-block {
+  min-width: 0;
+}
+
+.overview-side .overview-block + .overview-block {
+  padding-top: 24px;
+  border-top: 1px solid var(--line);
 }
 
 .surface {
@@ -1107,22 +1157,52 @@ a:focus-visible {
   font-size: 12px;
 }
 
-.next-trip-panel {
+.overview-card-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 12px;
+}
+
+.block-kicker {
+  margin: 0 0 6px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.next-trip-block {
+  padding: 16px;
   border-left: 4px solid #d97706;
+  border-radius: 8px;
   background: #fffcf6;
 }
 
-.trip-route {
+.next-trip-block h3 {
   margin: 0;
-  font-size: 20px;
-  font-weight: 750;
+  font-size: 18px;
+  line-height: 1.35;
+}
+
+.trip-route {
+  margin: 8px 0 0;
+  font-size: 15px;
+  font-weight: 650;
 }
 
 .trip-facts {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-  margin-top: 14px;
+  margin-top: 12px;
+}
+
+.recent-trips {
+  margin-top: 18px;
+}
+
+.recent-trips .trip-list li:first-child {
+  padding-top: 4px;
 }
 
 .trip-facts span {
@@ -1461,8 +1541,21 @@ fieldset {
     grid-column: 1 / -1;
   }
 
-  .overview-grid {
+  .overview-columns {
     grid-template-columns: 1fr;
+    padding: 20px;
+  }
+
+  .overview-main {
+    padding-right: 0;
+    border-right: 0;
+  }
+
+  .overview-side {
+    margin-top: 24px;
+    padding-top: 24px;
+    padding-left: 0;
+    border-top: 1px solid var(--line);
   }
 }
 

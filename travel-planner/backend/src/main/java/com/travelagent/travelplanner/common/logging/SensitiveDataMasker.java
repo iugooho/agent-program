@@ -49,6 +49,18 @@ public final class SensitiveDataMasker {
             "(?i)\"(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)\"\\s*:\\s*\"[^\"]*\"");
     private static final String SECRET_FIELD_MASK = "\"$1\":\"***\"";
 
+    /**
+     * 键值对形式的凭据：{@code password=xxx}、{@code token: xxx}。
+     *
+     * <p>Agent 的工具入参和异常原因经常是 {@code args=password=xxx email=yyy} 这种拼接串，
+     * 不是 JSON，{@link #SECRET_FIELD} 一条都盖不到，于是明文密码直接落进日志表。
+     * 值部分遇到空白、逗号、分号、引号、括号就截断，避免把后面正常的日志字段一起吃掉。</p>
+     */
+    private static final Pattern SECRET_PAIR = Pattern.compile(
+            "(?i)\\b(password|passwd|pwd|secret|token|api[_-]?key|access[_-]?key)"
+                    + "\\s*[=:]\\s*([^\\s,;&\"'\\]}]+)");
+    private static final String SECRET_PAIR_MASK = "$1=***";
+
     private SensitiveDataMasker() {
     }
 
@@ -66,6 +78,8 @@ public final class SensitiveDataMasker {
         result = AUTH_HEADER.matcher(result).replaceAll("$1 ***");
         result = API_KEY.matcher(result).replaceAll("$1***");
         result = SECRET_FIELD.matcher(result).replaceAll(SECRET_FIELD_MASK);
+        // JSON 形式在上一行已变成 "password":"***"，引号挡住下面这条的 =/: 匹配，不会二次处理
+        result = SECRET_PAIR.matcher(result).replaceAll(SECRET_PAIR_MASK);
         result = EMAIL.matcher(result).replaceAll("$1***@$2");
         result = PHONE.matcher(result).replaceAll("$1****$2");
         // 身份证必须在银行卡之前：18 位纯数字既像身份证也像卡号，

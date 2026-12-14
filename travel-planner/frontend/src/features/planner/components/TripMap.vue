@@ -10,7 +10,7 @@
  */
 
 import { ScatterChart } from 'echarts/charts'
-import { GeoComponent, LegendComponent, TooltipComponent } from 'echarts/components'
+import { GeoComponent, TooltipComponent } from 'echarts/components'
 import * as echarts from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
@@ -18,7 +18,7 @@ import { nextTick, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { http } from '@/api/http'
 import tripMapLandscape from '@/assets/trip-map-landscape.png'
 
-echarts.use([ScatterChart, GeoComponent, LegendComponent, TooltipComponent, CanvasRenderer])
+echarts.use([ScatterChart, GeoComponent, TooltipComponent, CanvasRenderer])
 
 /** 地图点：一天里的一个安排，只要带经纬度就能上图。 */
 export interface MapPoint {
@@ -254,8 +254,84 @@ function bounding(): [[number, number], [number, number]] | null {
   ]
 }
 
+/**
+ * 同一片区的景点、餐厅、酒店可能只有几十米差距。全国视图下它们会完全叠成一个点，
+ * 按约 400 米网格分组后给组内点做固定像素螺旋偏移；tooltip 仍保留真实坐标。
+ */
+function collisionOffsets(): Map<string, [number, number]> {
+  const groups = new Map<string, Map<string, MapPoint>>()
+  props.points.forEach((point) => {
+    const cell = `${Math.round(point.lat / 0.004)}:${Math.round(point.lng / 0.004)}`
+    const group = groups.get(cell) ?? new Map<string, MapPoint>()
+    group.set(point.key, point)
+    groups.set(cell, group)
+  })
+
+  const offsets = new Map<string, [number, number]>()
+  groups.forEach((group) => {
+    const items = [...group.values()]
+    items.forEach((point, index) => {
+      if (items.length === 1) {
+        offsets.set(point.key, [0, 0])
+        return
+      }
+      const angle = index * 2.399963
+      const radius = 11 + Math.floor(index / 6) * 7
+      offsets.set(point.key, [Math.cos(angle) * radius, Math.sin(angle) * radius])
+    })
+  })
+  return offsets
+}
+
+/**
+ * ECharts 的 boundingCoords 在部分容器尺寸变化/异步注册地图场景下可能没有完成二次布局。
+ * 这里用当前像素比例尺反推一次 zoom，保证城市级行程不会停在全国视图。
+ */
+function fitGeoView(chart: echarts.ECharts): void {
+  const el = container.value
+  if (!el || props.points.length === 0) return
+
+  const first = props.points[0]
+  const base = chart.convertToPixel({ geoIndex: 0 }, [first.lng, first.lat])
+  const sample = chart.convertToPixel({ geoIndex: 0 }, [first.lng + 0.01, first.lat])
+  if (!base || !sample) return
+
+  const xScale = Math.abs(sample[0] - base[0]) / 0.01
+  const yScale = Math.abs(sample[1] - base[1]) / 0.01
+  if (!Number.isFinite(xScale) || !Number.isFinite(yScale) || xScale <= 0 || yScale <= 0) return
+
+  const lngs = props.points.map((point) => point.lng)
+  const lats = props.points.map((point) => point.lat)
+  const lngSpan = Math.max(...lngs) - Math.min(...lngs)
+  const latSpan = Math.max(...lats) - Math.min(...lats)
+  const targetLngSpan = Math.max(lngSpan * 1.35, 0.05)
+  const targetLatSpan = Math.max(latSpan * 1.35, 0.05)
+
+  const padding = 38
+  const availableWidth = Math.max(160, el.clientWidth - padding * 2)
+  const availableHeight = Math.max(120, el.clientHeight - padding * 2)
+  const factor = Math.min(
+    availableWidth / (targetLngSpan * xScale),
+    availableHeight / (targetLatSpan * yScale)
+  )
+  if (!Number.isFinite(factor) || factor < 1.05) return
+
+  const option = chart.getOption() as { geo?: Array<{ zoom?: number }> }
+  const currentZoom = Number(option.geo?.[0]?.zoom ?? 1)
+  const nextZoom = Math.min(220, currentZoom * factor)
+  if (!Number.isFinite(nextZoom) || Math.abs(nextZoom - currentZoom) < 0.05) return
+
+  chart.setOption({
+    geo: {
+      center: center(),
+      zoom: nextZoom
+    }
+  })
+}
+
 function geoOption(): echarts.EChartsCoreOption {
   const box = bounding()
+  const offsets = collisionOffsets()
   const series = GROUPS.map((group) => {
     const data = props.points
       .filter((point) => point.kind === group.kind)
@@ -263,22 +339,33 @@ function geoOption(): echarts.EChartsCoreOption {
         name: point.name,
         value: [point.lng, point.lat, point.day],
         point,
+        symbolOffset: offsets.get(point.key) ?? [0, 0],
+        symbolSize: props.selectedKey === point.key ? 21 : 17,
         itemStyle: { color: group.color }
       }))
     return {
       name: `${group.kind} ${data.length}`,
       type: 'scatter',
       coordinateSystem: 'geo',
-      symbolSize: group.kind === '住宿' ? 13 : 11,
       itemStyle: {
         color: group.color,
         borderColor: '#fff',
-        borderWidth: 1.4,
-        shadowBlur: 6,
-        shadowColor: 'rgba(15,23,42,0.35)'
+        borderWidth: 1.6,
+        shadowBlur: 7,
+        shadowColor: 'rgba(15,23,42,0.38)'
       },
-      emphasis: { scale: 1.6, label: { show: true } },
-      label: { show: false, position: 'right', formatter: '{b}', fontSize: 10, color: '#0f172a' },
+      emphasis: {
+        scale: 1.25,
+        label: { show: true, position: 'right', formatter: '{b}', color: '#0f172a' }
+      },
+      label: {
+        show: true,
+        position: 'inside',
+        formatter: (params: { value?: Array<number | string> }) => String(params.value?.[2] ?? ''),
+        color: '#fff',
+        fontSize: 10,
+        fontWeight: 700
+      },
       data
     }
   })
@@ -295,16 +382,6 @@ function geoOption(): echarts.EChartsCoreOption {
         if (point.note) bits.push(point.note)
         return bits.join('<br/>')
       }
-    },
-    legend: {
-      type: 'scroll',
-      orient: 'horizontal',
-      left: 4,
-      right: 4,
-      bottom: 0,
-      itemWidth: 9,
-      itemHeight: 9,
-      textStyle: { fontSize: 11, color: '#475569' }
     },
     geo: {
       map: 'china',
@@ -335,19 +412,24 @@ async function useGeo(): Promise<void> {
     })
     await ensureGeoMap()
     instance.setOption(geoOption(), true)
+    fitGeoView(instance)
     let width = container.value.clientWidth
     resizeObserver = new ResizeObserver(() => {
       const el = container.value
       if (!el) return
       instance.resize()
       // 容器从 0 宽变有宽时（右栏刚展开），经纬度框还按 0 尺寸算过，得整份 option 重下一遍
-      if (width === 0 && el.clientWidth > 0) instance.setOption(geoOption(), true)
+      if (width === 0 && el.clientWidth > 0) {
+        instance.setOption(geoOption(), true)
+        fitGeoView(instance)
+      }
       width = el.clientWidth
     })
     resizeObserver.observe(container.value)
     return
   }
   geoChart.value.setOption(geoOption(), true)
+  fitGeoView(geoChart.value)
 }
 
 /** 入口：有点就画，没点就显示空态。 */

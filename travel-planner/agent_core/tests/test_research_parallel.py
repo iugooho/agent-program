@@ -34,6 +34,10 @@ def fake_env(monkeypatch: pytest.MonkeyPatch):
             "tool_calls": [],
         },
     )
+    # 本用例量的是「模型富化是否并行」。知识库查询是本地图谱读，每城几十毫秒，
+    # 串行累加会把 0.25s 的并行结果顶到 0.5s 上下，测出来的就不是富化了。
+    monkeypatch.setattr(research_agent, "_query_knowledge", lambda _name: ([], ""))
+    monkeypatch.setattr(research_agent, "_fill_from_knowledge", lambda _city: "")
 
     def fake_enrich(city, _req):
         time.sleep(0.25)  # 模拟一次模型往返
@@ -48,7 +52,7 @@ def test_multicity_enrichment_runs_concurrently(fake_env):
     out = research_agent.run({})
     elapsed = time.perf_counter() - started
 
-    # 串行下限 0.75s；并行应在 0.4s 以内完成
+    # 串行下限 0.75s（3 城 × 0.25s）；并行只剩一次模型往返，留 0.15s 线程与装配开销
     assert elapsed < 0.45
     assert out["degraded"] is False
 
