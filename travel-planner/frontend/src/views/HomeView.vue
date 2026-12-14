@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 
 import { useAuthStore } from '@/stores/auth'
 import SearchView from '@/views/SearchView.vue'
@@ -18,30 +18,6 @@ let touchStartY = 0
 const canSearch = computed(
   () => auth.canAccessModule('trip') && auth.can('tool.attraction')
 )
-
-/** 后台入口只对拿到 admin.console.access 的账号显示。 */
-const canConsole = computed(() => auth.can('admin.console.access'))
-
-const adminEntries = [
-  {
-    to: '/dashboard',
-    tag: 'SYS',
-    title: '运营大屏',
-    desc: '在线人数、活跃 UV、会话转化与热门目的地，两秒刷新一次。'
-  },
-  {
-    to: '/admin/console',
-    tag: 'ADM',
-    title: '企业后台',
-    desc: '用户启停、方案审核、操作日志、定时任务四块合一，写操作自动留痕。'
-  },
-  {
-    to: '/admin/segments',
-    tag: 'SEG',
-    title: '用户画像分组',
-    desc: '按最近活跃度分层，看各层人数、占比和人均事件量。'
-  }
-]
 
 function generateTrip(): void {
   const text = prompt.value.trim()
@@ -163,18 +139,6 @@ onBeforeUnmount(() => {
       <div v-else class="destination-permission">
         <h2>目的地检索暂未开放</h2>
         <p>当前账号没有景点检索权限，可先使用上方一句话生成行程。</p>
-      </div>
-    </section>
-
-    <section v-if="canConsole" class="admin-entries">
-      <p class="admin-entries__label">后台入口</p>
-      <div class="admin-entries__grid">
-        <RouterLink v-for="item in adminEntries" :key="item.to" class="admin-card" :to="item.to">
-          <span class="admin-card__tag">{{ item.tag }}</span>
-          <h2>{{ item.title }}</h2>
-          <p>{{ item.desc }}</p>
-          <span class="admin-card__more">进入 →</span>
-        </RouterLink>
       </div>
     </section>
   </section>
@@ -371,76 +335,6 @@ onBeforeUnmount(() => {
   color: #0f172a;
 }
 
-.admin-entries {
-  position: relative;
-  z-index: 2;
-  width: min(1280px, calc(100% - 48px));
-  margin: 0 auto 42px;
-  padding: 28px;
-  border: 1px solid rgba(255, 255, 255, 0.72);
-  border-radius: 24px;
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(18px);
-}
-
-.admin-entries__label {
-  margin: 0 0 14px;
-  color: #2563eb;
-  font-size: 12px;
-  font-weight: 800;
-  letter-spacing: 0.16em;
-}
-
-.admin-entries__grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-  gap: 14px;
-}
-
-.admin-card {
-  display: grid;
-  gap: 7px;
-  padding: 20px;
-  border: 1px solid #e2e8f0;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.9);
-  color: inherit;
-  text-decoration: none;
-  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
-}
-
-.admin-card:hover {
-  transform: translateY(-2px);
-  border-color: rgb(37 99 235 / 45%);
-  box-shadow: 0 14px 34px rgb(37 99 235 / 14%);
-}
-
-.admin-card__tag {
-  color: #2563eb;
-  font-size: 11px;
-  font-weight: 800;
-  letter-spacing: 0.12em;
-}
-
-.admin-card h2 {
-  margin: 0;
-  font-size: 17px;
-}
-
-.admin-card p {
-  margin: 0;
-  color: #64748b;
-  font-size: 13px;
-  line-height: 1.7;
-}
-
-.admin-card__more {
-  margin-top: 4px;
-  color: #2563eb;
-  font-size: 13px;
-  font-weight: 700;
-}
-
 @media (max-width: 640px) {
   .home {
     width: calc(100% + 32px);
@@ -472,12 +366,6 @@ onBeforeUnmount(() => {
   .destination-section {
     min-height: 0;
     padding: 24px 16px 24px;
-  }
-
-  .admin-entries {
-    width: calc(100% - 24px);
-    padding: 20px 16px;
-    border-radius: 22px;
   }
 }
 </style>

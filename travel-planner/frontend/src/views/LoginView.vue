@@ -66,13 +66,13 @@ async function submit(): Promise<void> {
     } else {
       await auth.loginWithEmailCode(form.email, form.emailCode)
     }
-    // 普通用户登录后统一进入搜索式首页；后台账号进入数据大屏。
+    // 登录后统一进首页；后台账号从首页的后台入口卡片去运营后台。
     const isAdmin = auth.can('admin.console.access')
     const redirect = typeof route.query.redirect === 'string' ? route.query.redirect : ''
     if (isAdmin && redirect) {
       await router.replace(redirect)
     } else {
-      await router.replace({ name: landingRoute(isAdmin) })
+      await router.replace({ name: landingRoute() })
     }
   } catch (error: unknown) {
     if (error instanceof AuthApiError && (error.code === 1003 || error.code === 1010)) {

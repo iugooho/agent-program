@@ -6,8 +6,10 @@
  * App.vue 只负责按这份配置渲染，路由守卫用同一套判断，避免「菜单藏了但地址还能进」。
  *
  * `audience` 是权限之外的第二道闸门，管的是「这个人是哪种身份」而不是「他有没有这项授权」：
- * 进后台的人本来也能拿到行程与检索的权限，但后台账号不该再出现在游客视角的页面里——
- * 一边看运营数据、一边给自己排行程，导航会变成两套产品拼在一行。
+ * 后台账号不该出现在只有游客才用的页面里，前台账号也不该进运营后台。
+ *
+ * 首页、行程规划、我的行程不标 `audience`：后台账号自己也排行程、也要看首页，
+ * 这三项对两种身份同时开放，只由模块与方法权限把关。景点检索（旧地址）仍只给前台账号。
  */
 export type NavigationAudience = 'user' | 'admin'
 
@@ -27,19 +29,17 @@ export interface NavigationItem {
 }
 
 export const NAVIGATION_ITEMS: NavigationItem[] = [
-  { label: '首页', to: '/', audience: 'user' },
+  { label: '首页', to: '/' },
   {
     label: '行程规划',
     to: '/planner',
     module: 'trip',
-    audience: 'user',
     requiresAuth: true
   },
   {
     label: '我的行程',
     to: '/trips',
     module: 'trip',
-    audience: 'user',
     requiresAuth: true
   },
   {
@@ -158,11 +158,11 @@ export function audienceRedirect(
 /**
  * 登录成功后落哪个页面。
  *
- * 普通用户统一先进入搜索式首页，由首页决定是否生成行程；后台账号仍进运营大屏。
+ * 统一进搜索式首页：首页本身按权限渲染，后台账号在这里也能看到后台入口卡片，
+ * 不再把人直接扔进数据大屏——登录后第一眼先看产品，要去后台从导航进。
  *
- * @param isAdmin 是否后台账号
  * @returns 目标路由名
  */
-export function landingRoute(isAdmin: boolean): 'dashboard' | 'home' {
-  return isAdmin ? 'dashboard' : 'home'
+export function landingRoute(): 'home' {
+  return 'home'
 }

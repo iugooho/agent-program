@@ -12,21 +12,21 @@ import HomeView from '@/views/HomeView.vue'
  * 两个都要满足才放行；菜单按同一套配置隐藏，所以正常情况下用户看不到进不去的入口。
  *
  * meta.audience 是身份闸门：'user' 是前台页面，后台账号进来会被送回数据大屏；
- * 'admin' 是后台页面，前台账号进来直接 403。后台账号也有行程与检索的权限，
- * 但后台不做游客的事；前台也不需要看后台的用户画像，门得从路由这里关。
+ * 'admin' 是后台页面，前台账号进来直接 403。
+ * 首页、行程规划、我的行程不标身份：后台账号也要排行程、也要看首页，两种身份都放行，
+ * 只由模块与方法权限把关；景点检索（旧地址）仍只给前台账号。
  */
 const routes: RouteRecordRaw[] = [
   {
     path: '/',
     name: 'home',
-    component: HomeView,
-    meta: { audience: 'user' }
+    component: HomeView
   },
   {
     path: '/planner',
     name: 'planner',
     component: () => import('@/features/planner/views/PlannerView.vue'),
-    meta: { requiresAuth: true, module: 'trip', audience: 'user' }
+    meta: { requiresAuth: true, module: 'trip' }
   },
   {
     path: '/dashboard',
@@ -68,7 +68,7 @@ const routes: RouteRecordRaw[] = [
     path: '/trips',
     name: 'trips',
     component: () => import('@/views/MyTripsView.vue'),
-    meta: { requiresAuth: true, module: 'trip', audience: 'user' }
+    meta: { requiresAuth: true, module: 'trip' }
   },
   {
     path: '/profile',
@@ -161,8 +161,8 @@ router.beforeEach(async (to) => {
     return { name: audienceTarget }
   }
   if ((to.name === 'login' || to.name === 'register') && getAccessToken()) {
-    // 已登录用户访问登录页时，普通用户回到搜索式首页，后台账号回到数据大屏。
-    return { name: landingRoute(auth.can('admin.console.access')) }
+    // 已登录用户访问登录页时统一回首页。
+    return { name: landingRoute() }
   }
   return true
 })

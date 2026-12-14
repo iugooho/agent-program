@@ -84,11 +84,14 @@ describe('导航按权限与身份隐藏', () => {
     expect(labels).not.toContain('智能规划')
   })
 
-  it('管理员只剩后台入口：行程规划、景点检索、首页都不出现', () => {
+  it('管理员既看后台入口，也能用首页、行程规划与我的行程', () => {
     const labels = visibleNavigation(NAVIGATION_ITEMS, guardOf(ADMIN_PERMISSIONS)).map(
       (item) => item.label
     )
     expect(labels).toEqual([
+      '首页',
+      '行程规划',
+      '我的行程',
       '个人中心',
       '用户画像',
       '数据大屏',
@@ -101,13 +104,11 @@ describe('导航按权限与身份隐藏', () => {
     ])
   })
 
-  it('管理员即使被直接授权了行程模块，也不会长出行程入口', () => {
-    // 后台账号被人顺手勾上 catalog.trip / tool.attraction 的情况：权限够了，身份不够
+  it('景点检索旧地址仍然只给前台账号', () => {
+    // 检索已并入首页，旧地址只做跳转；这条身份闸门保留，避免两套入口并存
     const codes = [...ADMIN_PERMISSIONS, 'catalog.trip', 'tool.attraction', 'trip.read']
     const labels = visibleNavigation(NAVIGATION_ITEMS, guardOf(codes)).map((item) => item.label)
-    expect(labels).not.toContain('行程规划')
     expect(labels).not.toContain('景点检索')
-    expect(labels).not.toContain('首页')
   })
 
   it('只有后台入口、没有图谱权限时知识库入口隐藏', () => {
@@ -141,8 +142,7 @@ describe('前台页面的身份守卫', () => {
     expect(audienceRedirect(undefined, false)).toBeNull()
   })
 
-  it('登录落点：后台去大屏，普通用户统一回搜索式首页', () => {
-    expect(landingRoute(true)).toBe('dashboard')
-    expect(landingRoute(false)).toBe('home')
+  it('登录落点统一是首页，后台账号也一样', () => {
+    expect(landingRoute()).toBe('home')
   })
 })
