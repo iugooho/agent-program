@@ -30,12 +30,14 @@ public interface SupportMapper {
                    c.last_message_at AS lastMessageAt, c.unread_for_user AS unreadForUser,
                    c.unread_for_admin AS unreadForAdmin, c.create_time AS createTime,
                    u.username AS username, u.nickname AS nickname,
+                   COALESCE(NULLIF(a.nickname, ''), a.username) AS assigneeName,
                    (SELECT m.content FROM support_message m
                      WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS lastMessage,
                    (SELECT m.content_type FROM support_message m
                      WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS lastMessageType
             FROM support_conversation c
             JOIN users u ON u.id = c.user_id
+            LEFT JOIN users a ON a.id = c.assignee_id
             WHERE c.user_id = #{userId} AND c.status = 'OPEN'
             ORDER BY c.id DESC
             LIMIT 1
@@ -53,12 +55,14 @@ public interface SupportMapper {
                    c.last_message_at AS lastMessageAt, c.unread_for_user AS unreadForUser,
                    c.unread_for_admin AS unreadForAdmin, c.create_time AS createTime,
                    u.username AS username, u.nickname AS nickname,
+                   COALESCE(NULLIF(a.nickname, ''), a.username) AS assigneeName,
                    (SELECT m.content FROM support_message m
                      WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS lastMessage,
                    (SELECT m.content_type FROM support_message m
                      WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS lastMessageType
             FROM support_conversation c
             JOIN users u ON u.id = c.user_id
+            LEFT JOIN users a ON a.id = c.assignee_id
             WHERE c.id = #{id}
             """)
     SupportConversationRow findById(@Param("id") long id);
@@ -90,12 +94,14 @@ public interface SupportMapper {
                    c.last_message_at AS lastMessageAt, c.unread_for_user AS unreadForUser,
                    c.unread_for_admin AS unreadForAdmin, c.create_time AS createTime,
                    u.username AS username, u.nickname AS nickname,
+                   COALESCE(NULLIF(a.nickname, ''), a.username) AS assigneeName,
                    (SELECT m.content FROM support_message m
                      WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS lastMessage,
                    (SELECT m.content_type FROM support_message m
                      WHERE m.conversation_id = c.id ORDER BY m.id DESC LIMIT 1) AS lastMessageType
             FROM support_conversation c
             JOIN users u ON u.id = c.user_id
+            LEFT JOIN users a ON a.id = c.assignee_id
             <where>
                 <if test="status != null and status != ''">c.status = #{status}</if>
             </where>
@@ -245,29 +251,64 @@ public interface SupportMapper {
     int resetUnread(@Param("id") long id, @Param("side") String side);
 
     /**
-     * 管理员接管会话。
+     * 管理员接管会话，只有"无人接入"或"本来就是自己"时才更新成功。
+     *
+     * <p>把唯一性判断压进 SQL 而不是先查再写：两个管理员同时点「接入」时，
+     * 先查再写会双双通过校验、后写的把先写的顶掉。这里靠 {@code assignee_id IS NULL}
+     * 做乐观锁，影响行数为 0 就说明被别人抢先了。</p>
      *
      * @param id 会话
      * @param adminId 管理员
-     * @return 影响行数
+     * @return 影响行数，0 表示已被他人接入或会话不在进行中
      */
     @Update("""
             UPDATE support_conversation
             SET assignee_id = #{adminId}, update_time = CURRENT_TIMESTAMP
             WHERE id = #{id}
+              AND status = 'OPEN'
+              AND (assignee_id IS NULL OR assignee_id = #{adminId})
             """)
     int claim(@Param("id") long id, @Param("adminId") long adminId);
 
     /**
-     * 结束会话。
+     * 结束会话，只有进行中的会话能被结束。
      *
      * @param id 会话
-     * @return 影响行数
+     * @return 影响行数，0 表示会话已经是结束状态
      */
     @Update("""
             UPDATE support_conversation
             SET status = 'CLOSED', update_time = CURRENT_TIMESTAMP
-            WHERE id = #{id}
+            WHERE id = #{id} AND status = 'OPEN'
             """)
     int close(@Param("id") long id);
+
+    /**
+     * 退出接待：把自己的 assignee 让出来，会话仍是进行中。
+     *
+     * <p>条件里带 {@code assignee_id = #{adminId}}：只有当前接待人能退，退完这一行回到
+     * 「等待接入」，别的客服（或自己）可以再接入一次。会话状态不动，用户那边的消息流不断。</p>
+     *
+     * @param id 会话
+     * @param adminId 当前接待人
+     * @return 影响行数，0 表示会话不在进行中或接待人已经变了
+     */
+    @Update("""
+            UPDATE support_conversation
+            SET assignee_id = NULL, update_time = CURRENT_TIMESTAMP
+            WHERE id = #{id} AND status = 'OPEN' AND assignee_id = #{adminId}
+            """)
+    int release(@Param("id") long id, @Param("adminId") long adminId);
+
+    /**
+     * 取用户显示名：优先昵称，没昵称用账号。
+     *
+     * <p>用在「XX 已接入对话」这类系统提示里，所以一定要有可读的值，
+     * 查不到就返回 null 让调用方自己兜底。</p>
+     *
+     * @param id 用户主键
+     * @return 显示名，用户不存在时为 null
+     */
+    @Select("SELECT COALESCE(NULLIF(nickname, ''), username) FROM users WHERE id = #{id}")
+    String findDisplayName(@Param("id") long id);
 }

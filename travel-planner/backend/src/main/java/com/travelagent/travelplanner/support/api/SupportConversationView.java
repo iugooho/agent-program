@@ -13,11 +13,12 @@ import com.travelagent.travelplanner.support.infrastructure.persistence.SupportC
  * @param nickname 用户昵称
  * @param status OPEN / CLOSED
  * @param assigneeId 接待管理员，未接管时为 null
+ * @param assigneeName 接待管理员的显示名，未接管时为 null；用户侧「客服已接入」文案用它
  * @param unreadForUser 用户侧未读
  * @param unreadForAdmin 管理员侧未读
  * @param lastMessageAt 最后一条消息时间
  * @param lastMessage 最后一条消息摘要（表情消息里是表情 id）
- * @param lastMessageType 最后一条消息类型 TEXT / STICKER
+ * @param lastMessageType 最后一条消息类型 TEXT / STICKER / SYSTEM
  */
 public record SupportConversationView(
         long id,
@@ -26,6 +27,7 @@ public record SupportConversationView(
         String nickname,
         String status,
         Long assigneeId,
+        String assigneeName,
         int unreadForUser,
         int unreadForAdmin,
         LocalDateTime lastMessageAt,
@@ -46,6 +48,7 @@ public record SupportConversationView(
                 row.nickname(),
                 row.status(),
                 row.assigneeId(),
+                row.assigneeName(),
                 row.unreadForUser(),
                 row.unreadForAdmin(),
                 row.lastMessageAt(),

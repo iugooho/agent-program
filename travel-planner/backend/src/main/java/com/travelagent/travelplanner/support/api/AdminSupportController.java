@@ -106,6 +106,18 @@ public class AdminSupportController {
     }
 
     /**
+     * 退出接待，会话保持进行中。
+     *
+     * @param id 会话主键
+     * @return 更新后的会话
+     */
+    @PostMapping("/conversations/{id}/release")
+    @Operation(summary = "退出接待", description = "把自己的接待权交回，会话仍是进行中，可再次接入；不会结束会话")
+    public ApiResponse<SupportConversationView> release(@PathVariable long id) {
+        return ApiResponse.ok(supportChatService.release(id, authenticatedUserProvider.require().id()));
+    }
+
+    /**
      * 结束会话。
      *
      * @param id 会话主键
@@ -114,6 +126,6 @@ public class AdminSupportController {
     @PostMapping("/conversations/{id}/close")
     @Operation(summary = "结束会话", description = "结束后用户再发消息需要重新发起咨询")
     public ApiResponse<SupportConversationView> close(@PathVariable long id) {
-        return ApiResponse.ok(supportChatService.close(id));
+        return ApiResponse.ok(supportChatService.close(id, authenticatedUserProvider.require().id()));
     }
 }
