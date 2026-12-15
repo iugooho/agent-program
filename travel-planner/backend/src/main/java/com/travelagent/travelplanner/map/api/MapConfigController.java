@@ -28,18 +28,23 @@ public class MapConfigController {
     /** 浏览器用的 Web 端(JS API) key；与 Web 服务 key 平台不同，混用会被高德拒绝、底图空白。 */
     private final String jsKey;
 
+    /** JS API 安全密钥：2021-12 之后申请的 key 必须配对，缺了脚本能加载但底图不出瓦片。 */
+    private final String securityCode;
+
     /** 构造。 */
     public MapConfigController(
             AmapClient amapClient,
-            @Value("${app.travel.amap.js-key:}") String jsKey) {
+            @Value("${app.travel.amap.js-key:}") String jsKey,
+            @Value("${app.travel.amap.security-code:}") String securityCode) {
         this.amapClient = amapClient;
         this.jsKey = jsKey;
+        this.securityCode = securityCode;
     }
 
     /**
      * 前端加载高德 JS API 需要的信息。
      *
-     * @return {@code {key, version}}，key 为空时前端会自动退到本地底图
+     * @return {@code {key, version, securityJsCode}}，key 为空时前端会自动退到本地底图
      */
     @GetMapping("/config")
     public ResponseEntity<Map<String, String>> config() {
@@ -48,6 +53,8 @@ public class MapConfigController {
         Map<String, String> body = new LinkedHashMap<>();
         body.put("key", key == null ? "" : key);
         body.put("version", "2.0");
+        // 空串表示没配，前端不会往 window 上挂这个东西
+        body.put("securityJsCode", securityCode == null ? "" : securityCode);
         return ResponseEntity.ok()
                 .cacheControl(CacheControl.noCache())
                 .body(body);
