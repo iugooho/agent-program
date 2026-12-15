@@ -98,6 +98,32 @@ public interface PlanningSessionMapper {
             @Param("tripId") String tripId);
 
     /**
+     * 取会话最近一版落库的行程 JSON，供 agent 侧 run 台账丢失时兜底。
+     *
+     * <p>为什么要兜底：成稿取的是 agent 进程内的 run，agent 一重启旧 run 就没了，
+     * 但行程本体早就写进 {@code itineraries} 了。库里明明有，界面却打不开，只能说明
+     * 取数链路短了一截。这里沿 {@code conversations.trip_id → trip_requests.conversation_id
+     * → itineraries.trip_request_id} 反向找回最近一版。</p>
+     *
+     * @param userId 用户主键，限定只能取自己的行程
+     * @param tripId 行程标识
+     * @return 行程 JSON，没有则为 null
+     */
+    @Select("""
+            SELECT i.itinerary_json
+            FROM itineraries i
+            JOIN trip_requests r ON r.id = i.trip_request_id
+            JOIN conversations c ON c.id = r.conversation_id
+            WHERE c.user_id = #{userId}
+              AND c.trip_id = #{tripId}
+            ORDER BY i.is_current DESC, i.id DESC
+            LIMIT 1
+            """)
+    String findLatestItineraryJson(
+            @Param("userId") long userId,
+            @Param("tripId") String tripId);
+
+    /**
      * 按用户列出规划会话，最近消息时间倒序。
      *
      * @param userId 用户主键

@@ -2,6 +2,7 @@ package com.travelagent.travelplanner.agent.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -125,7 +126,7 @@ class AgentControllerTest extends WebMvcSecurityTestSupport {
     @Test
     @DisplayName("itinerary 在 run 未完成时返回空 itinerary，前端据此显示生成中")
     void itineraryReturnsNullWhenRunning() throws Exception {
-        when(agentRunService.itinerary("run-1"))
+        when(agentRunService.itinerary(eq("trip-1"), eq("run-1"), anyLong()))
                 .thenReturn(new AgentItineraryResponse("run-1", "running", null, "", 0));
 
         mockMvc.perform(get("/api/v1/trips/trip-1/runs/run-1/itinerary"))
@@ -142,7 +143,7 @@ class AgentControllerTest extends WebMvcSecurityTestSupport {
                 .put("title", "西安 4 日")
                 .put("estimated_total", 4200);
         itinerary.putArray("days").addObject().put("day", 1).put("label", "抵达");
-        when(agentRunService.itinerary("run-1"))
+        when(agentRunService.itinerary(eq("trip-1"), eq("run-1"), anyLong()))
                 .thenReturn(new AgentItineraryResponse("run-1", "completed", itinerary, "", 0));
 
         mockMvc.perform(get("/api/v1/trips/trip-1/runs/run-1/itinerary"))
