@@ -58,8 +58,9 @@ public class InternalAgentCallbackController {
         if (request.runId() != null && !request.runId().equals(runId)) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "runId 与请求体不一致");
         }
-        boolean firstTime = completionService.complete(
-                new AgentRunCompletion(runId, request.status(), request.itinerary(), request.error(), request.errorCode()));
+        boolean firstTime = completionService.complete(new AgentRunCompletion(
+                runId, request.tripId(), request.status(), request.itinerary(), request.error(),
+                request.errorCode()));
         return ApiResponse.ok(new CallbackResult(firstTime));
     }
 
@@ -67,6 +68,7 @@ public class InternalAgentCallbackController {
      * 回调载荷，字段名与 agent-service 的请求体保持一致。
      *
      * @param runId run 标识
+     * @param tripId 行程标识，可为空
      * @param status 终态
      * @param itinerary 成稿行程
      * @param error 失败原因
@@ -74,6 +76,7 @@ public class InternalAgentCallbackController {
      */
     record CompleteRunRequest(
             @JsonProperty("run_id") String runId,
+            @JsonProperty("trip_id") String tripId,
             @JsonProperty("status") @NotBlank String status,
             @JsonProperty("itinerary") JsonNode itinerary,
             @JsonProperty("error") String error,

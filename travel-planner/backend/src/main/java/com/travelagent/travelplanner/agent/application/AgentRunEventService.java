@@ -22,6 +22,8 @@ import com.travelagent.travelplanner.stats.domain.StatsModels.DegradeReason;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.core.task.TaskExecutor;
 import org.springframework.stereotype.Service;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
@@ -68,6 +70,17 @@ public class AgentRunEventService {
     /** 统一运行事件：Python 工具/Agent 事件写一份到 runtime_events，供后台运行日志查询。 */
     private final RuntimeEventService runtimeEventService;
 
+    /**
+     * 成稿落库入口：run 正常收尾后主动写一版行程。
+     *
+     * <p>只靠 agent 的 HTTP 完稿回调是不够的——那需要 Python 侧愿意回调，且回调到达时进程还活着。
+     * 事件流这边在 {@code run.end} 就能确定"生成成功"，此时 agent 内存里还有成稿，拉一次最可靠。</p>
+     */
+    private final AgentRunCompletionService completionService;
+
+    /** 成稿落库线程池：拉成稿 + 写库不该占着事件流线程。 */
+    private final TaskExecutor itineraryPersistExecutor;
+
     /** runId -> 本轮准备回写会话的助手文本（取最后一条 answer/clarify/itinerary/error）。 */
     private final Map<String, String> pendingReply = new ConcurrentHashMap<>();
 
@@ -108,19 +121,25 @@ public class AgentRunEventService {
      * @param planningSessionService 规划会话落库服务
      * @param statsEventRecorder 大屏统计埋点
      * @param runtimeEventService 统一运行事件写入
+     * @param completionService 成稿落库入口
+     * @param itineraryPersistExecutor 成稿落库线程池
      */
     public AgentRunEventService(AgentEventStreamClient streamClient,
                                 AgentTraceService traceService,
                                 ObjectMapper objectMapper,
                                 PlanningSessionService planningSessionService,
                                 StatsEventRecorder statsEventRecorder,
-                                RuntimeEventService runtimeEventService) {
+                                RuntimeEventService runtimeEventService,
+                                AgentRunCompletionService completionService,
+                                @Qualifier("itineraryPersistTaskExecutor") TaskExecutor itineraryPersistExecutor) {
         this.streamClient = streamClient;
         this.traceService = traceService;
         this.objectMapper = objectMapper;
         this.planningSessionService = planningSessionService;
         this.statsEventRecorder = statsEventRecorder;
         this.runtimeEventService = runtimeEventService;
+        this.completionService = completionService;
+        this.itineraryPersistExecutor = itineraryPersistExecutor;
     }
 
     /**
@@ -313,6 +332,7 @@ public class AgentRunEventService {
         String text = pendingReply.remove(runId);
         String status = asString(event.get("status"));
         recordCompletedTrip(runId, status);
+        persistItinerary(tripId, runId, status);
         boolean failed = "failed".equals(status) || "cancelled".equals(status);
         if (text == null || text.isBlank()) {
             text = switch (status) {
@@ -332,6 +352,36 @@ public class AgentRunEventService {
             planningSessionService.recordAssistantForTrip(tripId, text, failed);
         } catch (RuntimeException exc) {
             log.warn("规划会话回写失败 trip={}：{}", tripId, exc.getMessage());
+        }
+    }
+
+    /**
+     * 把成稿写进库，交给独立线程池，不阻塞事件流收尾。
+     *
+     * <p>只有 {@code completed} 才落库：追问、失败、取消都没有成稿，写进去只会产生空版本。
+     * 落库失败只记 warn——用户这一轮的结果该正常显示，不能因为写库出问题就把 run 判死。</p>
+     *
+     * @param tripId 行程标识
+     * @param runId run 标识
+     * @param status run 终态
+     */
+    private void persistItinerary(String tripId, String runId, String status) {
+        if (!"completed".equals(status)) {
+            return;
+        }
+        String normalizedTripId = tripId == null ? "" : tripId;
+        try {
+            itineraryPersistExecutor.execute(() -> {
+                try {
+                    // 成稿 JSON 交给 handler 自己按 runId 补拉：事件里的 itinerary 帧只有摘要
+                    completionService.complete(
+                            new AgentRunCompletion(runId, normalizedTripId, status, null, null, null));
+                } catch (RuntimeException exception) {
+                    log.warn("成稿落库失败 trip={} run={}：{}", normalizedTripId, runId, exception.getMessage());
+                }
+            });
+        } catch (RuntimeException exception) {
+            log.warn("成稿落库任务提交失败 trip={} run={}：{}", normalizedTripId, runId, exception.getMessage());
         }
     }
 

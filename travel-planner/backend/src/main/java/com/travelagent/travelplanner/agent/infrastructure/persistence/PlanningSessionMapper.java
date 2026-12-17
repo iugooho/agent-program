@@ -246,6 +246,118 @@ public interface PlanningSessionMapper {
             @Param("userId") long userId);
 
     /**
+     * 按行程反查会话归属，run 收尾落库时确定"这是谁的行程"。
+     *
+     * @param tripId 行程标识
+     * @return 会话归属，没有则为 null
+     */
+    @Select("""
+            SELECT c.id AS conversationId, c.user_id AS userId, c.title AS title
+            FROM conversations c
+            WHERE c.trip_id = #{tripId}
+              AND c.status != 'DELETED'
+            ORDER BY c.id DESC
+            LIMIT 1
+            """)
+    PlanningTripOwner findTripOwner(@Param("tripId") String tripId);
+
+    /**
+     * 按 run 反查会话归属，完稿回调不带 tripId 时用来兜底。
+     *
+     * @param runId run 标识
+     * @return 会话归属，没有则为 null
+     */
+    @Select("""
+            SELECT c.id AS conversationId, c.user_id AS userId, c.title AS title
+            FROM conversations c
+            WHERE c.latest_run_id = #{runId}
+              AND c.status != 'DELETED'
+            ORDER BY c.id DESC
+            LIMIT 1
+            """)
+    PlanningTripOwner findTripOwnerByRun(@Param("runId") String runId);
+
+    /**
+     * 记一份 agent 原始成稿，供规划页历史恢复渲染。
+     *
+     * @param itineraryId 行程主键
+     * @param runId run 标识
+     * @param payloadJson agent 原文 JSON
+     * @return 插入行数
+     */
+    @Insert("""
+            INSERT INTO itinerary_agent_payload (itinerary_id, run_id, payload_json)
+            VALUES (#{itineraryId}, #{runId}, #{payloadJson})
+            """)
+    int insertAgentPayload(
+            @Param("itineraryId") long itineraryId,
+            @Param("runId") String runId,
+            @Param("payloadJson") String payloadJson);
+
+    /**
+     * 取会话最近一版 agent 原始成稿。
+     *
+     * @param userId 用户主键
+     * @param tripId 行程标识
+     * @return agent 原文 JSON，没有则为 null
+     */
+    @Select("""
+            SELECT p.payload_json
+            FROM itinerary_agent_payload p
+            JOIN itineraries i ON i.id = p.itinerary_id
+            JOIN trip_requests r ON r.id = i.trip_request_id
+            JOIN conversations c ON c.id = r.conversation_id
+            WHERE c.user_id = #{userId}
+              AND c.trip_id = #{tripId}
+            ORDER BY i.id DESC
+            LIMIT 1
+            """)
+    String findAgentPayload(
+            @Param("userId") long userId,
+            @Param("tripId") String tripId);
+
+    /**
+     * 取用户的主部门，写进行程的部门归属以便数据范围过滤。
+     *
+     * @param userId 用户主键
+     * @return 部门主键，没有则为 null
+     */
+    @Select("""
+            SELECT department_id
+            FROM sys_user_department
+            WHERE user_id = #{userId}
+            ORDER BY department_id
+            LIMIT 1
+            """)
+    Long findDepartmentId(@Param("userId") long userId);
+
+    /**
+     * 查某个 run 已经落库过的行程，用于落库幂等。
+     *
+     * @param runId run 标识
+     * @return 行程主键，没落过则为 null
+     */
+    @Select("SELECT itinerary_id FROM itinerary_runs WHERE run_id = #{runId}")
+    Long findItineraryIdByRun(@Param("runId") String runId);
+
+    /**
+     * 记录 run 与行程的绑定。
+     *
+     * @param runId run 标识
+     * @param itineraryId 行程主键
+     * @param tripRequestId 需求主键
+     * @return 插入行数
+     */
+    @Insert("""
+            INSERT INTO itinerary_runs (run_id, itinerary_id, trip_request_id)
+            VALUES (#{runId}, #{itineraryId}, #{tripRequestId})
+            """)
+    int bindRun(
+            @Param("runId") String runId,
+            @Param("itineraryId") long itineraryId,
+            @Param("tripRequestId") long tripRequestId);
+
+    /**
      * 会话行。
      *
      * @param id 会话主键

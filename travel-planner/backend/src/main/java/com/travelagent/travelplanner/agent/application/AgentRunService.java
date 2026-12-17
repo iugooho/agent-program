@@ -176,7 +176,11 @@ public class AgentRunService {
         if (tripId == null || tripId.isBlank() || userId <= 0) {
             return Optional.empty();
         }
-        String json = planningSessionMapper.findLatestItineraryJson(userId, tripId);
+        // 优先用 agent 原文：规划页的渲染结构就是 snake_case，改回 camelCase 会丢 days[].segments
+        String json = planningSessionMapper.findAgentPayload(userId, tripId);
+        if (json == null || json.isBlank()) {
+            json = planningSessionMapper.findLatestItineraryJson(userId, tripId);
+        }
         if (json == null || json.isBlank()) {
             return Optional.empty();
         }

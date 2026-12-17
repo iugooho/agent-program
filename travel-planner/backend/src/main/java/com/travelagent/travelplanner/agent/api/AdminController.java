@@ -19,6 +19,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -70,6 +71,7 @@ public class AdminController {
      * @return 统计快照
      */
     @GetMapping("/stats")
+    @PreAuthorize("hasAuthority('admin.dashboard.access')")
     @Operation(summary = "运行统计", description = "数据来自 run 台账，没有数据时返回空曲线")
     public ApiResponse<JsonNode> stats() {
         return ApiResponse.ok(adminStatsService.stats());
@@ -81,6 +83,7 @@ public class AdminController {
      * @return 生效版本列表
      */
     @GetMapping("/prompts")
+    @PreAuthorize("hasAuthority('admin.prompt.read')")
     @Operation(summary = "话术配置列表", description = "只列当前生效的版本，历史版本留在库里可查")
     public ApiResponse<java.util.List<PromptConfigView>> prompts() {
         return ApiResponse.ok(promptConfigService.listActive());
@@ -94,6 +97,7 @@ public class AdminController {
      * @return 生效版本
      */
     @GetMapping("/prompts/{configKey}")
+    @PreAuthorize("hasAuthority('admin.prompt.read')")
     @Operation(summary = "读取话术配置", description = "按风格标签取当前生效的一版")
     public ApiResponse<PromptConfigView> prompt(
             @PathVariable @NotBlank @Size(max = 64) String configKey,
@@ -112,6 +116,7 @@ public class AdminController {
      * @return 新版本
      */
     @PutMapping("/prompts/{configKey}")
+    @PreAuthorize("hasAuthority('admin.prompt.write')")
     @Operation(summary = "发布话术配置", description = "发布即新版本，旧版停用但留痕")
     public ApiResponse<PromptConfigView> publishPrompt(
             @PathVariable @NotBlank @Size(max = 64) String configKey,
@@ -126,6 +131,7 @@ public class AdminController {
      * @return 线路列表
      */
     @GetMapping("/product-lines")
+    @PreAuthorize("hasAuthority('admin.productline.read')")
     @Operation(summary = "线路库列表", description = "按更新时间倒序，可按上架状态过滤")
     public ApiResponse<java.util.List<ProductLineView>> productLines(
             @RequestParam(required = false) String status) {
@@ -139,6 +145,7 @@ public class AdminController {
      * @return 新建后的线路
      */
     @PostMapping("/product-lines")
+    @PreAuthorize("hasAuthority('admin.productline.write')")
     @Operation(summary = "新建线路", description = "新建一律为草稿，上架要再点一次")
     public ApiResponse<ProductLineView> createProductLine(@RequestBody ProductLineCommand command) {
         return ApiResponse.ok(productLineService.create(command));
@@ -152,6 +159,7 @@ public class AdminController {
      * @return 修改后的线路
      */
     @PutMapping("/product-lines/{id}")
+    @PreAuthorize("hasAuthority('admin.productline.write')")
     @Operation(summary = "修改线路", description = "已上架的线路改完仍做一次上架校验")
     public ApiResponse<ProductLineView> updateProductLine(
             @PathVariable Long id,
@@ -167,6 +175,7 @@ public class AdminController {
      * @return 变更后的线路
      */
     @PutMapping("/product-lines/{id}/status")
+    @PreAuthorize("hasAuthority('admin.productline.write')")
     @Operation(summary = "上架或下架", description = "上架前校验名称、城市、天数、价格齐全")
     public ApiResponse<ProductLineView> changeProductLineStatus(
             @PathVariable Long id,

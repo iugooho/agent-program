@@ -10,6 +10,7 @@ import com.fasterxml.jackson.databind.JsonNode;
  * Java 这边不做类型化，避免每次改字段都要动两处。</p>
  *
  * @param runId run 标识
+ * @param tripId 行程标识；agent 侧不一定回传，缺省时由落库方按 run 反查会话
  * @param status 终态：completed / failed / cancelled / timeout
  * @param itinerary 成稿行程，失败时为 null
  * @param error 失败原因
@@ -17,6 +18,7 @@ import com.fasterxml.jackson.databind.JsonNode;
  */
 public record AgentRunCompletion(
         String runId,
+        String tripId,
         String status,
         JsonNode itinerary,
         String error,

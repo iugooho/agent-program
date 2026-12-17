@@ -15,6 +15,8 @@ class FakeRun:
         self.metrics: dict = {}
         self.state: dict = {}
         self.run_id = "t"
+        # 成稿回调要按 trip_id 找会话，替身也得有这个字段
+        self.trip_id = "trip-test"
         self.run_started = 0.0
         self.status = ""
         self.events: list[tuple[str, dict]] = []
