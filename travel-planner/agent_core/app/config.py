@@ -50,6 +50,12 @@ class Settings:
     # 关掉开关就不回传（离线跑评测时用），失败一律静默，不能影响出稿。
     backend_base_url: str = os.getenv("APP_BACKEND_BASE_URL", "http://127.0.0.1:8080")
     kg_report_enabled: bool = os.getenv("APP_KG_REPORT_ENABLED", "true").lower() in ("1", "true", "yes")
+    # 成稿回调：run 收尾后把行程主动推给 Java 落库（/internal/v1/agent/runs/{id}/complete）。
+    # 这是"生成完就有历史"的兜底通道，Java 那边的事件流路径断了也照样存得下来。
+    # 离线跑评测时关掉，避免污染业务库。
+    itinerary_callback_enabled: bool = os.getenv(
+        "APP_ITINERARY_CALLBACK_ENABLED", "true"
+    ).lower() in ("1", "true", "yes")
     # 运行
     default_origin: str = os.getenv("DEFAULT_ORIGIN", "成都")
     max_revisions: int = int(os.getenv("MAX_REVISIONS", "2"))

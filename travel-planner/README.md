@@ -304,10 +304,17 @@ $env:APP_LOG_RUNTIME_EVENT_DAYS = "90"
 然后在 IDEA 运行配置中选择“backend: local H2 (edit placeholders)”。原来的
 “backend: spring-boot:run”连接的是 MySQL `prod` 环境，不会执行本地演示账号初始化。
 
-启动后访问 `http://127.0.0.1:5174`，登录任一账号，再进入“权限验证”页面：
+启动后访问 `http://127.0.0.1:5174`，用超级管理员登录后从顶部导航点“企业后台”，
+会直接进入后台管理台（`/admin/console`）。要单独验证 RBAC 拦截，直接打接口：
 
-- 普通用户显示“访问被拒绝”，接口返回 403。
-- 超级管理员显示“访问通过”，并展示 `SUPER_ADMIN` 角色和校验结果。
+```powershell
+curl -H "Authorization: Bearer <token>" http://127.0.0.1:8080/api/v1/admin/access-check
+```
+
+- 普通账号的 token 返回 403。
+- 超级管理员的 token 返回 200，并带上 `SUPER_ADMIN` 角色与 `accessGranted=true`。
+
+（原来那个「权限验证」落地页已经下线，`/admin/access` 保留为跳到 `/admin/console` 的旧地址。）
 
 本地管理员同时拥有 `SUPER_ADMIN`，登录后可从顶部导航进入“权限分配”：
 

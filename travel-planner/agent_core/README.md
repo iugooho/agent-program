@@ -875,3 +875,26 @@ review 的 issue 数会随模型采样上下飘，但有一类反复出现的 P0
 保证"点了改稿"之后图上的点亮跟着换。
 
 实测：大理三天两晚 `606dbe02c7b3`，9 个 POI 里 5 个不在库内，落库 4 节点 + 3 条边。
+
+## 成稿回调（`app/java_callback.py`）
+
+出稿后把成稿推给 Java 的 `POST /internal/v1/agent/runs/{runId}/complete`，让这次规划真正落进
+`itineraries`。在此之前成稿只活在 agent 进程内的 run 台账里，服务一重启，"生成过的行程"就从
+历史里消失了——聊天记录里只剩一句"行程已生成"。
+
+与 Java 侧的事件流路径互为兜底：Java 在 `run.end` 时也会自己拉一次成稿，但它依赖"收尾那一刻
+Java 正挂着这条 run 的流"。Java 先重启、流断了、或者从另一台机器触发，那条路就接不到；
+agent 主动推的这一条不受影响。
+
+三条设计取舍：
+
+1. **只在 `completed` 时推**。追问、失败、取消都没有成稿，推上去只会写出一堆点不开的空版本。
+2. **异步 + 失败只记日志**。走 `threading.Thread`，超时 5 秒，5xx 重试一次、4xx 不重试
+   （报文错了再发也一样）。推送挂掉不能把已经跑完的一轮判死。
+3. **按 `run_id` 幂等**。Java 侧 `itinerary_runs.run_id` 是主键，重复推送不会写第二版；
+   改稿（`PUT /internal/runs/{id}/itinerary`）不走这条通道，避免把同一个 run 的多个版本混在一起。
+
+配置：`APP_BACKEND_BASE_URL`（与知识图谱回传同一项）、`APP_ITINERARY_CALLBACK_ENABLED`（默认开；
+离线跑评测时关掉，否则会往业务库写假行程）。测试里 `tests/conftest.py` 默认把它关掉——
+否则跑一遍测试就会往开发库灌一堆假行程。
+

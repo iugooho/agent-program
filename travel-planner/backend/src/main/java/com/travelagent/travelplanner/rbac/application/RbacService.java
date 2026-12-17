@@ -1241,9 +1241,16 @@ public class RbacService {
         }
     }
 
+    /**
+     * 广播授权变更：版本号必须等事务提交后再递增。
+     *
+     * <p>提交前就 bump 会让其他实例以为"新权限已生效"，它们清掉本地缓存后重新查库，
+     * 读到的仍是未提交的旧数据并缓存下来，直到第二次 bump 才纠正——表现为改完权限
+     * 偶尔要等一下才生效。没有事务时没有这个窗口，直接递增即可。</p>
+     */
     private void markAuthorizationChanged() {
-        versionStore.bumpVersion();
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            versionStore.bumpVersion();
             return;
         }
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

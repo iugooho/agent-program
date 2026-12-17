@@ -23,11 +23,11 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
-/** 超级管理员 RBAC 配置接口。 */
+/** RBAC 配置接口：权限点即唯一判据，谁被授予 admin.rbac.manage 谁就能进。 */
 @RestController
 @RequestMapping("/api/v1/admin/rbac")
-@PreAuthorize("hasRole('SUPER_ADMIN') and hasAuthority('admin.rbac.manage')")
-@Tag(name = "RBAC 权限管理", description = "超级管理员分配用户角色与角色权限")
+@PreAuthorize("hasAuthority('admin.rbac.manage')")
+@Tag(name = "RBAC 权限管理", description = "分配用户角色、维护权限树与数据范围")
 public class RbacAdminController {
 
     private final RbacService rbacService;

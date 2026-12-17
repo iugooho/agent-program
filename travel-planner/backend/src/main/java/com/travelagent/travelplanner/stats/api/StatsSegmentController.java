@@ -38,8 +38,8 @@ public class StatsSegmentController {
      * @return 各分组的用户数与占比
      */
     @GetMapping("/segments")
-    @PreAuthorize("hasAuthority('admin.console.access')")
-    @Operation(summary = "用户画像分组", description = "按最近活跃程度分组，需要 admin.console.access 权限")
+    @PreAuthorize("hasAuthority('admin.dashboard.access')")
+    @Operation(summary = "用户画像分组", description = "按最近活跃程度分组，需要 admin.dashboard.access 权限")
     public ApiResponse<StatsSegmentResponses.SegmentOverview> segments() {
         StatsSegmentModels.SegmentView view = segmentService.overview();
         return ApiResponse.ok(new StatsSegmentResponses.SegmentOverview(

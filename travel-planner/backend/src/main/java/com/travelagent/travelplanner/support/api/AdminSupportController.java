@@ -19,12 +19,13 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 后台客服工作台接口。
  *
- * <p>权限沿用 {@code admin.console.access}，与其它后台页一致：能进运营后台的人本来就该处理用户咨询，
- * 单独再开一个 support.chat.admin 只会多一层配置负担，而且新权限点还要重新登录才会生效。</p>
+ * <p>权限用 {@code admin.support.access}（V43 从 admin.console.access 里拆出来）：
+ * 进后台仍要总闸 {@code admin.console.access}，但"只能处理咨询、看不到话术配置"的客服角色
+ * 现在只给这两个码就够，不必顺带拿到运营配置的读写能力。</p>
  */
 @RestController
 @RequestMapping("/api/v1/admin/support")
-@PreAuthorize("hasAuthority('admin.console.access')")
+@PreAuthorize("hasAuthority('admin.support.access')")
 @Tag(name = "客服工作台", description = "后台查看与处理用户咨询会话")
 public class AdminSupportController {
 

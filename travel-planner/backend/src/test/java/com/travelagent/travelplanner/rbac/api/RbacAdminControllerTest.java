@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.ArrayList;
 import java.util.UUID;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,6 +30,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
+
+import com.travelagent.travelplanner.rbac.domain.RbacPermissionVersionStore;
 
 /** 超级管理员权限分配接口集成测试。 */
 @SpringBootTest
@@ -42,6 +45,21 @@ class RbacAdminControllerTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private RbacPermissionVersionStore permissionVersionStore;
+
+    /**
+     * 每个用例结束都递增一次授权版本号。
+     *
+     * <p>本类带 {@code @Transactional}，事务回滚后数据库回到原状，但授权缓存里可能还留着
+     * 事务期间读到的"未提交权限"。这里主动让版本号前进一格，使后续测试类首次请求必然重载，
+     * 避免缓存跨测试类污染（曾导致 SchedulerControllerTest 在全量执行时偶发 200）。</p>
+     */
+    @AfterEach
+    void evictAuthorizationCache() {
+        permissionVersionStore.bumpVersion();
+    }
 
     @Test
     @DisplayName("超级管理员可读取最小 RBAC 权限配置")
@@ -174,6 +192,10 @@ class RbacAdminControllerTest {
                         .content(objectMapper.writeValueAsString(Map.of(
                                 "roleIds", List.of(roleId)))))
                 .andExpect(status().isOk());
+
+        // 本类带 @Transactional，事务到方法结束才回滚，afterCommit 永远不会触发。
+        // 生产里版本号由提交后回调递增，这里手动补一次，模拟"事务已提交"。
+        permissionVersionStore.bumpVersion();
 
         String bearer = loginBearer("demo", "Demo123456");
         mockMvc.perform(get("/api/v1/users/me")

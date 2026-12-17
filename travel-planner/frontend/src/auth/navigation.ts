@@ -5,6 +5,10 @@
  * `permission` 对应模块下的具体方法。两者都没配的条目对所有人可见（首页）。
  * App.vue 只负责按这份配置渲染，路由守卫用同一套判断，避免「菜单藏了但地址还能进」。
  *
+ * `permission` 必须与后端控制器上的 `@PreAuthorize` 逐字一致——后端注解是唯一真源。
+ * 只改一边就会出现「菜单看得见、点进去 403」或「有权限却看不到入口」。
+ * 后台功能的细分码见 V43（admin.dashboard.access / admin.prompt.* / admin.productline.* / admin.support.access）。
+ *
  * `audience` 是权限之外的第二道闸门，管的是「这个人是哪种身份」而不是「他有没有这项授权」：
  * 后台账号不该出现在只有游客才用的页面里，前台账号也不该进运营后台。
  *
@@ -60,20 +64,22 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
   {
     label: '数据大屏',
     to: '/dashboard',
-    permission: 'admin.console.access',
+    permission: 'admin.dashboard.access',
     requiresAuth: true
   },
-  { label: '运营配置', to: '/admin', permission: 'admin.console.access', requiresAuth: true },
+  { label: '运营配置', to: '/admin', permission: 'admin.prompt.read', requiresAuth: true },
   {
     label: '在线客服',
     to: '/admin/support',
-    permission: 'admin.console.access',
+    permission: 'admin.support.access',
     audience: 'admin',
     requiresAuth: true
   },
   {
-    label: '权限验证',
-    to: '/admin/access',
+    // 原来的「权限验证」落地页已去掉：点进来直接是企业后台管理台，
+    // 权限本来就由后端 @PreAuthorize 与路由守卫把关，不需要再让人点一次「重新验证」。
+    label: '企业后台',
+    to: '/admin/console',
     permission: 'admin.console.access',
     requiresAuth: true
   },
@@ -81,7 +87,7 @@ export const NAVIGATION_ITEMS: NavigationItem[] = [
   {
     label: '智能体调试',
     to: '/admin/agent-trace',
-    permission: 'admin.console.access',
+    permission: 'runtime.log.read',
     requiresAuth: true
   },
   {

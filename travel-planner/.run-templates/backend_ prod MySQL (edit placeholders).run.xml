@@ -1,0 +1,82 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="backend: prod MySQL (edit placeholders)" type="MavenRunConfiguration" factoryName="Maven">
+    <MavenSettings>
+      <option name="myGeneralSettings" />
+      <option name="myRunnerSettings">
+        <MavenRunnerSettings>
+          <option name="delegateBuildToMaven" value="false" />
+          <option name="environmentProperties">
+            <map>
+              <entry key="AMAP_API_KEY" value="59f311a2c106579800f519d67fc6dec5" />
+              <entry key="AMAP_JS_KEY" value="36e6f6e21858726d70290438b9b6222f" />
+              <entry key="APP_AGENT_BASE_URL" value="http://127.0.0.1:8100" />
+              <entry key="APP_AUTH_REDIS_ENABLED" value="false" />
+              <entry key="APP_BOOTSTRAP_ADMIN_EMAIL" value="admin@example.com" />
+              <entry key="APP_BOOTSTRAP_ADMIN_ENABLED" value="true" />
+              <entry key="APP_BOOTSTRAP_ADMIN_NICKNAME" value="管理员" />
+              <entry key="APP_BOOTSTRAP_ADMIN_PASSWORD" value="Admin@12345" />
+              <entry key="APP_BOOTSTRAP_ADMIN_USERNAME" value="admin" />
+              <entry key="APP_EMAIL_FROM" value="18349271972@163.com" />
+              <entry key="APP_EMAIL_HOST" value="smtp.163.com" />
+              <entry key="APP_EMAIL_MODE" value="smtp" />
+              <entry key="APP_EMAIL_PASSWORD" value="EKPJKhBtnarx4kaR" />
+              <entry key="APP_EMAIL_PORT" value="465" />
+              <entry key="APP_EMAIL_SSL_ENABLED" value="true" />
+              <entry key="APP_EMAIL_USERNAME" value="18349271972@163.com" />
+              <entry key="APP_JWT_SECRET" value="gTxgSArLUqGcFBqKdrYx9NNiyAyIAV8WFl6kfruFJN1iugze" />
+              <entry key="APP_PROFILE_AVATAR_DIR" value="uploads/avatars" />
+              <entry key="APP_REDIS_HOST" value="127.0.0.1" />
+              <entry key="APP_REDIS_PASSWORD" value="hcog6m21qlavz6j55udgnsb8" />
+              <entry key="APP_REDIS_PORT" value="6380" />
+              <entry key="DB_PASSWORD" value="1234" />
+              <entry key="DB_URL" value="jdbc:mysql://127.0.0.1:3306/travel?useUnicode=true&amp;characterEncoding=utf8&amp;serverTimezone=Asia/Shanghai&amp;useSSL=false&amp;allowPublicKeyRetrieval=true&amp;rewriteBatchedStatements=true" />
+              <entry key="DB_USERNAME" value="travel" />
+              <entry key="SPRING_PROFILES_ACTIVE" value="prod" />
+            </map>
+          </option>
+          <option name="jreName" value="#USE_PROJECT_JDK" />
+          <option name="mavenProperties">
+            <map />
+          </option>
+          <option name="passParentEnv" value="true" />
+          <option name="skipTests" value="false" />
+          <option name="vmOptions" value="" />
+        </MavenRunnerSettings>
+      </option>
+      <option name="myRunnerParameters">
+        <MavenRunnerParameters>
+          <option name="cmdOptions" />
+          <option name="profiles">
+            <set />
+          </option>
+          <option name="goals">
+            <list>
+              <option value="spring-boot:run" />
+            </list>
+          </option>
+          <option name="multimoduleDir" />
+          <option name="pomFileName" value="pom.xml" />
+          <option name="profilesMap">
+            <map />
+          </option>
+          <option name="projectsCmdOptionValues">
+            <list />
+          </option>
+          <option name="resolveToWorkspace" value="false" />
+          <option name="workingDirPath" value="$PROJECT_DIR$/agent-program/travel-planner/backend" />
+        </MavenRunnerParameters>
+      </option>
+    </MavenSettings>
+    <extension name="net.ashald.envfile">
+      <option name="IS_ENABLED" value="true" />
+      <option name="IS_SUBST" value="false" />
+      <option name="IS_PATH_MACRO_SUPPORTED" value="false" />
+      <option name="IS_IGNORE_MISSING_FILES" value="false" />
+      <option name="IS_ENABLE_EXPERIMENTAL_INTEGRATIONS" value="false" />
+      <ENTRIES>
+        <ENTRY IS_ENABLED="true" PARSER="runconfig" IS_EXECUTABLE="false" />
+      </ENTRIES>
+    </extension>
+    <method v="2" />
+  </configuration>
+</component>

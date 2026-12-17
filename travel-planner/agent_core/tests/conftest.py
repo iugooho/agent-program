@@ -7,9 +7,12 @@ run 台账和用户记忆默认会连 CHECKPOINT_DB_URL 指向的 PostgreSQL。�
 
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import pytest
 
-from app import memory, run_store
+from app import java_callback, memory, run_store
+from app.config import settings as core_settings
 
 
 @pytest.fixture(autouse=True)
@@ -19,3 +22,22 @@ def _no_business_db(monkeypatch):
     monkeypatch.setattr(run_store, "execute", lambda *args, **kwargs: None)
     monkeypatch.setattr(memory, "get_pool", lambda: None)
     monkeypatch.setattr(memory, "execute", lambda *args, **kwargs: None)
+
+
+@pytest.fixture(autouse=True)
+def _no_java_callback(monkeypatch):
+    """跑 _finish 的用例会走到成稿回调：测试绝不能真发 HTTP。
+
+    否则本机 Java 正在跑时，跑一遍测试就会往业务库写一堆假行程。
+    回调本身的行为由 tests/test_java_callback.py 用假传输层单独验证，
+    那里会自己把开关打开（settings 是 frozen dataclass，这里换替身）。
+    """
+    monkeypatch.setattr(
+        java_callback,
+        "settings",
+        SimpleNamespace(
+            backend_base_url=core_settings.backend_base_url,
+            agent_internal_token=core_settings.agent_internal_token,
+            itinerary_callback_enabled=False,
+        ),
+    )

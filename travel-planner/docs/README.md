@@ -72,3 +72,7 @@ Agent、工具和外部数据源的统一运行事件写入 `runtime_events`，�
 `/admin/console?tab=runtime`。页面支持按用户、行程、runId、工具、Agent、原因码、
 状态和时间窗筛选；同一工具、同一原因在 15 分钟内重复异常至少 3 次时，会在页面顶部
 形成运行告警。运行事件默认保留 90 天，可通过 `APP_LOG_RUNTIME_EVENT_DAYS` 调整。
+
+后台的「日志管理」把操作、登录、运行、错误四类日志收在一个入口下，并在其上补了「概览统计」与
+「安全审计」（同 IP 一小时内登录失败 ≥3 次标记可疑）：四张表、两套权限点、参数口径、
+按天统计的 SQL 兼容坑与旧链接兼容，见 [`logging/log-manage.md`](logging/log-manage.md)。
