@@ -53,20 +53,6 @@
     </encoder>
   </appender>
 
-  <appender name="ACCESS_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
-    <file>${LOG_DIR}/access.log</file>
-    <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
-      <fileNamePattern>${LOG_DIR}/archive/access.%d{yyyy-MM-dd}.%i.log.gz</fileNamePattern>
-      <maxFileSize>100MB</maxFileSize>
-      <maxHistory>30</maxHistory>
-      <totalSizeCap>2GB</totalSizeCap>
-    </rollingPolicy>
-    <encoder class="com.travelagent.travelplanner.common.logging.MaskingPatternLayoutEncoder">
-      <pattern>${LOG_PATTERN}</pattern>
-      <charset>UTF-8</charset>
-    </encoder>
-  </appender>
-
   <appender name="CLIENT_ERROR_FILE" class="ch.qos.logback.core.rolling.RollingFileAppender">
     <file>${LOG_DIR}/client-error.log</file>
     <rollingPolicy class="ch.qos.logback.core.rolling.SizeAndTimeBasedRollingPolicy">
@@ -89,11 +75,6 @@
   <logger name="BUSINESS_AUDIT" level="INFO" additivity="false">
     <appender-ref ref="CONSOLE"/>
     <appender-ref ref="AUDIT_FILE"/>
-  </logger>
-
-  <logger name="ACCESS_AUDIT" level="INFO" additivity="false">
-    <appender-ref ref="CONSOLE"/>
-    <appender-ref ref="ACCESS_FILE"/>
   </logger>
 
   <logger name="FRONTEND_ERROR" level="WARN" additivity="false">
