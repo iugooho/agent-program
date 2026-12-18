@@ -47,7 +47,11 @@ async function loadList(reset = false): Promise<void> {
   listLoading.value = true
   listError.value = ''
   try {
-    const result = await fetchSupportConversations(statusFilter.value || undefined, page.value, PAGE_SIZE)
+    const result = await fetchSupportConversations(
+      statusFilter.value || undefined,
+      page.value,
+      PAGE_SIZE
+    )
     conversations.value = result.items
     total.value = result.total
   } catch (error) {
@@ -283,13 +287,17 @@ onBeforeUnmount(() => {
         <p class="sub">普通用户发来的咨询都在这里，实时到达。共 {{ total }} 条会话。</p>
       </div>
       <div class="head-actions">
-        <span class="conn" :class="{ on: connected }">{{ connected ? '实时已连接' : '连接中…' }}</span>
+        <span class="conn" :class="{ on: connected }">{{
+          connected ? '实时已连接' : '连接中…'
+        }}</span>
         <select v-model="statusFilter" class="filter" @change="loadList(true)">
           <option value="OPEN">进行中</option>
           <option value="CLOSED">已结束</option>
           <option value="">全部</option>
         </select>
-        <button class="ghost" type="button" :disabled="listLoading" @click="loadList()">刷新</button>
+        <button class="ghost" type="button" :disabled="listLoading" @click="loadList()">
+          刷新
+        </button>
       </div>
     </header>
 
@@ -311,8 +319,12 @@ onBeforeUnmount(() => {
               <span class="conv-time">{{ timeOf(item.lastMessageAt) }}</span>
             </div>
             <div class="conv-line">
-              <span class="conv-last">{{ previewOf(item.lastMessage, item.lastMessageType) || '（暂无消息）' }}</span>
-              <span v-if="item.unreadForAdmin > 0" class="conv-unread">{{ item.unreadForAdmin }}</span>
+              <span class="conv-last">{{
+                previewOf(item.lastMessage, item.lastMessageType) || '（暂无消息）'
+              }}</span>
+              <span v-if="item.unreadForAdmin > 0" class="conv-unread">{{
+                item.unreadForAdmin
+              }}</span>
             </div>
             <div class="conv-tags">
               <span class="tag" :class="item.status === 'OPEN' ? 'open' : 'closed'">
@@ -324,9 +336,21 @@ onBeforeUnmount(() => {
         </ul>
 
         <div class="pager">
-          <button class="ghost small" type="button" :disabled="page <= 1" @click="changePage(page - 1)">上一页</button>
+          <button
+            class="ghost small"
+            type="button"
+            :disabled="page <= 1"
+            @click="changePage(page - 1)"
+          >
+            上一页
+          </button>
           <span class="pager-text">{{ page }} / {{ totalPages }}</span>
-          <button class="ghost small" type="button" :disabled="page >= totalPages" @click="changePage(page + 1)">
+          <button
+            class="ghost small"
+            type="button"
+            :disabled="page >= totalPages"
+            @click="changePage(page + 1)"
+          >
             下一页
           </button>
         </div>
@@ -337,11 +361,20 @@ onBeforeUnmount(() => {
           <header class="chat-head">
             <div class="chat-title">
               <strong>{{ selected.nickname || selected.username }}</strong>
-              <span class="chat-sub">#{{ selected.id }} · {{ selected.status === 'OPEN' ? '进行中' : '已结束' }}</span>
+              <span class="chat-sub"
+                >#{{ selected.id }} · {{ selected.status === 'OPEN' ? '进行中' : '已结束' }}</span
+              >
             </div>
             <div class="chat-actions">
-              <button v-if="!selected.assigneeId" class="ghost small" type="button" @click="claim">接管会话</button>
-              <button v-if="selected.status === 'OPEN'" class="danger small" type="button" @click="closeConversation">
+              <button v-if="!selected.assigneeId" class="ghost small" type="button" @click="claim">
+                接管会话
+              </button>
+              <button
+                v-if="selected.status === 'OPEN'"
+                class="danger small"
+                type="button"
+                @click="closeConversation"
+              >
                 结束会话
               </button>
             </div>
@@ -393,7 +426,12 @@ onBeforeUnmount(() => {
               placeholder="回复用户，Enter 发送，Shift+Enter 换行"
               @keydown="onKeydown"
             />
-            <button class="primary" type="button" :disabled="selectedClosed || sending || !draft.trim()" @click="send">
+            <button
+              class="primary"
+              type="button"
+              :disabled="selectedClosed || sending || !draft.trim()"
+              @click="send"
+            >
               发送
             </button>
           </footer>
@@ -408,11 +446,7 @@ onBeforeUnmount(() => {
               :disabled="selectedClosed"
               @click="sendSticker(sticker.id)"
             >
-              <img
-                class="sticker-thumb"
-                :src="stickerSrc(sticker.id) ?? ''"
-                :alt="sticker.label"
-              />
+              <img class="sticker-thumb" :src="stickerSrc(sticker.id) ?? ''" :alt="sticker.label" />
             </button>
           </div>
         </template>
@@ -745,7 +779,9 @@ onBeforeUnmount(() => {
   background: #f8fafc;
   cursor: pointer;
   overflow: hidden;
-  transition: transform 0.12s ease, border-color 0.12s ease;
+  transition:
+    transform 0.12s ease,
+    border-color 0.12s ease;
 }
 
 .sticker-item:hover {

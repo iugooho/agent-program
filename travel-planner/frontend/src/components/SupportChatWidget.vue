@@ -354,18 +354,19 @@ onBeforeUnmount(() => {
               :title="sticker.label"
               @click="sendSticker(sticker.id)"
             >
-              <img
-                class="sticker-thumb"
-                :src="stickerSrc(sticker.id) ?? ''"
-                :alt="sticker.label"
-              />
+              <img class="sticker-thumb" :src="stickerSrc(sticker.id) ?? ''" :alt="sticker.label" />
             </button>
           </div>
         </transition>
       </section>
     </transition>
 
-    <button class="support-bubble" type="button" :aria-label="open ? '收起客服' : '联系客服'" @click="toggle">
+    <button
+      class="support-bubble"
+      type="button"
+      :aria-label="open ? '收起客服' : '联系客服'"
+      @click="toggle"
+    >
       <span class="bubble-icon">{{ open ? '✕' : '💬' }}</span>
       <span v-if="!open && unread > 0" class="badge">{{ unread > 99 ? '99+' : unread }}</span>
     </button>
@@ -395,7 +396,9 @@ onBeforeUnmount(() => {
   font-size: 20px;
   cursor: pointer;
   box-shadow: 0 10px 24px rgba(37, 99, 235, 0.35);
-  transition: transform 0.16s ease, box-shadow 0.16s ease;
+  transition:
+    transform 0.16s ease,
+    box-shadow 0.16s ease;
 }
 
 .support-bubble:hover {
@@ -628,7 +631,9 @@ onBeforeUnmount(() => {
   background: #f8fafc;
   cursor: pointer;
   overflow: hidden;
-  transition: transform 0.12s ease, border-color 0.12s ease;
+  transition:
+    transform 0.12s ease,
+    border-color 0.12s ease;
 }
 
 .sticker-item:hover {
@@ -668,7 +673,9 @@ onBeforeUnmount(() => {
 
 .panel-enter-active,
 .panel-leave-active {
-  transition: opacity 0.16s ease, transform 0.16s ease;
+  transition:
+    opacity 0.16s ease,
+    transform 0.16s ease;
 }
 
 .panel-enter-from,

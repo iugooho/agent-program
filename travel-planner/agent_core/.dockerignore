@@ -15,7 +15,5 @@ data/*.db-shm
 data/*.db-wal
 tests/
 README.md
-run.bat
-tmp_multiturn_check.py
 .idea/
 .vscode/

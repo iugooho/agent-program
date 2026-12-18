@@ -1,0 +1,11 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="TripStar - 后端 (Java)" type="SpringBootApplicationConfigurationType" factoryName="Spring Boot">
+    <module name="travel-planner-backend" />
+    <option name="SPRING_BOOT_MAIN_CLASS" value="com.travelagent.travelplanner.TravelPlannerApplication" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/travel-planner/backend" />
+    <envs />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

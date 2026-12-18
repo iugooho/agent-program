@@ -9,7 +9,6 @@ from __future__ import annotations
 from langchain_core.messages import AIMessage, HumanMessage
 
 from app.agents import intake_agent
-from app.schemas import default_requirements
 
 # 上一轮问答里那份"济南攻略"的关键特征：给了 1-2 天和一天版/两天版，但没说人数和预算
 ANSWER_JINAN = (

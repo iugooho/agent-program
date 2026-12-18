@@ -1,11 +1,11 @@
-"""run 台账：一次运行的状态、行程、追问和草稿，落 PostgreSQL。
+"""run 台账：一次运行的状态、行程、追问和草稿，落 MySQL（tripstar_agent schema）。
 
 改之前这些东西只在 server 的 `_RUNS` 字典里，进程一重启就全没了：前端刷新拿到
 404，用户已经付过时间的那次规划凭空消失。这里做一层"先写库、内存当缓存"的台账。
 
 几条刻意的取舍：
-- **JSON 存成 TEXT 而不是 JSONB**：state 里带 draft 全文与 markdown，本轮只要
-  "原样取回"，不需要按字段查询；TEXT 少一层类型转换，也避免 psycopg 的 Jsonb 适配问题。
+- **JSON 存成 LONGTEXT**：state 里带 draft 全文与 markdown，本轮只要原样取回，
+  不需要按字段查询，也避免不同驱动的 JSON 类型转换差异。
 - **写失败不打断业务**：落库挂了用户仍要看到行程，只记错误并计数，healthz 里暴露。
 - **重启清理**：进程起来时把库里还挂着 `running` 的记录改成 failed，否则前端会永远转圈。
 """
@@ -17,30 +17,30 @@ import logging
 from datetime import datetime
 from typing import Any
 
-from app.pg import execute, get_pool
+from app.mysql import execute, get_pool
 
 log = logging.getLogger(__name__)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS agent_run (
-    run_id       TEXT PRIMARY KEY,
-    thread_id    TEXT NOT NULL,
-    trip_id      TEXT DEFAULT '',
-    user_id      TEXT DEFAULT '',
-    intent       TEXT,
-    query        TEXT,
-    status       TEXT NOT NULL,
-    answer       TEXT DEFAULT '',
-    error        TEXT DEFAULT '',
-    error_code   TEXT DEFAULT '',
-    questions    TEXT DEFAULT '[]',
-    itinerary    TEXT DEFAULT '{}',
-    state        TEXT DEFAULT '{}',
-    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at   TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-CREATE INDEX IF NOT EXISTS idx_agent_run_thread ON agent_run(thread_id, created_at DESC);
-CREATE INDEX IF NOT EXISTS idx_agent_run_created ON agent_run(created_at DESC);
+    run_id       VARCHAR(191) PRIMARY KEY,
+    thread_id    VARCHAR(191) NOT NULL,
+    trip_id      VARCHAR(191) DEFAULT '',
+    user_id      VARCHAR(191) DEFAULT '',
+    intent       VARCHAR(64),
+    query        LONGTEXT,
+    status       VARCHAR(32) NOT NULL,
+    answer       LONGTEXT,
+    error        LONGTEXT,
+    error_code   VARCHAR(64) DEFAULT '',
+    questions    LONGTEXT,
+    itinerary    LONGTEXT,
+    state        LONGTEXT,
+    created_at   DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    updated_at   DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    KEY idx_agent_run_thread (thread_id, created_at),
+    KEY idx_agent_run_created (created_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 """
 
 _FIELDS = ("thread_id", "trip_id", "user_id", "intent", "query", "status", "answer", "error",
@@ -60,23 +60,16 @@ def init() -> None:
         return
     with pool.connection() as conn:
         with conn.cursor() as cur:
-            cur.execute(SCHEMA)
-            # 老库是先建过表的：CREATE TABLE IF NOT EXISTS 不会补列，必须显式 ALTER
-            cur.execute("ALTER TABLE agent_run ADD COLUMN IF NOT EXISTS trip_id TEXT DEFAULT ''")
-            cur.execute("ALTER TABLE agent_run ADD COLUMN IF NOT EXISTS user_id TEXT DEFAULT ''")
+            cur.execute(SCHEMA.strip().rstrip(";"))
             cur.execute(
                 """UPDATE agent_run SET status='failed', error='服务重启，本次运行已中断',
-                   error_code='interrupted', updated_at=now() WHERE status='running'"""
+                   error_code='interrupted', updated_at=CURRENT_TIMESTAMP(6) WHERE status='running'"""
             )
 
 
 def backend() -> str:
-    pool = get_pool()
-    if pool is None:
-        return "memory"
-    from app.checkpoint import describe
-
-    return describe()
+    get_pool()
+    return "mysql"
 
 
 def _dump(record: dict[str, Any], field: str) -> str:
@@ -112,11 +105,13 @@ def upsert(record: dict[str, Any]) -> bool:
                         error_code, questions, itinerary, state, created_at, updated_at)
                        VALUES (%(run_id)s, %(thread_id)s, %(trip_id)s, %(user_id)s, %(intent)s,
                                %(query)s, %(status)s, %(answer)s, %(error)s, %(error_code)s,
-                               %(questions)s, %(itinerary)s, %(state)s, now(), now())
-                       ON CONFLICT (run_id) DO UPDATE SET
-                         status=EXCLUDED.status, answer=EXCLUDED.answer, error=EXCLUDED.error,
-                         error_code=EXCLUDED.error_code, questions=EXCLUDED.questions,
-                         itinerary=EXCLUDED.itinerary, state=EXCLUDED.state, updated_at=now()""",
+                               %(questions)s, %(itinerary)s, %(state)s, CURRENT_TIMESTAMP(6), CURRENT_TIMESTAMP(6))
+                       AS incoming
+                       ON DUPLICATE KEY UPDATE
+                         status=incoming.status, answer=incoming.answer, error=incoming.error,
+                         error_code=incoming.error_code, questions=incoming.questions,
+                         itinerary=incoming.itinerary, state=incoming.state,
+                         updated_at=CURRENT_TIMESTAMP(6)""",
                     {"run_id": run_id, **row},
                 )
         return True

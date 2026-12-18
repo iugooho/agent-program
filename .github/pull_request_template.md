@@ -14,9 +14,12 @@
 ## 自检
 
 - [ ] 后端：`mvn -B -f travel-planner/backend/pom.xml -Pquality verify`
-- [ ] 前端：`npm --prefix travel-planner/frontend run lint:ci`、`run test`、`run build`
+- [ ] 前端：`npm --prefix travel-planner/frontend run lint:ci`、`run format:check`、`run typecheck`、`run test`、`run build`
+- [ ] 智能体：在 `travel-planner/agent_core` 用项目 `.venv` 跑 pytest 与 Ruff（改了 Python 才需要）
 - [ ] 脚手架：`mvn -B -f scaffold-cli/pom.xml clean verify`（改了 `scaffold-cli/` 才需要）
 - [ ] 改了接口：已执行 `test -Dopenapi.write=true` 与 `npm run gen:api`，后端代码 / `docs/openapi.json` / `src/api/schema.ts` 在同一个提交里
+- [ ] 视觉改动：已实机检查正常 / 空 / 错 / 加载 / 浮层等状态，未残留白底或不可读文字（改了前端界面才需要）
+- [ ] 文档改动：路径、端口、命令、测试数字与当前实现一致，未写入密钥或本机绝对路径
 
 ## 影响面
 

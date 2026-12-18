@@ -63,7 +63,7 @@ public class ChatService {
      * @param title 可选标题
      * @return 新会话
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ConversationResponse createConversation(long userId, String title) {
         String normalized = title == null ? "" : title.strip();
         if (normalized.length() > 200) {
@@ -116,7 +116,7 @@ public class ChatService {
      * @param userId 当前用户
      * @param conversationId 会话主键
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteConversation(long userId, long conversationId) {
         requireConversation(userId, conversationId);
         conversationRepository.softDelete(conversationId);
@@ -159,7 +159,7 @@ public class ChatService {
      * @param content 用户消息
      * @return 用户消息与助手占位
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ChatExchangeResponse sendMessage(long userId, long conversationId, String content) {
         String normalized = content == null ? "" : content.strip();
         if (normalized.isEmpty()) {

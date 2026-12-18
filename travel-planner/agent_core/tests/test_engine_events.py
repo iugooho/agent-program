@@ -41,7 +41,7 @@ class _FakeEngine(TripPlannerEngine):
 
 @pytest.fixture(autouse=True)
 def _no_db(monkeypatch):
-    """_run 末尾会记一条问询日志，测试里不碰 sqlite。"""
+    """_run 末尾会记一条问询日志，测试里不碰 MySQL。"""
     monkeypatch.setattr(engine_module.db, "log_inquiry", lambda *a, **k: None)
 
 

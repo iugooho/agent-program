@@ -68,7 +68,7 @@ public class AdminUserService {
      * @param actor 当前操作人
      * @return 更新后的用户
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AdminUser updateStatus(long userId, String status, AuthenticatedUser actor) {
         String target = normalizeStatus(status);
         if (actor != null && actor.id() == userId) {

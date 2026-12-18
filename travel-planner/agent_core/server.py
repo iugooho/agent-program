@@ -29,6 +29,7 @@ from app.checkpoint import close_checkpointer, describe, get_checkpointer
 from app.config import settings as core_settings
 from app.engine import TripPlannerEngine
 from app.render import render_markdown
+from app.storage.db import db as trip_db
 from app.tools import registry as tool_registry
 from app.utils.location import current_city
 from events import EventSink, drop_sink, get_sink, register_sink
@@ -452,9 +453,9 @@ def create_app() -> FastAPI:
             "amap_enabled": bool(core_settings.has_amap),
             "train_enabled": bool(core_settings.has_train_api),
             "threads": len(_ENGINES),
-            # 存档后端：memory 表示重启会丢多轮上下文，postgres:... 表示已落库
+            # 多轮会话状态固定进程内；行程/咨询/线路及 run 台账持久化到 MySQL。
             "checkpointer": describe(),
-            # run 台账与用户记忆：memory 表示重启后旧 run_id 失效
+            "database": "mysql",
             "runs": run_store.health(),
             "memory": memory.health(),
         }
@@ -465,6 +466,7 @@ def create_app() -> FastAPI:
         get_checkpointer()
         run_store.init()
         memory.init()
+        trip_db.init()
         log = logging.getLogger("agent_core")
         log.info("checkpointer=%s runs=%s", describe(), run_store.backend())
 
@@ -779,4 +781,3 @@ def create_app() -> FastAPI:
 
 
 app = create_app()
-

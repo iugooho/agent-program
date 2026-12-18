@@ -5,6 +5,10 @@ backend/logs/
 logs/
 backend/uploads/
 
+# 一键脚本的本地日志、PID、依赖同步标记与服务数据
+.runtime/
+.env.local
+
 # 前端
 frontend/node_modules/
 frontend/dist/

@@ -27,6 +27,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import javax.imageio.ImageIO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -47,16 +48,13 @@ public class PdfExportRenderer implements ExportRenderer {
     private static final float PAGE_HEIGHT = 841.89f;
     private static final float MARGIN = 48f;
     private static final float CONTENT_WIDTH = PAGE_WIDTH - MARGIN * 2;
-    private static final String[] FONT_CANDIDATES = {
-        "C:/Windows/Fonts/simhei.ttf",
-        "C:/Windows/Fonts/simkai.ttf",
-        "C:/Windows/Fonts/simfang.ttf",
-        "C:/Windows/Fonts/msyh.ttc",
-        "C:/Windows/Fonts/simsun.ttc",
-        "C:/Windows/Fonts/Deng.ttf",
-        "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
-        "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-        "/System/Library/Fonts/PingFang.ttc",
+    /** Windows 字体文件名；目录由系统环境给出，不绑定盘符或软件安装位置。 */
+    private static final String[] WINDOWS_FONT_FILES = {
+        "simhei.ttf", "simkai.ttf", "simfang.ttf", "msyh.ttc", "simsun.ttc", "Deng.ttf",
+    };
+    /** 通过 fontconfig 查询的跨平台字体族（Linux 容器、macOS 均可命中）。 */
+    private static final String[] FONT_FAMILIES = {
+        "Noto Sans CJK SC", "WenQuanYi Zen Hei", "Microsoft YaHei", "SimHei", "PingFang SC",
     };
 
     private final String configuredFont;
@@ -130,27 +128,69 @@ public class PdfExportRenderer implements ExportRenderer {
     }
 
     private TrueTypeFont loadFont() {
-        List<String> candidates = new ArrayList<>();
+        List<Path> candidates = new ArrayList<>();
         if (configuredFont != null && !configuredFont.isBlank()) {
-            candidates.add(configuredFont.trim());
+            candidates.add(Path.of(configuredFont.trim()));
         }
-        candidates.addAll(List.of(FONT_CANDIDATES));
-        for (String candidate : candidates) {
-            Path path = Path.of(candidate);
-            if (!Files.isReadable(path)) {
+        candidates.addAll(discoverSystemFonts());
+        List<Path> seen = new ArrayList<>();
+        for (Path path : candidates) {
+            if (!Files.isReadable(path) || seen.contains(path)) {
                 continue;
             }
+            seen.add(path);
             try {
                 TrueTypeFont font = TrueTypeFont.parse(Files.readAllBytes(path));
                 if (font != null) {
-                    LOGGER.info("PDF 导出使用字体: {}", candidate);
+                    LOGGER.info("PDF 导出使用字体: {}", path);
                     return font;
                 }
             } catch (IOException exception) {
-                LOGGER.debug("字体读取失败: {}", candidate, exception);
+                LOGGER.debug("字体读取失败: {}", path, exception);
             }
         }
         return null;
+    }
+
+    /** 从当前操作系统发现可用字体；找不到时交由上层降级为位图，不依赖固定绝对路径。 */
+    private List<Path> discoverSystemFonts() {
+        List<Path> fonts = new ArrayList<>();
+        String windir = System.getenv("WINDIR");
+        if (windir != null && !windir.isBlank()) {
+            Path fontDir = Path.of(windir, "Fonts");
+            for (String name : WINDOWS_FONT_FILES) {
+                fonts.add(fontDir.resolve(name));
+            }
+        }
+        for (String family : FONT_FAMILIES) {
+            Path matched = findWithFontconfig(family);
+            if (matched != null) {
+                fonts.add(matched);
+            }
+        }
+        return fonts;
+    }
+
+    private Path findWithFontconfig(String family) {
+        try {
+            Process process = new ProcessBuilder("fc-match", "-f", "%{file}", family)
+                    .redirectErrorStream(true)
+                    .start();
+            if (!process.waitFor(2, TimeUnit.SECONDS)) {
+                process.destroyForcibly();
+                return null;
+            }
+            String output = new String(process.getInputStream().readAllBytes(), StandardCharsets.UTF_8).trim();
+            if (process.exitValue() != 0 || output.isEmpty() || output.contains("\n")) {
+                return null;
+            }
+            return Path.of(output);
+        } catch (IOException | InterruptedException exception) {
+            if (exception instanceof InterruptedException) {
+                Thread.currentThread().interrupt();
+            }
+            return null;
+        }
     }
 
     private List<Block> blocksOf(TripItinerary itinerary) {

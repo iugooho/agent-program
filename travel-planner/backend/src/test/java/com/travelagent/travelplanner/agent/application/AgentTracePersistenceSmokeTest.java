@@ -25,7 +25,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 
 /**
- * 轨迹落库的联调验证：真 Python 服务 + 真 H2 库，从事件流一路写到 {@code agent_traces}。
+ * 轨迹落库的联调验证：真 Python 服务 + 真实 MySQL 库，从事件流一路写到 {@code agent_traces}。
  *
  * <p>同样只在 {@code AGENT_SERVICE_SMOKE=true} 且本地起了 8100 时才跑。它负责证明三件
  * 单测证明不了的事：Mapper 的驼峰/下划线映射对不对、Flyway 建的表在 MySQL 兼容模式下能写、

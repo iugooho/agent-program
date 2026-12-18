@@ -15,11 +15,13 @@ spring:
   profiles:
     active: ${SPRING_PROFILES_ACTIVE:local}
   config:
-    # 数据源按驱动拆成独立文件：本地 H2（MySQL 兼容模式）、生产 MySQL
+    # 本地、测试与生产都使用 MySQL 8，只有实例地址、账号和 schema 不同。
     import:
       - optional:classpath:application-local.yml
       - optional:classpath:application-prod.yml
       - optional:classpath:application-search.yml
+  flyway:
+    locations: classpath:db/migration,classpath:db/migration-mysql
   ai:
     # Spring AI 1.1.x 对应 Spring Boot 3.5.x，密钥只从环境变量读取。
     model:
@@ -60,6 +62,9 @@ app:
       cron: ${APP_LOG_RETENTION_CRON:0 30 3 * * *}
   profile:
     avatar-dir: ${APP_PROFILE_AVATAR_DIR:uploads/avatars}
+  export:
+    # 导出文件属于运行产物，默认落在后端目录内，不写系统临时目录。
+    storage-dir: ${APP_EXPORT_STORAGE_DIR:uploads/exports}
   bootstrap-admin:
     enabled: ${APP_BOOTSTRAP_ADMIN_ENABLED:false}
     username: ${APP_BOOTSTRAP_ADMIN_USERNAME:admin}
@@ -96,6 +101,8 @@ app:
       timeout: ${APP_REDIS_TIMEOUT:2s}
     email:
       mode: ${APP_EMAIL_MODE:disabled}
+      # 本地验证码发件箱；相对路径以后端为工作目录，默认不离开项目。
+      local-outbox: ${APP_EMAIL_LOCAL_OUTBOX:target/local-email-outbox.log}
       host: ${APP_EMAIL_HOST:smtp.163.com}
       port: ${APP_EMAIL_PORT:465}
       username: ${APP_EMAIL_USERNAME:}
@@ -187,6 +194,13 @@ app:
       exchange: ${APP_STATS_MQ_EXCHANGE:stats.events}
       queue: ${APP_STATS_MQ_QUEUE:stats.events.queue}
       routing-key: ${APP_STATS_MQ_ROUTING_KEY:stats.event}
+    # RabbitMQ 负责埋点异步落业务库；Kafka -> Flink 负责滚动窗口实时指标并写入 stats_stream_window。
+    stream:
+      enabled: ${APP_STATS_STREAM_ENABLED:false}
+      bootstrap-servers: ${APP_KAFKA_BOOTSTRAP_SERVERS:127.0.0.1:9092}
+      topic: ${APP_STATS_KAFKA_TOPIC:travel-stats-events}
+      client-id: ${APP_STATS_KAFKA_CLIENT_ID:travel-planner-backend}
+      breaker-millis: ${APP_STATS_KAFKA_BREAKER_MILLIS:5000}
   ws:
     # 握手是否校验 JWT；联调第三方客户端时可以先关掉
     auth-enabled: ${APP_WS_AUTH_ENABLED:true}

@@ -79,7 +79,9 @@ function toError(error: unknown): never {
 /** 取当前用户的客服会话，没有会自动新建。 */
 export async function fetchMyConversation(): Promise<SupportConversationView> {
   try {
-    const { data } = await http.get<ApiEnvelope<SupportConversationView>>('/v1/support/conversation')
+    const { data } = await http.get<ApiEnvelope<SupportConversationView>>(
+      '/v1/support/conversation'
+    )
     return unwrap(data)
   } catch (error: unknown) {
     return toError(error)

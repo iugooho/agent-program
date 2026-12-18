@@ -11,6 +11,7 @@ import type {
 } from '@/api/schema'
 import AccountCredentialsDialog from '@/components/profile/AccountCredentialsDialog.vue'
 import AccountSecurityPanel from '@/components/profile/AccountSecurityPanel.vue'
+import AvatarPickerDialog from '@/components/profile/AvatarPickerDialog.vue'
 import NotificationPrivacyPanel from '@/components/profile/NotificationPrivacyPanel.vue'
 import ProfileEditDialog from '@/components/profile/ProfileEditDialog.vue'
 import { useAuthStore } from '@/stores/auth'
@@ -48,6 +49,7 @@ const tripLoading = ref(false)
 const tripError = ref('')
 const overview = ref<UserOverviewResponse | null>(null)
 const editDialogOpen = ref(false)
+const avatarDialogOpen = ref(false)
 const credentialsDialogOpen = ref(false)
 
 const savingPreferences = ref(false)
@@ -378,10 +380,23 @@ function errorMessage(error: unknown, fallback: string): string {
 <template>
   <section class="profile-page">
     <header class="identity-band">
-      <div class="identity-avatar" :class="{ 'has-image': avatarUrl }">
+      <button
+        type="button"
+        class="identity-avatar identity-avatar--button"
+        :class="{ 'has-image': avatarUrl }"
+        :aria-label="`更换 ${displayName} 的头像`"
+        title="点击选择或上传新头像"
+        @click="avatarDialogOpen = true"
+      >
         <img v-if="avatarUrl" :src="avatarUrl" :alt="`${displayName}的头像`" />
         <span v-else aria-hidden="true">{{ avatarText }}</span>
-      </div>
+        <span class="avatar-edit-cue" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6">
+            <path d="M4 8.5h3l1.4-2.2h7.2L17 8.5h3v9.2H4V8.5Z" stroke-linejoin="round" />
+            <circle cx="12" cy="13" r="3.1" />
+          </svg>
+        </span>
+      </button>
       <div class="identity-copy">
         <p class="section-kicker">个人中心</p>
         <div class="identity-heading">
@@ -400,6 +415,9 @@ function errorMessage(error: unknown, fallback: string): string {
         </div>
       </div>
       <div class="identity-actions">
+        <button class="secondary-button" type="button" @click="avatarDialogOpen = true">
+          更换头像
+        </button>
         <button class="secondary-button" type="button" @click="editDialogOpen = true">
           编辑资料
         </button>
@@ -748,6 +766,13 @@ function errorMessage(error: unknown, fallback: string): string {
       v-if="auth.user"
       v-model:open="editDialogOpen"
       :user="auth.user"
+      @saved="handleProfileSaved"
+    />
+    <AvatarPickerDialog
+      v-if="auth.user"
+      v-model:open="avatarDialogOpen"
+      :current-avatar-url="avatarUrl"
+      :display-name="displayName"
       @saved="handleProfileSaved"
     />
     <AccountCredentialsDialog

@@ -69,10 +69,7 @@ export function installClientErrorReporter(): void {
 }
 
 /** 主动上报一条错误，供 Vue 的 errorHandler 之类的入口复用。 */
-export async function reportClientError(
-  error: unknown,
-  kind = 'manual'
-): Promise<void> {
+export async function reportClientError(error: unknown, kind = 'manual'): Promise<void> {
   const payload: ClientErrorRequest = {
     kind,
     message: error instanceof Error ? error.message : String(error),

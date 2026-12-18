@@ -1604,7 +1604,6 @@ onBeforeUnmount(() => {
 .aurora__glow {
   position: absolute;
   border-radius: 50%;
-  filter: blur(60px);
 }
 
 .aurora__glow--a {
@@ -1612,8 +1611,12 @@ onBeforeUnmount(() => {
   left: 30%;
   width: 620px;
   height: 320px;
-  background: rgba(46, 140, 255, 0.24);
-  animation: breathe 9s ease-in-out infinite;
+  background: radial-gradient(
+    closest-side,
+    rgba(46, 140, 255, 0.24),
+    rgba(46, 140, 255, 0.09) 48%,
+    transparent
+  );
 }
 
 .aurora__glow--b {
@@ -1621,8 +1624,12 @@ onBeforeUnmount(() => {
   bottom: -140px;
   width: 520px;
   height: 300px;
-  background: rgba(94, 231, 255, 0.14);
-  animation: breathe 11s ease-in-out infinite reverse;
+  background: radial-gradient(
+    closest-side,
+    rgba(94, 231, 255, 0.14),
+    rgba(94, 231, 255, 0.055) 48%,
+    transparent
+  );
 }
 
 .aurora__grid {
@@ -1637,34 +1644,7 @@ onBeforeUnmount(() => {
 }
 
 .aurora__sweep {
-  position: absolute;
-  top: -40%;
-  left: 0;
-  right: 0;
-  height: 38%;
-  background: linear-gradient(180deg, transparent, rgba(94, 231, 255, 0.06), transparent);
-  animation: sweep 10s linear infinite;
-}
-
-@keyframes sweep {
-  0% {
-    transform: translateY(-30%);
-  }
-
-  100% {
-    transform: translateY(360%);
-  }
-}
-
-@keyframes breathe {
-  0%,
-  100% {
-    opacity: 0.55;
-  }
-
-  50% {
-    opacity: 1;
-  }
+  display: none;
 }
 
 /* ------------------------------- 顶部标题栏 ------------------------------- */
@@ -1800,20 +1780,7 @@ onBeforeUnmount(() => {
 .chip--ok .chip__dot {
   background: #5ee7ff;
   box-shadow: 0 0 8px rgba(94, 231, 255, 0.9);
-  animation: pulse 2.4s ease-in-out infinite;
-}
-
-@keyframes pulse {
-  0%,
-  100% {
-    box-shadow: 0 0 4px rgba(94, 231, 255, 0.6);
-    opacity: 0.8;
-  }
-
-  50% {
-    box-shadow: 0 0 12px rgba(94, 231, 255, 1);
-    opacity: 1;
-  }
+  animation: none;
 }
 
 .chip--warn {

@@ -87,7 +87,7 @@ public class ProductLineService {
      * @param command 线路内容
      * @return 新建后的线路
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ProductLineView create(ProductLineCommand command) {
         if (command == null) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "线路内容不能为空");
@@ -127,7 +127,7 @@ public class ProductLineService {
      * @param command 新内容
      * @return 修改后的线路
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ProductLineView update(Long id, ProductLineCommand command) {
         ProductLineRecord record = mustFind(id);
         if (command == null) {
@@ -162,7 +162,7 @@ public class ProductLineService {
      * @param auditLog 变更说明
      * @return 变更后的线路
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ProductLineView changeStatus(Long id, String status, String operator, String auditLog) {
         ProductLineRecord record = mustFind(id);
         String target = normalizeStatus(status, false);

@@ -1,5 +1,7 @@
 package com.travelagent.travelplanner;
 
+import com.travelagent.travelplanner.config.LocalEnvironment;
+
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
@@ -22,6 +24,7 @@ public class TravelPlannerApplication {
      * @param args 命令行参数
      */
     public static void main(String[] args) {
+        LocalEnvironment.load();
         SpringApplication.run(TravelPlannerApplication.class, args);
         log.info(greeting());
     }

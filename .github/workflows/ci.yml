@@ -18,6 +18,19 @@ jobs:
   backend:
     name: 后端 · 测试 + Checkstyle
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-test
+          MYSQL_DATABASE: travel
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pci-test --silent"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
     steps:
       - uses: actions/checkout@v4
 
@@ -29,6 +42,9 @@ jobs:
           cache: maven
 
       - name: mvn -Pquality verify
+        env:
+          DB_USERNAME: root
+          DB_PASSWORD: ci-test
         run: mvn -B -f travel-planner/backend/pom.xml -Pquality verify
 
   frontend:
@@ -93,6 +109,9 @@ jobs:
       - name: 构建智能体镜像
         run: docker build -t travel-planner-agent-core:ci travel-planner/agent_core
 
+      - name: 构建 Flink 统计作业镜像
+        run: docker build -t travelplanner-streaming:ci travel-planner/streaming
+
   scaffold-cli:
     name: 脚手架 · 测试 + Checkstyle
     runs-on: ubuntu-latest
@@ -115,6 +134,19 @@ jobs:
   agent-core:
     name: 智能体服务 · Pytest + 探活
     runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: ci-test
+          MYSQL_DATABASE: tripstar_agent
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pci-test --silent"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
     defaults:
       run:
         working-directory: travel-planner/agent_core
@@ -153,6 +185,9 @@ jobs:
         env:
           DEEPSEEK_API_KEY: ci-placeholder-key-not-used
           AMAP_API_KEY: ci-placeholder-key-not-used
+          APP_AGENT_DB_URL: jdbc:mysql://127.0.0.1:3306/tripstar_agent?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai
+          DB_USERNAME: root
+          DB_PASSWORD: ci-test
         run: |
           python -m uvicorn server:app --host 127.0.0.1 --port 8100 &
           for i in $(seq 1 30); do

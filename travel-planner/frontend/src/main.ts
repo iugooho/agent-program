@@ -6,6 +6,7 @@ import router from './router'
 import { installClientErrorReporter } from './telemetry/errors'
 import { installTelemetry } from './telemetry/track'
 import './assets/main.css'
+import './assets/night-voyage.css'
 
 installTelemetry()
 installClientErrorReporter()

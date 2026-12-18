@@ -12,9 +12,9 @@ from __future__ import annotations
 
 from typing import Any
 
+from app import cross_border
 from app.agents.common import digest, history_text
 from app.agents.tool_loop import run_tool_loop
-from app import cross_border
 from app.config import settings
 from app.llm import LLMError, chat_text
 from app.prompts import QA_SYSTEM, QA_TOOLS_SYSTEM, qa_prompt, qa_tools_prompt

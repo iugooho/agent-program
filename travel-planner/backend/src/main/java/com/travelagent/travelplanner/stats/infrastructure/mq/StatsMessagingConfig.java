@@ -8,6 +8,8 @@ import org.springframework.amqp.core.QueueBuilder;
 import org.springframework.amqp.core.TopicExchange;
 import org.springframework.amqp.rabbit.config.SimpleRabbitListenerContainerFactory;
 import org.springframework.amqp.rabbit.connection.ConnectionFactory;
+import org.springframework.amqp.support.converter.MessageConverter;
+import org.springframework.amqp.support.converter.SimpleMessageConverter;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.amqp.SimpleRabbitListenerContainerFactoryConfigurer;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -128,6 +130,20 @@ public class StatsMessagingConfig {
         SimpleRabbitListenerContainerFactory factory = new SimpleRabbitListenerContainerFactory();
         configurer.configure(factory, connectionFactory);
         factory.setBatchListener(true);
+        // 默认入站转换会把 text/plain 的 body 变成 String；监听器需要原始 AMQP Message 自己读字节。
+        SimpleMessageConverter outbound = new SimpleMessageConverter();
+        factory.setMessageConverter(new MessageConverter() {
+            @Override
+            public org.springframework.amqp.core.Message toMessage(
+                    Object object, org.springframework.amqp.core.MessageProperties properties) {
+                return outbound.toMessage(object, properties);
+            }
+
+            @Override
+            public Object fromMessage(org.springframework.amqp.core.Message message) {
+                return message;
+            }
+        });
         return factory;
     }
 }

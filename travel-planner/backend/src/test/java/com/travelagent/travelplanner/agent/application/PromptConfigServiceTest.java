@@ -18,7 +18,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Prompt 版本管理落在真库（H2 / MySQL 兼容模式）上跑一遍。
+ * Prompt 版本管理落在真库（真实 MySQL 8）上跑一遍。
  *
  * <p>为什么不只 mock：这条链路的正确性全靠 SQL——"停用旧版"和"取最新生效版"两个条件写错，
  * mock 永远发现不了。用 {@code @Transactional} 让每个用例回滚，不给别的测试留脏数据。</p>

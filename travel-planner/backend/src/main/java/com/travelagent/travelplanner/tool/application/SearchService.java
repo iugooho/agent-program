@@ -5,9 +5,7 @@ import java.util.List;
 /**
  * 全文检索能力。
  *
- * <p>《技术方案》要求把搜索能力封装成接口，当前实现走 MySQL 8 的 FULLTEXT + ngram，
- * 暂缓引入 Elasticsearch 但预留扩展点：换实现只需新增一个 {@code @Service} 实现类，
- * 上层工具代码不动。</p>
+ * <p>当前唯一实现走 MySQL 8 的 FULLTEXT + ngram；上层工具只依赖本接口。</p>
  */
 public interface SearchService {
 
@@ -34,7 +32,7 @@ public interface SearchService {
     /**
      * 判断当前后端是否已接入外部搜索能力。
      *
-     * @return 真实数据库可用返回 true，降级实现返回 false
+     * @return 数据库检索可用返回 true
      */
     boolean available();
 }

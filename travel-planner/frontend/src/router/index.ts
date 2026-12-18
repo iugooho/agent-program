@@ -14,7 +14,7 @@ import HomeView from '@/views/HomeView.vue'
  * meta.audience 是身份闸门：'user' 是前台页面，后台账号进来会被送回数据大屏；
  * 'admin' 是后台页面，前台账号进来直接 403。
  * 首页、行程规划、我的行程不标身份：后台账号也要排行程、也要看首页，两种身份都放行，
- * 只由模块与方法权限把关；景点检索（旧地址）仍只给前台账号。
+ * 只由模块与方法权限把关。
  */
 const routes: RouteRecordRaw[] = [
   {
@@ -108,14 +108,13 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, permission: 'admin.console.access' }
   },
   {
-    // 目的地检索已并入首页滚动区；保留旧地址、分享链接和 name 跳转。
+    // 旧检索图鉴已下线为首页「漫游中国」地图探索；保留地址兼容旧链接与收藏。
     path: '/search',
     name: 'search',
     redirect: (to) => ({
       path: '/',
-      query: { ...to.query, section: 'destinations' }
-    }),
-    meta: { requiresAuth: true, module: 'trip', permission: 'tool.attraction', audience: 'user' }
+      query: { ...to.query, section: 'map' }
+    })
   },
   {
     path: '/403',

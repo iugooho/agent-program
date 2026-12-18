@@ -32,8 +32,8 @@ def _record(run_id: str = "r1", status: str = "running") -> dict:
     }
 
 
-def test_backend_is_memory_without_db():
-    assert run_store.backend() == "memory"
+def test_backend_is_mysql():
+    assert run_store.backend() == "mysql"
 
 
 def test_upsert_then_load_roundtrip():
@@ -66,7 +66,7 @@ def test_list_recent_sorted_and_limited():
 
 
 def test_json_fields_dumped_as_text_for_db():
-    """落库时 JSON 字段必须是字符串，否则 psycopg 会把 dict 当数组写进去。"""
+    """LONGTEXT 字段落库前必须序列化为 JSON 字符串。"""
     assert run_store._dump(_record(), "questions").startswith("[")
     assert run_store._dump(_record(), "itinerary").startswith("{")
     assert run_store._dump({"run_id": "x"}, "state") == "{}"
@@ -75,5 +75,5 @@ def test_json_fields_dumped_as_text_for_db():
 def test_health_reports_backend_and_cache():
     run_store.upsert(_record())
     health = run_store.health()
-    assert health["backend"] == "memory"
+    assert health["backend"] == "mysql"
     assert health["cached"] == 1

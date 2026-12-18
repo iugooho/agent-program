@@ -168,7 +168,7 @@ public class ItineraryApplicationService {
      * @param userId 当前用户
      * @param itineraryId 行程主键
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(long userId, long itineraryId) {
         SavedItinerary current = requireAccessible(userId, itineraryId);
         if (itineraryRepository.deleteByRequest(current.tripRequestId()) == 0) {
@@ -191,7 +191,7 @@ public class ItineraryApplicationService {
      * @param operations 编辑操作
      * @return 新版本快照
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SavedItinerary patch(
             long userId,
             long itineraryId,
@@ -225,7 +225,7 @@ public class ItineraryApplicationService {
      * @param operations 可选编辑操作，为空时按天修复时间轴
      * @return 新版本快照
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SavedItinerary optimize(
             long userId,
             long itineraryId,
@@ -275,7 +275,7 @@ public class ItineraryApplicationService {
      * @param type 导出类型
      * @return 待处理的导出记录
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ExportFile requestExport(long userId, long itineraryId, ExportFileType type) {
         SavedItinerary itinerary = requireAccessible(userId, itineraryId);
         String taskId = UUID.randomUUID().toString();
@@ -388,7 +388,7 @@ public class ItineraryApplicationService {
      * @param itineraryId 行程主键
      * @return 分享令牌
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public String share(long userId, long itineraryId) {
         SavedItinerary itinerary = requireAccessible(userId, itineraryId);
         if (itinerary.shareToken() != null && !itinerary.shareToken().isBlank()) {
@@ -414,7 +414,7 @@ public class ItineraryApplicationService {
      * @param planId 旧规划主键
      * @return 新建或已有的行程
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SavedItinerary adopt(long userId, long planId) {
         Optional<SavedItinerary> existing = itineraryRepository.findCurrentByRequest(planId);
         if (existing.isPresent()) {

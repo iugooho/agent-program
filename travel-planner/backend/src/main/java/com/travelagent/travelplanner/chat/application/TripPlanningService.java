@@ -71,7 +71,7 @@ public class TripPlanningService {
      * @param message 自然语言需求
      * @return tripId、会话与第一帧进度
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public TripCreatedResponse startTrip(long userId, String message) {
         String normalized = normalize(message);
         ConversationResponse conversation = chatService.createConversation(userId, titleFrom(normalized));
@@ -96,7 +96,7 @@ public class TripPlanningService {
      * @param content 用户消息
      * @return 用户消息与助手占位
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ChatExchangeResponse sendMessage(long userId, long tripId, String content) {
         TripRequest trip = requireOwnedTrip(userId, tripId);
         return chatService.sendMessage(userId, trip.conversationId(), content);

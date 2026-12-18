@@ -11,10 +11,14 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.validation.BindException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
+import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.NoHandlerFoundException;
@@ -95,6 +99,49 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiResponse<Void>> handleHttpMessageNotReadable(HttpMessageNotReadableException exception) {
         log.warn("请求体解析失败 message={}", exception.getMessage());
         return build(ErrorCode.BODY_UNREADABLE, ErrorCode.BODY_UNREADABLE.message());
+    }
+
+    /**
+     * 缺少必需的查询参数或请求头：属于客户端参数错误，统一返回 400 而不是 500。
+     *
+     * @param exception 缺少参数异常
+     * @return 统一参数错误响应
+     */
+    @ExceptionHandler({MissingServletRequestParameterException.class, MissingRequestHeaderException.class})
+    public ResponseEntity<ApiResponse<Void>> handleMissingParameter(Exception exception) {
+        String name = exception instanceof MissingServletRequestParameterException missingParameter
+                ? missingParameter.getParameterName()
+                : ((MissingRequestHeaderException) exception).getHeaderName();
+        log.warn("缺少必需参数 name={}", name);
+        return build(ErrorCode.PARAM_INVALID, "缺少必需参数：" + name);
+    }
+
+    /**
+     * 查询参数或路径变量类型不匹配，例如把 {@code page=abc} 传给整型参数。
+     *
+     * @param exception 类型转换异常
+     * @return 统一参数错误响应
+     */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiResponse<Void>> handleTypeMismatch(MethodArgumentTypeMismatchException exception) {
+        log.warn("参数类型不匹配 name={} value={}", exception.getName(), exception.getValue());
+        return build(ErrorCode.PARAM_INVALID, "参数 " + exception.getName() + " 类型不正确");
+    }
+
+    /**
+     * 表单或查询对象绑定校验失败。
+     *
+     * @param exception 绑定异常
+     * @return 统一参数错误响应
+     */
+    @ExceptionHandler(BindException.class)
+    public ResponseEntity<ApiResponse<Void>> handleBindException(BindException exception) {
+        String message = exception.getBindingResult().getFieldErrors().stream()
+                .findFirst()
+                .map(fieldError -> fieldError.getField() + " " + fieldError.getDefaultMessage())
+                .orElse(ErrorCode.PARAM_INVALID.message());
+        log.warn("参数绑定失败 message={}", message);
+        return build(ErrorCode.PARAM_INVALID, message);
     }
 
     /**

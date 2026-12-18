@@ -66,7 +66,7 @@ public class UserProfileService {
      * @param context 客户端信息
      * @return 更新后的用户
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public UserAccount updateProfile(
             long userId,
             ProfileUpdateRequest request,
@@ -134,7 +134,7 @@ public class UserProfileService {
      * @param content 原始图片内容
      * @return 更新后的用户
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public UserAccount updateAvatar(long userId, byte[] content) {
         UserAccount current = requireUser(userId);
         String fileName = avatarStorage.store(userId, content);
@@ -169,7 +169,7 @@ public class UserProfileService {
      * @param request 更新请求
      * @return 更新后的偏好
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public UserPreferences updatePreferences(long userId, UserPreferencesRequest request) {
         requireUser(userId);
         List<String> forbiddenList = request.forbiddenList() == null
