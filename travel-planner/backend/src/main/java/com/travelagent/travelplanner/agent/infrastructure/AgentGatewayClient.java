@@ -6,6 +6,7 @@ import java.util.Map;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.travelagent.travelplanner.agent.api.dto.AgentItineraryResponse;
+import com.travelagent.travelplanner.agent.application.AgentErrorCodes;
 import com.travelagent.travelplanner.common.error.BusinessException;
 import com.travelagent.travelplanner.common.error.ErrorCode;
 
@@ -330,7 +331,7 @@ public class AgentGatewayClient {
             String status,
             JsonNode itinerary,
             String error,
-            @JsonProperty("error_code") Integer errorCode) {
+            @JsonProperty("error_code") JsonNode errorCode) {
 
         /**
          * 转成对外响应。
@@ -344,7 +345,7 @@ public class AgentGatewayClient {
                     status == null ? "unknown" : status,
                     itinerary,
                     error == null ? "" : error,
-                    errorCode == null ? 0 : errorCode);
+                    AgentErrorCodes.toBusinessCode(errorCode));
         }
     }
 
@@ -362,7 +363,7 @@ public class AgentGatewayClient {
             @JsonProperty("trip_id") String tripId,
             String status,
             String error,
-            @JsonProperty("error_code") Integer errorCode) {
+            @JsonProperty("error_code") JsonNode errorCode) {
 
         /**
          * 转成对外快照。
@@ -377,7 +378,7 @@ public class AgentGatewayClient {
                     effectiveRunId,
                     effectiveTripId,
                     status == null ? "unknown" : status,
-                    errorCode == null ? 0 : errorCode,
+                    AgentErrorCodes.toBusinessCode(errorCode),
                     error == null ? "" : error);
         }
     }

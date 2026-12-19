@@ -112,7 +112,8 @@ public class AgentController {
             @PathVariable @NotBlank @Size(max = 64) String tripId,
             @Valid @RequestBody GenerateTripRequest request,
             HttpServletRequest servletRequest) {
-        String userId = servletRequest.getUserPrincipal() == null ? "" : servletRequest.getUserPrincipal().getName();
+        Long currentUserId = currentUserId();
+        String userId = currentUserId == null ? "" : String.valueOf(currentUserId);
         long conversationId = rememberUserInput(tripId, request.conversationId(), request.query());
         AgentRunAcceptedResponse accepted = agentRunService.start(tripId, request, userId, clientIpOf(servletRequest));
         recordConversationStarted(currentUserId());

@@ -2,6 +2,7 @@ package com.travelagent.travelplanner.agent.api.internal;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
+import com.travelagent.travelplanner.agent.application.AgentErrorCodes;
 import com.travelagent.travelplanner.agent.application.AgentRunCompletion;
 import com.travelagent.travelplanner.agent.application.AgentRunCompletionService;
 import com.travelagent.travelplanner.api.ApiResponse;
@@ -60,7 +61,7 @@ public class InternalAgentCallbackController {
         }
         boolean firstTime = completionService.complete(new AgentRunCompletion(
                 runId, request.tripId(), request.status(), request.itinerary(), request.error(),
-                request.errorCode()));
+                AgentErrorCodes.toBusinessCode(request.errorCode())));
         return ApiResponse.ok(new CallbackResult(firstTime));
     }
 
@@ -80,7 +81,7 @@ public class InternalAgentCallbackController {
             @JsonProperty("status") @NotBlank String status,
             @JsonProperty("itinerary") JsonNode itinerary,
             @JsonProperty("error") String error,
-            @JsonProperty("error_code") Integer errorCode) {
+            @JsonProperty("error_code") JsonNode errorCode) {
     }
 
     /**

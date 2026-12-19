@@ -112,7 +112,7 @@ class AgentRunServiceTest {
     @DisplayName("agent 说这个 run 没有成稿，也回查库里的版本")
     void fallsBackWhenAgentReportsNoItinerary() {
         when(gatewayClient.getItinerary("run-1")).thenReturn(
-                new AgentGatewayClient.ItineraryPayload("run-1", "no_itinerary", null, "", 0));
+                new AgentGatewayClient.ItineraryPayload("run-1", "no_itinerary", null, "", null));
         when(planningSessionMapper.findLatestItineraryJson(2L, "trip-1"))
                 .thenReturn("{\"title\":\"西安 4 日\"}");
 
