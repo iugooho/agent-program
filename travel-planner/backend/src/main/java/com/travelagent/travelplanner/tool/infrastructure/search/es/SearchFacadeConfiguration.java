@@ -29,14 +29,17 @@ import javax.sql.DataSource;
 public class SearchFacadeConfiguration {
 
     /**
-     * 文本向量编码器，只在语义检索开启时才需要。
+     * 文本向量编码器，只在 ES + 语义检索都开启时才需要。
+     *
+     * <p>注意条件必须同时要求 {@code app.search.es.enabled=true}：ES 关闭时检索走 MySQL 直连，
+     * 不应再创建编码器（否则启动日志会打印「向量编码器就绪」，让人误以为默认依赖向量模型）。</p>
      *
      * @param properties   配置
      * @param objectMapper Jackson
      * @return 编码器
      */
     @Bean
-    @ConditionalOnProperty(prefix = "app.search.es", name = "semantic-enabled", havingValue = "true")
+    @ConditionalOnProperty(prefix = "app.search.es", name = {"enabled", "semantic-enabled"}, havingValue = "true")
     public EmbeddingEncoder embeddingEncoder(
             ElasticsearchSearchProperties properties,
             com.fasterxml.jackson.databind.ObjectMapper objectMapper,

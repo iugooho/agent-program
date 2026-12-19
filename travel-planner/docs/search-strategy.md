@@ -55,7 +55,7 @@
 | `app.search.es.enabled` | `false` | `true` 用 ES 实现，`false` 退回 MySQL 全量 LIKE 检索 `JdbcTravelSearchFacade` |
 | `app.search.es.uris` | `http://localhost:9200` | 多个逗号分隔；启动时经 `OutboundUrlPolicy` 校验 |
 | `app.search.es.attraction-index` | `travel_attractions_n5a` | 与脚本/canal 的 `_index` 一致 |
-| `app.search.es.semantic-enabled` | `true` | 是否装配 `EmbeddingEncoder` |
+| `app.search.es.semantic-enabled` | `true` | 仅在 `app.search.es.enabled=true` 时生效；两者都 `true` 才装配 `EmbeddingEncoder`。ES 关闭时不创建编码器，启动日志不会出现「向量编码器就绪」，语义开关走 MySQL 的词典意图扩展 |
 | `app.search.es.embedding-endpoint` | 空 | 空则用本地确定性哈希编码（仅调试）；本地联调指向 `http://127.0.0.1:8101/v1/embeddings` |
 | `app.search.es.embedding-dims` | `384`（本地联调配 `512`） | 必须与索引 `embedding.dims` 一致 |
 | `app.search.es.semantic-min-score` | `0.20` | kNN 余弦下限 |

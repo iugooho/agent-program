@@ -331,7 +331,7 @@ onBeforeUnmount(() => {
     <p v-if="statusUnavailable" class="banner warn" role="status">检索通道当前不可用，稍后再试。</p>
 
     <p v-if="semantic && semanticApplied && total > 0" class="banner info" role="status">
-      智能匹配已开启：关键词会编码成向量做语义召回（如「爬山」→ 山岳类景区），按相似度排序。
+      智能匹配已开启：按语义意图扩展召回（如「爬山」→ 山岳类景区），按相关性排序。
     </p>
 
     <p v-if="correctedFrom && correctedTo" class="banner info" role="status">
