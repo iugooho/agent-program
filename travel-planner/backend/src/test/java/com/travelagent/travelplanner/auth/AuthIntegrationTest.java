@@ -9,12 +9,15 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travelagent.travelplanner.auth.domain.CaptchaGenerator;
 import com.travelagent.travelplanner.common.error.ErrorCode;
+import com.travelagent.travelplanner.common.security.ConfigCipher;
+import com.travelagent.travelplanner.common.security.DecryptedRequestBodyAdvice;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
@@ -43,6 +46,9 @@ class AuthIntegrationTest {
 
     @Autowired
     private JdbcTemplate jdbcTemplate;
+
+    @Value("${app.config.master-key:}")
+    private String masterKey;
 
     @Test
     @DisplayName("本地用户完成登录、查询资料、刷新与退出闭环")
@@ -111,6 +117,20 @@ class AuthIntegrationTest {
                 .andExpect(jsonPath("$.data").doesNotExist());
 
         org.junit.jupiter.api.Assertions.assertEquals(before + 1, failedLoginEvents());
+    }
+
+    @Test
+    @DisplayName("登录接口接受 ENC 加密请求体，先解密再做 DTO 绑定与参数校验")
+    void loginAcceptsEncryptedRequestBodyBeforeValidation() throws Exception {
+        String plainJson = "{\"loginType\":\"PASSWORD\",\"username\":\"demo\",\"password\":\"Demo123456\"}";
+        String token = ConfigCipher.encryptValue(
+                masterKey, DecryptedRequestBodyAdvice.TRANSPORT_LABEL, plainJson);
+        mockMvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(token)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.code").value(0))
+                .andExpect(jsonPath("$.data.accessToken").isNotEmpty());
     }
 
     @Test

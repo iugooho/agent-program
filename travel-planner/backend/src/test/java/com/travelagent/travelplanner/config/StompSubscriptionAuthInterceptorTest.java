@@ -61,6 +61,41 @@ class StompSubscriptionAuthInterceptorTest {
         assertThat(interceptor.preSend(subscribe(STATS_TOPIC, "USER"), null)).isNotNull();
     }
 
+    @Test
+    void rejectsClientSendToBrokerTopic() {
+        StompSubscriptionAuthInterceptor interceptor = new StompSubscriptionAuthInterceptor(true);
+
+        assertThatThrownBy(() -> interceptor.preSend(send("/topic/stats/realtime", "ADMIN"), null))
+                .isInstanceOf(MessagingException.class)
+                .hasMessageContaining("/topic/stats/realtime");
+        assertThatThrownBy(() -> interceptor.preSend(send("/topic/support/admin", "USER"), null))
+                .isInstanceOf(MessagingException.class);
+        assertThatThrownBy(() -> interceptor.preSend(send("/topic/support/user/7", "USER"), null))
+                .isInstanceOf(MessagingException.class);
+    }
+
+    @Test
+    void rejectsClientSendToBrokerTopicEvenWhenAuthDisabled() {
+        StompSubscriptionAuthInterceptor interceptor = new StompSubscriptionAuthInterceptor(false);
+
+        assertThatThrownBy(() -> interceptor.preSend(send("/topic/stats/realtime", "USER"), null))
+                .isInstanceOf(MessagingException.class);
+    }
+
+    @Test
+    void allowsClientSendToApplicationDestination() {
+        StompSubscriptionAuthInterceptor interceptor = new StompSubscriptionAuthInterceptor(true);
+
+        assertThat(interceptor.preSend(send("/app/support.send", "USER"), null)).isNotNull();
+    }
+
+    private static Message<?> send(String destination, String role) {
+        StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SEND);
+        accessor.setDestination(destination);
+        accessor.setLeaveMutable(true);
+        return MessageBuilder.createMessage(new byte[0], accessor.getMessageHeaders());
+    }
+
     private static Message<?> subscribe(String destination, String role) {
         StompHeaderAccessor accessor = StompHeaderAccessor.create(StompCommand.SUBSCRIBE);
         accessor.setDestination(destination);

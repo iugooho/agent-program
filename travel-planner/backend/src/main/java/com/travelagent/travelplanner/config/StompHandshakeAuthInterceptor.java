@@ -2,6 +2,7 @@ package com.travelagent.travelplanner.config;
 
 import com.travelagent.travelplanner.auth.application.AccessTokenClaims;
 import com.travelagent.travelplanner.auth.application.TokenService;
+import com.travelagent.travelplanner.auth.domain.SessionRevocationStore;
 import com.travelagent.travelplanner.rbac.application.RbacAuthorizationCache;
 import com.travelagent.travelplanner.rbac.domain.EffectiveAuthorization;
 import java.util.List;
@@ -36,6 +37,7 @@ public class StompHandshakeAuthInterceptor implements HandshakeInterceptor {
     public static final String USER_ROLE_ATTRIBUTE = "wsUserRole";
 
     private final TokenService tokenService;
+    private final SessionRevocationStore sessionRevocationStore;
     private final RbacAuthorizationCache authorizationCache;
     private final boolean authEnabled;
 
@@ -43,13 +45,16 @@ public class StompHandshakeAuthInterceptor implements HandshakeInterceptor {
      * 创建拦截器。
      *
      * @param tokenService JWT 校验服务
+     * @param sessionRevocationStore 会话撤销存储，已撤销的会话不允许再建长连接
      * @param authorizationCache RBAC 授权缓存，用来取登录用户的主角色
      * @param authEnabled 是否开启握手鉴权，本地调试或者联调阶段可以关掉
      */
     public StompHandshakeAuthInterceptor(TokenService tokenService,
+                                         SessionRevocationStore sessionRevocationStore,
                                          RbacAuthorizationCache authorizationCache,
                                          @Value("${app.ws.auth-enabled:true}") boolean authEnabled) {
         this.tokenService = tokenService;
+        this.sessionRevocationStore = sessionRevocationStore;
         this.authorizationCache = authorizationCache;
         this.authEnabled = authEnabled;
     }
@@ -68,6 +73,11 @@ public class StompHandshakeAuthInterceptor implements HandshakeInterceptor {
         }
         try {
             AccessTokenClaims claims = tokenService.validateAccessToken(token);
+            if (sessionRevocationStore.isRevoked(claims.sessionId())) {
+                log.warn("WebSocket 握手被拒：会话已撤销");
+                response.setStatusCode(HttpStatus.UNAUTHORIZED);
+                return false;
+            }
             EffectiveAuthorization authorization = authorizationCache.load(claims.userId());
             attributes.put(USER_ID_ATTRIBUTE, claims.userId());
             attributes.put(USER_ROLE_ATTRIBUTE, primaryRole(authorization.roles()));

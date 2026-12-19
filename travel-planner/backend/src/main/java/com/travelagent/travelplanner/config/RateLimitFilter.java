@@ -6,6 +6,7 @@ import com.travelagent.travelplanner.auth.application.RateLimitService;
 import com.travelagent.travelplanner.auth.config.AuthProperties;
 import com.travelagent.travelplanner.auth.infrastructure.security.RequestIdentity;
 import com.travelagent.travelplanner.common.error.ErrorCode;
+import com.travelagent.travelplanner.common.security.RequestPaths;
 import io.micrometer.core.instrument.MeterRegistry;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -43,7 +44,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !properties.enabled() || !request.getRequestURI().startsWith("/api/");
+        return !properties.enabled() || !RequestPaths.isApiRequest(request);
     }
 
     @Override
@@ -51,7 +52,7 @@ public class RateLimitFilter extends OncePerRequestFilter {
             HttpServletRequest request,
             HttpServletResponse response,
             FilterChain filterChain) throws ServletException, IOException {
-        String path = request.getRequestURI();
+        String path = RequestPaths.normalized(request);
         int limit = properties.generalPerMinute();
         String bucket = "general";
         if (path.startsWith("/api/v1/auth/captcha/")) {

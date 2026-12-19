@@ -211,6 +211,7 @@ public class AgentController {
             @PathVariable @NotBlank @Size(max = 64) String tripId,
             @PathVariable @NotBlank @Size(max = 64) String runId,
             @Valid @RequestBody ResumeAgentRunRequest request) {
+        requireRunOwner(tripId);
         AgentRunAcceptedResponse accepted = agentRunService.resume(runId, request);
         agentRunEventService.track(tripId, accepted.runId());
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.ok(accepted));
@@ -229,6 +230,7 @@ public class AgentController {
     public ResponseEntity<ApiResponse<AgentRunAcceptedResponse>> cancel(
             @PathVariable @NotBlank @Size(max = 64) String tripId,
             @PathVariable @NotBlank @Size(max = 64) String runId) {
+        requireRunOwner(tripId);
         AgentRunAcceptedResponse accepted = agentRunService.cancel(runId);
         return ResponseEntity.status(HttpStatus.ACCEPTED).body(ApiResponse.ok(accepted));
     }
@@ -246,6 +248,7 @@ public class AgentController {
     public ApiResponse<AgentRunStatusResponse> status(
             @PathVariable @NotBlank @Size(max = 64) String tripId,
             @PathVariable @NotBlank @Size(max = 64) String runId) {
+        requireRunOwner(tripId);
         return ApiResponse.ok(agentRunService.status(runId));
     }
 
@@ -262,8 +265,8 @@ public class AgentController {
     public ApiResponse<AgentItineraryResponse> itinerary(
             @PathVariable @NotBlank @Size(max = 64) String tripId,
             @PathVariable @NotBlank @Size(max = 64) String runId) {
-        Long userId = currentUserId();
-        return ApiResponse.ok(agentRunService.itinerary(tripId, runId, userId == null ? 0L : userId));
+        long userId = requireRunOwner(tripId);
+        return ApiResponse.ok(agentRunService.itinerary(tripId, runId, userId));
     }
 
     /**
@@ -282,6 +285,7 @@ public class AgentController {
     public ApiResponse<Map<String, Object>> knowledge(
             @PathVariable @NotBlank @Size(max = 64) String tripId,
             @PathVariable @NotBlank @Size(max = 64) String runId) {
+        requireRunOwner(tripId);
         return ApiResponse.ok(agentRunService.knowledge(runId));
     }
 
@@ -302,6 +306,7 @@ public class AgentController {
             @PathVariable @NotBlank @Size(max = 64) String tripId,
             @PathVariable @NotBlank @Size(max = 64) String runId,
             @Valid @RequestBody ReworkItineraryRequest request) {
+        requireRunOwner(tripId);
         return ApiResponse.ok(agentRunService.rework(runId, request));
     }
 
@@ -323,6 +328,7 @@ public class AgentController {
             @PathVariable @NotBlank @Size(max = 64) String tripId,
             @PathVariable @NotBlank @Size(max = 64) String runId,
             @RequestParam(defaultValue = "0") long lastSeq) {
+        requireRunOwner(tripId);
         return agentRunEventService.subscribe(tripId, runId, lastSeq);
     }
 
@@ -337,6 +343,13 @@ public class AgentController {
             return user.id();
         }
         throw new BusinessException(ErrorCode.UNAUTHENTICATED);
+    }
+
+    /** 校验 tripId 归属当前用户，run 级接口统一走这里防越权。 */
+    private long requireRunOwner(String tripId) {
+        long userId = requireCurrentUserId();
+        planningSessionService.requireOwnership(userId, tripId);
+        return userId;
     }
 
     /** 取当前登录用户主键；异步生成允许匿名调用，所以取不到时返回 null。 */

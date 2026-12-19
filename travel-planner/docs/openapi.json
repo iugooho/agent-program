@@ -8538,6 +8538,9 @@
           },
           "category" : {
             "type" : "string"
+          },
+          "cursor" : {
+            "type" : "string"
           }
         }
       },
@@ -8640,6 +8643,9 @@
           },
           "semantic" : {
             "type" : "boolean"
+          },
+          "nextCursor" : {
+            "type" : "string"
           }
         }
       },

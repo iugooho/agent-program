@@ -13,6 +13,7 @@ package com.travelagent.travelplanner.tool.application;
  * @param mode     检索模式：{@code lexical}（默认，关键词）/ {@code semantic}（语义向量）
  * @param category 实体类别：{@code attraction} / {@code restaurant} / {@code hotel}；
  *                 {@code null} 或空串表示三类混排（跨类别检索）
+ * @param cursor   深分页游标（search_after），{@code null} 表示按 {@code page} 做浅分页
  */
 public record SearchQuery(
         String keyword,
@@ -23,7 +24,8 @@ public record SearchQuery(
         int page,
         int size,
         String mode,
-        String category) {
+        String category,
+        String cursor) {
 
     /** 景点类别取值。 */
     public static final String CATEGORY_ATTRACTION = "attraction";
@@ -51,6 +53,21 @@ public record SearchQuery(
         category = category == null || category.isBlank()
                 ? null
                 : category.trim().toLowerCase(java.util.Locale.ROOT);
+        cursor = cursor == null || cursor.isBlank() ? null : cursor.trim();
+    }
+
+    /** 兼容旧构造：不带深分页游标。 */
+    public SearchQuery(
+            String keyword,
+            String city,
+            java.util.List<String> tags,
+            Double minPrice,
+            Double maxPrice,
+            int page,
+            int size,
+            String mode,
+            String category) {
+        this(keyword, city, tags, minPrice, maxPrice, page, size, mode, category, null);
     }
 
     /** 兼容旧构造：默认关键词模式、不限类别。 */
@@ -108,8 +125,18 @@ public record SearchQuery(
         return (page - 1) * size;
     }
 
-    /** 换一个关键词，其余条件不变（纠错后重试用）。 */
+    /** 换一个关键词，其余条件不变（纠错后重试用）；游标绑定原查询，换词后作废。 */
     public SearchQuery withKeyword(String newKeyword) {
-        return new SearchQuery(newKeyword, city, tags, minPrice, maxPrice, page, size, mode, category);
+        return new SearchQuery(newKeyword, city, tags, minPrice, maxPrice, page, size, mode, category, null);
+    }
+
+    /** 是否携带深分页游标。 */
+    public boolean hasCursor() {
+        return cursor != null;
+    }
+
+    /** 带上深分页游标的新查询。 */
+    public SearchQuery withCursor(String newCursor) {
+        return new SearchQuery(keyword, city, tags, minPrice, maxPrice, page, size, mode, category, newCursor);
     }
 }

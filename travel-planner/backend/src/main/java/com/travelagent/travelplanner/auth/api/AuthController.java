@@ -9,6 +9,7 @@ import com.travelagent.travelplanner.auth.infrastructure.security.RequestIdentit
 import com.travelagent.travelplanner.common.error.BusinessException;
 import com.travelagent.travelplanner.common.error.ErrorCode;
 import com.travelagent.travelplanner.common.online.OnlineUserTracker;
+import com.travelagent.travelplanner.common.security.DecryptRequestBody;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.servlet.http.HttpServletRequest;
@@ -59,7 +60,7 @@ public class AuthController {
     @PostMapping("/register")
     @Operation(summary = "用户注册", description = "使用独立账号、密码和 REGISTER 用途邮箱验证码注册")
     public ApiResponse<AuthTokenResponse> register(
-            @Valid @RequestBody RegisterRequest request,
+            @DecryptRequestBody @Valid @RequestBody RegisterRequest request,
             HttpServletRequest httpRequest) {
         return ApiResponse.ok(AuthTokenResponse.from(authService.register(
                 request.username(),
@@ -78,7 +79,7 @@ public class AuthController {
     @PostMapping("/login")
     @Operation(summary = "用户登录", description = "支持账号密码和邮箱验证码两种模式")
     public ApiResponse<AuthTokenResponse> login(
-            @Valid @RequestBody LoginRequest request,
+            @DecryptRequestBody @Valid @RequestBody LoginRequest request,
             HttpServletRequest httpRequest) {
         String loginType = request.loginType().strip().toUpperCase(Locale.ROOT);
         return switch (loginType) {

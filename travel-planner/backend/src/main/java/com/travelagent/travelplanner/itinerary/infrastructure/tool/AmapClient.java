@@ -1,6 +1,7 @@
 package com.travelagent.travelplanner.itinerary.infrastructure.tool;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import com.travelagent.travelplanner.common.security.OutboundUrlPolicy;
 import com.travelagent.travelplanner.itinerary.application.TravelDataGateway.AttractionFact;
 import java.math.BigDecimal;
 import java.time.Duration;
@@ -25,7 +26,9 @@ public class AmapClient {
     /** 创建高德客户端。 */
     public AmapClient(
             @Value("${app.travel.amap.base-url:https://restapi.amap.com}") String baseUrl,
-            @Value("${app.travel.amap.api-key:}") String apiKey) {
+            @Value("${app.travel.amap.api-key:}") String apiKey,
+            @Value("${app.security.outbound.allow-loopback:false}") boolean allowLoopback) {
+        OutboundUrlPolicy.requireSafeHttpUrl(baseUrl, allowLoopback);
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(8));
         requestFactory.setReadTimeout(Duration.ofSeconds(20));

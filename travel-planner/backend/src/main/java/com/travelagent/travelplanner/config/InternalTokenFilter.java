@@ -7,6 +7,7 @@ import java.security.MessageDigest;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travelagent.travelplanner.api.ApiResponse;
 import com.travelagent.travelplanner.common.error.ErrorCode;
+import com.travelagent.travelplanner.common.security.RequestPaths;
 
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -35,9 +36,6 @@ public class InternalTokenFilter extends OncePerRequestFilter {
 
     private static final Logger log = LoggerFactory.getLogger(InternalTokenFilter.class);
 
-    /** 内部接口前缀，只有这个前缀会走令牌校验。 */
-    private static final String INTERNAL_PREFIX = "/internal/";
-
     /** 内部令牌请求头。 */
     private static final String TOKEN_HEADER = "X-Internal-Token";
 
@@ -59,7 +57,7 @@ public class InternalTokenFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
-        if (!request.getRequestURI().startsWith(INTERNAL_PREFIX)) {
+        if (!RequestPaths.isInternalRequest(request)) {
             chain.doFilter(request, response);
             return;
         }

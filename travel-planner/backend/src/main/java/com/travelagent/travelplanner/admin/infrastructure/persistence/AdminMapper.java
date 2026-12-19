@@ -23,6 +23,7 @@ public interface AdminMapper {
      *
      * @param keyword 账号 / 邮箱 / 昵称关键字，可为空
      * @param status 状态过滤，可为空
+     * @param emailHash 邮箱等值查找指纹（加密开启时由关键字计算），可为空
      * @param limit 每页条数
      * @param offset 偏移量
      * @return 用户行
@@ -41,6 +42,9 @@ public interface AdminMapper {
             <if test="keyword != null and keyword != ''">
                 AND (username LIKE CONCAT('%', #{keyword}, '%')
                      OR email LIKE CONCAT('%', #{keyword}, '%')
+                     <if test="emailHash != null and emailHash != ''">
+                         OR email_hash = #{emailHash}
+                     </if>
                      OR nickname LIKE CONCAT('%', #{keyword}, '%'))
             </if>
             <if test="status != null and status != ''">
@@ -53,6 +57,7 @@ public interface AdminMapper {
     List<AdminUser> findUsers(
             @Param("keyword") String keyword,
             @Param("status") String status,
+            @Param("emailHash") String emailHash,
             @Param("limit") int limit,
             @Param("offset") int offset);
 
@@ -61,6 +66,7 @@ public interface AdminMapper {
      *
      * @param keyword 关键字，可为空
      * @param status 状态过滤，可为空
+     * @param emailHash 邮箱等值查找指纹（加密开启时由关键字计算），可为空
      * @return 总条数
      */
     @Select("""
@@ -71,6 +77,9 @@ public interface AdminMapper {
             <if test="keyword != null and keyword != ''">
                 AND (username LIKE CONCAT('%', #{keyword}, '%')
                      OR email LIKE CONCAT('%', #{keyword}, '%')
+                     <if test="emailHash != null and emailHash != ''">
+                         OR email_hash = #{emailHash}
+                     </if>
                      OR nickname LIKE CONCAT('%', #{keyword}, '%'))
             </if>
             <if test="status != null and status != ''">
@@ -78,7 +87,10 @@ public interface AdminMapper {
             </if>
             </script>
             """)
-    long countUsers(@Param("keyword") String keyword, @Param("status") String status);
+    long countUsers(
+            @Param("keyword") String keyword,
+            @Param("status") String status,
+            @Param("emailHash") String emailHash);
 
     /**
      * 按主键查询用户。

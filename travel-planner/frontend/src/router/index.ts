@@ -113,13 +113,11 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, permission: 'knowledge.node.read' }
   },
   {
-    // 旧检索图鉴已下线为首页「漫游中国」地图探索；保留地址兼容旧链接与收藏。
+    // 目的地检索：搜索全国 5A 级景区库（关键词 / 城市 / 拼音联想）
     path: '/search',
     name: 'search',
-    redirect: (to) => ({
-      path: '/',
-      query: { ...to.query, section: 'map' }
-    })
+    component: () => import('@/views/SearchView.vue'),
+    meta: { requiresAuth: true, module: 'trip', permission: 'tool.attraction' }
   },
   {
     path: '/403',

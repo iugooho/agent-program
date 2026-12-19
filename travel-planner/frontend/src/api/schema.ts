@@ -1941,6 +1941,7 @@ export interface SearchRequest {
   size?: number
   mode?: string
   category?: string
+  cursor?: string
 }
 
 export interface SearchResult {
@@ -1952,6 +1953,7 @@ export interface SearchResult {
   correctedFrom?: string
   correctedTo?: string
   semantic?: boolean
+  nextCursor?: string
 }
 
 export interface SearchStatus {

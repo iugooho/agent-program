@@ -1,5 +1,6 @@
 package com.travelagent.travelplanner.rbac.infrastructure.persistence;
 
+import com.travelagent.travelplanner.common.security.SensitiveFieldCipher;
 import com.travelagent.travelplanner.rbac.domain.EffectiveAuthorization;
 import com.travelagent.travelplanner.rbac.domain.RbacAuditLog;
 import com.travelagent.travelplanner.rbac.domain.RbacDepartment;
@@ -14,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Repository;
 
 /** 基于 MyBatis 的 RBAC 仓储。 */
@@ -21,6 +23,7 @@ import org.springframework.stereotype.Repository;
 public class MyBatisRbacRepository implements RbacRepository {
 
     private final RbacMapper mapper;
+    private final SensitiveFieldCipher cipher;
 
     /**
      * 创建 RBAC 仓储。
@@ -28,7 +31,19 @@ public class MyBatisRbacRepository implements RbacRepository {
      * @param mapper RBAC Mapper
      */
     public MyBatisRbacRepository(RbacMapper mapper) {
+        this(mapper, SensitiveFieldCipher.disabled());
+    }
+
+    /**
+     * 创建 RBAC 仓储（带敏感字段解密）。
+     *
+     * @param mapper RBAC Mapper
+     * @param cipher 敏感字段加解密器
+     */
+    @Autowired
+    public MyBatisRbacRepository(RbacMapper mapper, SensitiveFieldCipher cipher) {
         this.mapper = mapper;
+        this.cipher = cipher;
     }
 
     @Override
@@ -84,7 +99,7 @@ public class MyBatisRbacRepository implements RbacRepository {
                 .toList();
         List<RbacUser> users = mapper.findUsers().stream()
                 .map(row -> new RbacUser(
-                        row.id(), row.username(), row.nickname(), row.email(), row.status()))
+                        row.id(), row.username(), row.nickname(), cipher.decrypt(row.email()), row.status()))
                 .toList();
         List<RbacDepartment> departments = mapper.findDepartments().stream()
                 .map(row -> new RbacDepartment(

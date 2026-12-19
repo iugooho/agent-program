@@ -57,9 +57,10 @@ export default defineConfig({
         target: proxyTarget,
         changeOrigin: true,
         configure(proxy) {
-          // 浏览器 POST 会带 Origin；代理请求由 Vite 发起，不应再触发后端 CORS 校验。
+          // 浏览器 POST 会带 Origin / Referer；代理请求由 Vite 发起，不应再触发后端 CORS 与来源校验。
           proxy.on('proxyReq', (proxyRequest) => {
             proxyRequest.removeHeader('origin')
+            proxyRequest.removeHeader('referer')
           })
         }
       },

@@ -8,6 +8,8 @@ import com.travelagent.travelplanner.chat.domain.ChatMessageRepository;
 import com.travelagent.travelplanner.chat.domain.MessageRole;
 import com.travelagent.travelplanner.chat.domain.MessageStatus;
 import com.travelagent.travelplanner.chat.domain.MessageType;
+import com.travelagent.travelplanner.common.error.BusinessException;
+import com.travelagent.travelplanner.common.error.ErrorCode;
 import com.travelagent.travelplanner.rbac.application.AuditTrail;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -229,6 +231,21 @@ public class PlanningSessionService {
     }
 
     /**
+     * 校验 tripId 归属当前用户，用于 run 级接口的横向越权防护。
+     *
+     * <p>run 由某个 tripId 创建，而 tripId 通过 planning_session 归属用户；
+     * 对 run 的补参、取消、状态、成稿、知识命中、改稿与事件流操作都先做这一步。</p>
+     *
+     * @param userId 当前用户主键
+     * @param tripId 行程标识
+     */
+    public void requireOwnership(long userId, String tripId) {
+        if (mapper.findByTrip(userId, tripId) == null) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND);
+        }
+    }
+
+    /**
      * 删除一个规划会话。
      *
      * @param userId 用户主键
@@ -321,4 +338,3 @@ public class PlanningSessionService {
             java.time.LocalDateTime createTime) {
     }
 }
-

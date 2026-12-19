@@ -3,6 +3,7 @@ package com.travelagent.travelplanner.tool.infrastructure.search.jdbc;
 import com.travelagent.travelplanner.tool.application.SearchHit;
 import com.travelagent.travelplanner.tool.application.SearchQuery;
 import com.travelagent.travelplanner.tool.application.SearchResult;
+import com.travelagent.travelplanner.tool.application.SemanticIntentExpander;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.datasource.DelegatingDataSource;
@@ -148,6 +149,70 @@ class JdbcTravelSearchFacadeSqlTest {
         assertThat(highlights.get("summary").get(0)).contains("<em>青海</em>");
     }
 
+    @Test
+    @DisplayName("语义检索：关键词零命中时按意图词扩展召回并标记 semantic")
+    void semanticSearchExpandsIntentWhenKeywordMisses() {
+        Recorder recorder = new Recorder();
+        recorder.semanticRows = List.of(
+                row(201L, "黄山风景区", "黄山市", "黄山区", "安徽省", "hsfjq", "安徽省 黄山市"));
+
+        SearchResult result = facade(recorder).semanticSearch(
+                new SearchQuery("爬山", "黄山市", List.of(), null, null, 1, 10, SearchQuery.MODE_SEMANTIC));
+
+        assertThat(result.semantic()).isTrue();
+        assertThat(result.total()).isEqualTo(1);
+        assertThat(result.hits()).extracting(SearchHit::title).containsExactly("黄山风景区");
+        // 高亮用命中的扩展词（山）标，而不是原始口语词
+        assertThat(result.hits().get(0).highlights().get("name").get(0)).contains("<em>山</em>");
+
+        Capture semantic = recorder.captures.stream()
+                .filter(c -> c.sql.contains("SELECT id, name, city") && c.sql.contains("AND (name LIKE ?"))
+                .findFirst()
+                .orElseThrow(() -> new AssertionError("没有捕获到语义扩展 SQL"));
+        assertThat(semantic.sql).contains("ORDER BY ((CASE WHEN name LIKE ? THEN 3 ELSE 0 END)");
+        assertThat(semantic.params).hasSize(countPlaceholders(semantic.sql));
+        int terms = SemanticIntentExpander.expand("爬山").size();
+        // WHERE：扩展词 2×N + 城市 2；ORDER BY：扩展词 2×N；分页 2
+        assertThat(semantic.params).hasSize(terms * 2 + 2 + terms * 2 + 2);
+        assertThat(semantic.params.subList(terms * 2, terms * 2 + 2)).containsExactly("黄山市", "黄山市");
+        assertThat(semantic.params.get(semantic.params.size() - 2)).isEqualTo(10);
+        assertThat(semantic.params.get(semantic.params.size() - 1)).isEqualTo(0);
+    }
+
+    @Test
+    @DisplayName("语义检索：关键词本身有命中时不做扩展，只标记 semantic")
+    void semanticSearchKeepsLexicalHits() {
+        Recorder recorder = new Recorder();
+        recorder.rows = List.of(
+                row(103L, "西湖风景区", "杭州", "西湖区", "浙江省", "xhfjq", "西湖风景区"));
+
+        SearchResult result = facade(recorder).semanticSearch(
+                new SearchQuery("西湖", null, List.of(), null, null, 1, 10, SearchQuery.MODE_SEMANTIC));
+
+        assertThat(result.semantic()).isTrue();
+        assertThat(result.hits()).hasSize(1);
+        assertThat(recorder.captures).noneMatch(c -> c.sql.contains("AND (name LIKE ?"));
+    }
+
+    @Test
+    @DisplayName("语义检索：不是意图词且零命中时不拼扩展条件，返回空结果")
+    void semanticSearchWithoutIntentStaysEmpty() {
+        Recorder recorder = new Recorder();
+
+        SearchResult result = facade(recorder).semanticSearch(
+                new SearchQuery("嗯没事", null, List.of(), null, null, 1, 10, SearchQuery.MODE_SEMANTIC));
+
+        assertThat(result.semantic()).isTrue();
+        assertThat(result.hits()).isEmpty();
+        assertThat(recorder.captures).noneMatch(c -> c.sql.contains("AND (name LIKE ?"));
+    }
+
+    @Test
+    @DisplayName("语义检索在当前 MySQL 实现上标记为可用")
+    void semanticAvailableIsTrue() {
+        assertThat(facade(new Recorder()).semanticAvailable()).isTrue();
+    }
+
     private JdbcTravelSearchFacade facade(Recorder recorder) {
         return new JdbcTravelSearchFacade(new TourismSearchProperties(TABLE, null), recorder.dataSource());
     }
@@ -190,6 +255,12 @@ class JdbcTravelSearchFacadeSqlTest {
     private static final class Recorder {
         private final List<Capture> captures = new ArrayList<>();
         private List<Map<String, Object>> rows = List.of();
+        /** 语义扩展 SQL（{@code AND (name LIKE ?}）单独返回的行，默认空。 */
+        private List<Map<String, Object>> semanticRows = List.of();
+
+        private List<Map<String, Object>> rowsFor(String sql) {
+            return sql.contains("AND (name LIKE ?") ? semanticRows : rows;
+        }
 
         private Capture searchCapture() {
             return captures.stream()
@@ -238,18 +309,18 @@ class JdbcTravelSearchFacadeSqlTest {
                                     return null;
                                 }
                                 if ("executeQuery".equals(name)) {
-                                    return counting ? countResultSet() : rowResultSet();
+                                    return counting ? countResultSet(sql) : rowResultSet(sql);
                                 }
                                 return defaultValue(method.getReturnType());
                             });
                 }
 
-                private ResultSet countResultSet() {
-                    return resultSet(List.of(Map.of("c", (Object) (long) rows.size())), List.of("c"));
+                private ResultSet countResultSet(String sql) {
+                    return resultSet(List.of(Map.of("c", (Object) (long) rowsFor(sql).size())), List.of("c"));
                 }
 
-                private ResultSet rowResultSet() {
-                    return resultSet(rows, COLUMNS);
+                private ResultSet rowResultSet(String sql) {
+                    return resultSet(rowsFor(sql), COLUMNS);
                 }
 
                 private ResultSet resultSet(List<Map<String, Object>> data, List<String> columns) {

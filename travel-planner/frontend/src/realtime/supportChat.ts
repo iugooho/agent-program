@@ -1,4 +1,4 @@
-import { Client, type IMessage } from '@stomp/stompjs'
+import { Client, ReconnectionTimeMode, type IMessage } from '@stomp/stompjs'
 
 import { getAccessToken } from '@/auth/tokenStorage'
 import { wsBrokerUrl } from '@/realtime/broker'
@@ -6,6 +6,12 @@ import type { SupportConversationView, SupportMessageView } from '@/api/support'
 
 /** 发送目的地，与后端 SupportMessageEndpoint 的 @MessageMapping 一致。 */
 export const SUPPORT_SEND_DESTINATION = '/app/support.send'
+
+/** 首次重连等待；后续每次翻倍，直到 {@link SUPPORT_MAX_RECONNECT_DELAY_MS}。 */
+export const SUPPORT_RECONNECT_DELAY_MS = 3000
+
+/** 指数退避的上限，避免长时间断网时无限拉长重试间隔。 */
+export const SUPPORT_MAX_RECONNECT_DELAY_MS = 60000
 
 /** 管理员收所有会话的推送。 */
 export const SUPPORT_ADMIN_TOPIC = '/topic/support/admin'
@@ -66,7 +72,11 @@ export interface SupportChatClient {
  * <p>复用和大屏同一套 `wsBrokerUrl`：token 放 query，后端握手时校验并往 session 写
  * `wsUserId` / `wsUserRole`，所以订阅与发送都不需要在业务参数里带身份。</p>
  *
- * <p>断线 3 秒自动重连；重连成功后后端不会补发历史，调用方需按 `afterId` 拉一次增量。</p>
+ * <p>断线后按指数退避自动重连（3s 起、逐次翻倍、封顶 60s）；重连成功后后端不会补发历史，
+ * 调用方需按 `afterId` 拉一次增量。</p>
+ *
+ * <p>连接用原生 WebSocket，握手被网关/代理以 HTTP 200 之类非 101 响应挡住时浏览器只抛
+ * `onWebSocketError`，这里立刻落回离线，界面据此禁用发送。</p>
  */
 export function createSupportChatClient(options: SupportChatClientOptions): SupportChatClient {
   const token = getAccessToken()
@@ -82,7 +92,9 @@ export function createSupportChatClient(options: SupportChatClientOptions): Supp
 
   const client = new Client({
     brokerURL: wsBrokerUrl(token),
-    reconnectDelay: 3000,
+    reconnectDelay: SUPPORT_RECONNECT_DELAY_MS,
+    reconnectTimeMode: ReconnectionTimeMode.EXPONENTIAL,
+    maxReconnectDelay: SUPPORT_MAX_RECONNECT_DELAY_MS,
     beforeConnect: () => {
       const latest = getAccessToken()
       if (latest) {
@@ -127,6 +139,12 @@ export function createSupportChatClient(options: SupportChatClientOptions): Supp
     onStompError: (frame) => {
       // 后端把业务异常包成 ERROR 帧，message 头里是给人看的文案
       options.onError?.(frame.headers['message'] || '消息发送失败')
+    },
+    onWebSocketError: () => {
+      // 握手没升级成功（例如代理把 /ws 当成普通请求回了 200）时浏览器只抛 error，
+      // 这里立刻落回离线，避免界面还停在“已连接”却发不出消息。
+      connected = false
+      options.onStatus?.(false)
     },
     onWebSocketClose: () => {
       connected = false

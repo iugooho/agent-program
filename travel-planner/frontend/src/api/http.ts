@@ -57,10 +57,54 @@ export async function authorizedFetch(
   }
 }
 
-http.interceptors.request.use((config) => {
+const MUTATING_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE']
+
+function toHex(buffer: ArrayBuffer): string {
+  return Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, '0')).join('')
+}
+
+/**
+ * 计算 JSON 请求体的 SHA-256 摘要（十六进制小写），用于 X-Content-SHA256 头。
+ * 普通对象按 axios 默认序列化（JSON.stringify）计算；字符串按原字节计算；
+ * FormData、Blob、ArrayBuffer 等二进制请求体不摘要。
+ * 浏览器需要安全上下文（https 或 localhost）才提供 crypto.subtle，缺失时交由后端决定是否放行。
+ */
+export async function computeContentDigest(data: unknown): Promise<string | null> {
+  if (data === undefined || data === null) {
+    return null
+  }
+  if (typeof data === 'string') {
+    if (typeof crypto === 'undefined' || !crypto.subtle) {
+      return null
+    }
+    return toHex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(data)))
+  }
+  if (
+    typeof data !== 'object' ||
+    (typeof FormData !== 'undefined' && data instanceof FormData) ||
+    (typeof Blob !== 'undefined' && data instanceof Blob) ||
+    data instanceof ArrayBuffer ||
+    ArrayBuffer.isView(data)
+  ) {
+    return null
+  }
+  if (typeof crypto === 'undefined' || !crypto.subtle) {
+    return null
+  }
+  const bytes = new TextEncoder().encode(JSON.stringify(data))
+  return toHex(await crypto.subtle.digest('SHA-256', bytes))
+}
+
+http.interceptors.request.use(async (config) => {
   const token = getAccessToken()
   if (token) {
     config.headers.set('Authorization', `Bearer ${token}`)
+  }
+  if (MUTATING_METHODS.includes((config.method ?? 'get').toUpperCase())) {
+    const digest = await computeContentDigest(config.data)
+    if (digest) {
+      config.headers.set('X-Content-SHA256', digest)
+    }
   }
   return config
 })
@@ -105,9 +149,12 @@ async function requestRefreshToken(): Promise<string> {
   if (!refreshToken) {
     throw new Error('登录状态已失效')
   }
+  const body = { refreshToken }
+  const digest = await computeContentDigest(body)
   const refreshed = await axios.post<ApiResponseAuthTokenResponse>(
     `${API_BASE_URL}/v1/auth/refresh`,
-    { refreshToken }
+    body,
+    digest ? { headers: { 'X-Content-SHA256': digest } } : undefined
   )
   if (refreshed.data.code !== 0) {
     throw new Error(refreshed.data.message)

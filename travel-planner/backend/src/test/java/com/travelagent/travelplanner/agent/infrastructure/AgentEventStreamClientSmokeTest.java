@@ -39,7 +39,7 @@ class AgentEventStreamClientSmokeTest {
         String runId = startRun(properties);
 
         List<String> frames = new ArrayList<>();
-        AgentEventStreamClient client = new AgentEventStreamClient(properties);
+        AgentEventStreamClient client = new AgentEventStreamClient(properties, true);
         try (AgentEventStreamClient.SseSource source = client.open(runId)) {
             String data;
             while ((data = source.nextData()) != null) {

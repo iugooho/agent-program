@@ -30,6 +30,7 @@ public interface UserAccountMapper {
      * 按邮箱查询。
      *
      * @param email 登录邮箱
+     * @param emailHash 邮箱查找指纹
      * @return 用户行，不存在时返回 null
      */
     @Select("""
@@ -37,10 +38,12 @@ public interface UserAccountMapper {
                    nickname, phone, avatar_url AS avatarUrl, bio,
                    create_time AS createTime, last_login_time AS lastLoginTime
             FROM users
-            WHERE email = #{email}
+            WHERE email = #{email} OR email_hash = #{emailHash}
             LIMIT 1
             """)
-    UserAccountRow findByEmail(@Param("email") String email);
+    UserAccountRow findByEmail(
+            @Param("email") String email,
+            @Param("emailHash") String emailHash);
 
     /**
      * 按主键查询。
@@ -64,6 +67,7 @@ public interface UserAccountMapper {
      * @param id 用户主键
      * @param username 登录账号
      * @param email 登录邮箱
+     * @param emailHash 邮箱查找指纹
      * @param passwordHash 密码哈希
      * @param nickname 昵称
      * @param phone 联系电话
@@ -74,6 +78,7 @@ public interface UserAccountMapper {
             UPDATE users
             SET username = #{username},
                 email = #{email},
+                email_hash = #{emailHash},
                 password_hash = #{passwordHash},
                 nickname = #{nickname},
                 phone = #{phone},
@@ -85,6 +90,7 @@ public interface UserAccountMapper {
             @Param("id") long id,
             @Param("username") String username,
             @Param("email") String email,
+            @Param("emailHash") String emailHash,
             @Param("passwordHash") String passwordHash,
             @Param("nickname") String nickname,
             @Param("phone") String phone,
@@ -113,6 +119,7 @@ public interface UserAccountMapper {
      * @param id 用户主键
      * @param username 脱敏账号
      * @param email 脱敏邮箱
+     * @param emailHash 脱敏邮箱查找指纹
      * @param passwordHash 随机失效密码哈希
      * @return 更新行数
      */
@@ -120,6 +127,7 @@ public interface UserAccountMapper {
             UPDATE users
             SET username = #{username},
                 email = #{email},
+                email_hash = #{emailHash},
                 password_hash = #{passwordHash},
                 status = 'DELETED',
                 nickname = NULL,
@@ -133,6 +141,7 @@ public interface UserAccountMapper {
             @Param("id") long id,
             @Param("username") String username,
             @Param("email") String email,
+            @Param("emailHash") String emailHash,
             @Param("passwordHash") String passwordHash);
 
     /**
@@ -149,17 +158,19 @@ public interface UserAccountMapper {
      *
      * @param username 登录账号
      * @param email 登录邮箱
+     * @param emailHash 邮箱查找指纹
      * @param passwordHash 密码哈希
      * @param nickname 昵称
      * @return 插入行数
      */
     @Insert("""
-            INSERT INTO users (username, email, password_hash, status, nickname)
-            VALUES (#{username}, #{email}, #{passwordHash}, 'ACTIVE', #{nickname})
+            INSERT INTO users (username, email, email_hash, password_hash, status, nickname)
+            VALUES (#{username}, #{email}, #{emailHash}, #{passwordHash}, 'ACTIVE', #{nickname})
             """)
     int insertUser(
             @Param("username") String username,
             @Param("email") String email,
+            @Param("emailHash") String emailHash,
             @Param("passwordHash") String passwordHash,
             @Param("nickname") String nickname);
 
@@ -202,17 +213,19 @@ public interface UserAccountMapper {
      *
      * @param username 登录账号
      * @param email 登录邮箱
+     * @param emailHash 邮箱查找指纹
      * @param passwordHash 密码哈希
      * @param nickname 昵称
      * @return 插入行数
      */
     @Insert("""
-            INSERT INTO users (username, email, password_hash, status, nickname)
-            VALUES (#{username}, #{email}, #{passwordHash}, 'ACTIVE', #{nickname})
+            INSERT INTO users (username, email, email_hash, password_hash, status, nickname)
+            VALUES (#{username}, #{email}, #{emailHash}, #{passwordHash}, 'ACTIVE', #{nickname})
             """)
     int insertLocalUser(
             @Param("username") String username,
             @Param("email") String email,
+            @Param("emailHash") String emailHash,
             @Param("passwordHash") String passwordHash,
             @Param("nickname") String nickname);
 
@@ -221,17 +234,19 @@ public interface UserAccountMapper {
      *
      * @param username 登录账号
      * @param email 登录邮箱
+     * @param emailHash 邮箱查找指纹
      * @param passwordHash 密码哈希
      * @param nickname 昵称
      * @return 插入行数
      */
     @Insert("""
-            INSERT INTO users (username, email, password_hash, status, nickname)
-            VALUES (#{username}, #{email}, #{passwordHash}, 'ACTIVE', #{nickname})
+            INSERT INTO users (username, email, email_hash, password_hash, status, nickname)
+            VALUES (#{username}, #{email}, #{emailHash}, #{passwordHash}, 'ACTIVE', #{nickname})
             """)
     int insertLocalAdmin(
             @Param("username") String username,
             @Param("email") String email,
+            @Param("emailHash") String emailHash,
             @Param("passwordHash") String passwordHash,
             @Param("nickname") String nickname);
 }

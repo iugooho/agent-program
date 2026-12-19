@@ -1,0 +1,16 @@
+dataSourceKey: defaultDS
+outerAdapterKey: es7
+destination: travel
+groupId: g1
+esMapping:
+  _index: travel_attractions
+  _id: id
+  upsert: true
+  sql: "SELECT a.id, a.name, a.city, a.address, a.category, a.play_duration AS playDuration,
+               a.ticket, a.open_info AS openInfo, a.reservation_required AS reservationRequired,
+               a.reservation_note AS reservationNote, a.closed_notice AS closedNotice,
+               a.tags, a.tags AS tagsFlat, a.latitude, a.longitude, a.source_id AS sourceId, a.source_name AS sourceName,
+               DATE_FORMAT(a.create_time, '%Y-%m-%dT%H:%i:%s') AS createTime,
+               DATE_FORMAT(a.update_time, '%Y-%m-%dT%H:%i:%s') AS updateTime
+        FROM attractions a"
+  commitBatch: 100

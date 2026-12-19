@@ -1,0 +1,2 @@
+﻿org.springframework.context.ApplicationContextInitializer=\
+com.travelagent.travelplanner.common.security.EncryptedConfigInitializer

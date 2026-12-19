@@ -48,6 +48,10 @@ spring:
       thread-name-prefix: stats-sched-
 
 app:
+  config:
+    # 加密主密钥（≥32 字符）：解密 ENC(...) 配置项、加密数据库敏感字段共用。
+    # 生产环境必须通过环境变量 APP_CONFIG_MASTER_KEY 提供，不要写进仓库。
+    master-key: ${APP_CONFIG_MASTER_KEY:}
   logging:
     retention:
       # 默认关闭，生产确认保留周期后再开启；避免开发误删审计数据。
@@ -217,6 +221,9 @@ app:
     # 接到正式域名后可收紧成具体地址，多个用英文逗号分隔。
     allowed-origins: ${APP_WS_ALLOWED_ORIGINS:*}
   security:
+    field-encryption:
+      # 数据库敏感字段（users.email / users.phone）加密；打开后需同时配置 app.config.master-key
+      enabled: ${APP_FIELD_ENCRYPTION_ENABLED:false}
     idempotency:
       enabled: ${APP_IDEMPOTENCY_ENABLED:true}
       ttl: ${APP_IDEMPOTENCY_TTL:24h}
@@ -226,6 +233,21 @@ app:
       secret: ${APP_REPLAY_SECRET:}
       clock-skew: ${APP_REPLAY_CLOCK_SKEW:5m}
       nonce-ttl: ${APP_REPLAY_NONCE_TTL:10m}
+    transport-integrity:
+      # 请求体完整性校验（X-Content-SHA256）；前端 http.ts 会自动为 JSON 写请求带上摘要头。
+      # 默认关闭：开启后未带摘要头的外部客户端写请求会被拒绝，需与调用方同步上线。
+      enabled: ${APP_TRANSPORT_INTEGRITY_ENABLED:false}
+      required: ${APP_TRANSPORT_INTEGRITY_REQUIRED:true}
+      # 请求体大小上限（字节，默认 2 MiB）：超过直接拒绝（413 / 1019），避免读体校验摘要时被超大请求拖垮
+      max-body-bytes: ${APP_TRANSPORT_INTEGRITY_MAX_BODY_BYTES:2097152}
+    csrf:
+      # 写请求来源校验（Origin/Referer 必须同源或命中 CORS 白名单）。
+      origin-check-enabled: ${APP_CSRF_ORIGIN_CHECK_ENABLED:true}
+    outbound:
+      # 出站地址 SSRF 策略（OutboundUrlPolicy）：是否允许回环地址。本地自建的
+      # ES(9200) / embedding(8101) / agent-service(18100) 都走 127.0.0.1，local 档打开；
+      # 生产环境保持 false，防止配置被篡改成内网地址后任意打点。
+      allow-loopback: ${APP_OUTBOUND_ALLOW_LOOPBACK:false}
 
 management:
   endpoints:

@@ -174,14 +174,24 @@ public class AdminAuditLogController {
         return out.toByteArray();
     }
 
-    private static String csv(Object value) {
+    static String csv(Object value) {
         if (value == null) {
             return "";
         }
         String text = String.valueOf(value);
+        // 防 CSV 公式注入：以 =、+、-、@、Tab、回车开头的单元格会被 Excel/Sheets 当公式执行，
+        // 统一在前面加单引号降级为纯文本。
+        if (!text.isEmpty() && isFormulaTrigger(text.charAt(0))) {
+            text = "'" + text;
+        }
         if (text.contains(",") || text.contains("\"") || text.contains("\n") || text.contains("\r")) {
             return '"' + text.replace("\"", "\"\"") + '"';
         }
         return text;
+    }
+
+    private static boolean isFormulaTrigger(char first) {
+        return first == '=' || first == '+' || first == '-' || first == '@'
+                || first == '\t' || first == '\r';
     }
 }

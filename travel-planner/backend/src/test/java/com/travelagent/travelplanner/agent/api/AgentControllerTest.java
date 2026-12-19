@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -24,17 +25,24 @@ import com.travelagent.travelplanner.agent.api.dto.ResumeAgentRunRequest;
 import com.travelagent.travelplanner.agent.application.AgentRunEventService;
 import com.travelagent.travelplanner.agent.application.AgentRunService;
 import com.travelagent.travelplanner.agent.application.PlanningSessionService;
+import com.travelagent.travelplanner.auth.infrastructure.security.AuthenticatedUser;
+import com.travelagent.travelplanner.common.error.BusinessException;
+import com.travelagent.travelplanner.common.error.ErrorCode;
 import com.travelagent.travelplanner.stats.application.StatsEventRecorder;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.AfterEach;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.http.MediaType;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import com.travelagent.travelplanner.support.WebMvcSecurityTestSupport;
@@ -59,6 +67,11 @@ class AgentControllerTest extends WebMvcSecurityTestSupport {
 
     @MockitoBean
     private StatsEventRecorder statsEventRecorder;
+
+    @AfterEach
+    void clearSecurity() {
+        SecurityContextHolder.clearContext();
+    }
 
     @Test
     @DisplayName("generate 返回 202 与 runId，并开始跟踪事件流")
@@ -87,7 +100,7 @@ class AgentControllerTest extends WebMvcSecurityTestSupport {
         // SseEmitter 是异步返回，MockMvc 里只能断言"请求进入了异步阶段"，
         // 内容类型要等容器真正写出首帧才定
         mockMvc.perform(get("/api/v1/trips/trip-1/runs/run-1/events").param("lastSeq", "42")
-                        .accept(MediaType.TEXT_EVENT_STREAM))
+                        .accept(MediaType.TEXT_EVENT_STREAM).with(authentication()))
                 .andExpect(status().isOk())
                 .andExpect(request().asyncStarted());
 
@@ -112,7 +125,8 @@ class AgentControllerTest extends WebMvcSecurityTestSupport {
 
         mockMvc.perform(post("/api/v1/trips/trip-1/runs/run-1/resume")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"answers\":[{\"field\":\"days\",\"value\":\"4\"}]}"))
+                        .content("{\"answers\":[{\"field\":\"days\",\"value\":\"4\"}]}")
+                        .with(authentication()))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.data.runId").value("run-1"));
 
@@ -129,7 +143,7 @@ class AgentControllerTest extends WebMvcSecurityTestSupport {
         when(agentRunService.itinerary(eq("trip-1"), eq("run-1"), anyLong()))
                 .thenReturn(new AgentItineraryResponse("run-1", "running", null, "", 0));
 
-        mockMvc.perform(get("/api/v1/trips/trip-1/runs/run-1/itinerary"))
+        mockMvc.perform(get("/api/v1/trips/trip-1/runs/run-1/itinerary").with(authentication()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.code").value(0))
                 .andExpect(jsonPath("$.data.status").value("running"))
@@ -146,10 +160,33 @@ class AgentControllerTest extends WebMvcSecurityTestSupport {
         when(agentRunService.itinerary(eq("trip-1"), eq("run-1"), anyLong()))
                 .thenReturn(new AgentItineraryResponse("run-1", "completed", itinerary, "", 0));
 
-        mockMvc.perform(get("/api/v1/trips/trip-1/runs/run-1/itinerary"))
+        mockMvc.perform(get("/api/v1/trips/trip-1/runs/run-1/itinerary").with(authentication()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.status").value("completed"))
                 .andExpect(jsonPath("$.data.itinerary.title").value("西安 4 日"))
                 .andExpect(jsonPath("$.data.itinerary.days[0].label").value("抵达"));
+    }
+
+    @Test
+    @DisplayName("run 级接口对不属于当前用户的 tripId 返回 404，不触达智能体")
+    void runEndpointRejectsForeignTrip() throws Exception {
+        doThrow(new BusinessException(ErrorCode.RESOURCE_NOT_FOUND))
+                .when(planningSessionService).requireOwnership(eq(7L), eq("trip-foreign"));
+
+        mockMvc.perform(get("/api/v1/trips/trip-foreign/runs/run-1/itinerary").with(authentication()))
+                .andExpect(status().isNotFound());
+
+        verify(agentRunService, org.mockito.Mockito.never())
+                .itinerary(eq("trip-foreign"), eq("run-1"), anyLong());
+    }
+
+    private RequestPostProcessor authentication() {
+        AuthenticatedUser user = new AuthenticatedUser(7, "demo", "USER", "session", List.of("USER"),
+                List.of("trip.create", "trip.read", "trip.delete"));
+        return request -> {
+            SecurityContextHolder.getContext().setAuthentication(
+                    new UsernamePasswordAuthenticationToken(user, null, List.of()));
+            return request;
+        };
     }
 }

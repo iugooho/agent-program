@@ -20,6 +20,7 @@ public interface AdminPortraitMapper {
      *
      * @param keyword 账号 / 昵称 / 邮箱关键字，可为空
      * @param since 近 7 天统计的起点
+     * @param emailHash 邮箱等值查找指纹（加密开启时由关键字计算），可为空
      * @param limit 条数
      * @param offset 偏移
      * @return 用户行，按累计行为数倒序
@@ -39,6 +40,9 @@ public interface AdminPortraitMapper {
             <if test="keyword != null and keyword != ''">
                 AND (u.username LIKE CONCAT('%', #{keyword}, '%')
                      OR u.nickname LIKE CONCAT('%', #{keyword}, '%')
+                     <if test="emailHash != null and emailHash != ''">
+                         OR u.email_hash = #{emailHash}
+                     </if>
                      OR u.email LIKE CONCAT('%', #{keyword}, '%'))
             </if>
             ORDER BY eventCount DESC, u.id ASC
@@ -48,6 +52,7 @@ public interface AdminPortraitMapper {
     List<PortraitUserRow> pageUsers(
             @Param("keyword") String keyword,
             @Param("since") LocalDateTime since,
+            @Param("emailHash") String emailHash,
             @Param("limit") int limit,
             @Param("offset") int offset);
 
@@ -55,6 +60,7 @@ public interface AdminPortraitMapper {
      * 统计用户总数。
      *
      * @param keyword 关键字，可为空
+     * @param emailHash 邮箱等值查找指纹（加密开启时由关键字计算），可为空
      * @return 总数
      */
     @Select("""
@@ -65,11 +71,14 @@ public interface AdminPortraitMapper {
             <if test="keyword != null and keyword != ''">
                 AND (u.username LIKE CONCAT('%', #{keyword}, '%')
                      OR u.nickname LIKE CONCAT('%', #{keyword}, '%')
+                     <if test="emailHash != null and emailHash != ''">
+                         OR u.email_hash = #{emailHash}
+                     </if>
                      OR u.email LIKE CONCAT('%', #{keyword}, '%'))
             </if>
             </script>
             """)
-    long countUsers(@Param("keyword") String keyword);
+    long countUsers(@Param("keyword") String keyword, @Param("emailHash") String emailHash);
 
     /**
      * 按主键查一个用户的画像基础信息。

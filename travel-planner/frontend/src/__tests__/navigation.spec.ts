@@ -34,7 +34,8 @@ const USER_PERMISSIONS = [
   'trip.read',
   'trip.delete',
   'chat.use',
-  'chat.delete'
+  'chat.delete',
+  'tool.attraction'
 ]
 
 /** 管理员的权限：再加后台入口、后台各功能细码与权限管理。 */
@@ -70,7 +71,7 @@ describe('导航按权限与身份隐藏', () => {
       (item) => item.label
     )
     expect(labels).toContain('行程规划')
-    expect(labels).not.toContain('景点检索')
+    expect(labels).toContain('景点检索')
     expect(labels).toContain('首页')
     expect(labels).toContain('个人中心')
     expect(labels).not.toContain('用户画像')
@@ -91,12 +92,13 @@ describe('导航按权限与身份隐藏', () => {
     expect(labels).not.toContain('智能规划')
   })
 
-  it('管理员既看后台入口，也能用首页、行程规划与我的行程', () => {
+  it('管理员既看后台入口，也能用首页、景点检索、行程规划与我的行程', () => {
     const labels = visibleNavigation(NAVIGATION_ITEMS, guardOf(ADMIN_PERMISSIONS)).map(
       (item) => item.label
     )
     expect(labels).toEqual([
       '首页',
+      '景点检索',
       '行程规划',
       '我的行程',
       '个人中心',
@@ -111,11 +113,11 @@ describe('导航按权限与身份隐藏', () => {
     ])
   })
 
-  it('景点检索旧地址仍然只给前台账号', () => {
-    // 检索已并入首页，旧地址只做跳转；这条身份闸门保留，避免两套入口并存
+  it('管理员同样看得到景点检索入口', () => {
+    // 后台账号（含 tool.attraction 与 trip 模块权限）也要能查景区库
     const codes = [...ADMIN_PERMISSIONS, 'catalog.trip', 'tool.attraction', 'trip.read']
     const labels = visibleNavigation(NAVIGATION_ITEMS, guardOf(codes)).map((item) => item.label)
-    expect(labels).not.toContain('景点检索')
+    expect(labels).toContain('景点检索')
   })
 
   it('只有后台入口、没有图谱权限时知识库入口隐藏', () => {

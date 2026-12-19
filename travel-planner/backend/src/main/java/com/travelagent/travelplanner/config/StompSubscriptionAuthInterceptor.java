@@ -20,6 +20,10 @@ import org.springframework.stereotype.Component;
  * <p>握手拦截器只能证明「你是某个登录用户」，这一层再判断「你能不能看这个主题」。
  * 大屏在 REST 侧要求 ADMIN / SUPER_ADMIN 加 {@code admin.console.access}，推送不应该比接口更宽松。
  * 普通用户订阅被拒时，Spring 会给客户端回一帧 ERROR，前端退回轮询。</p>
+ *
+ * <p>另外，SimpleBroker 会把客户端直接 SEND 到 {@code /topic/**} 的帧原样广播给所有订阅者
+ * （它不区分消息是服务端发的还是客户端发的）。这里只放行客户端发往应用前缀 {@code /app/}
+ * 的消息，其余 SEND 一律拒绝，防止任何已登录用户伪造客服工作台 / 统计大屏的推送。</p>
  */
 @Component
 public class StompSubscriptionAuthInterceptor implements ChannelInterceptor {
@@ -38,6 +42,9 @@ public class StompSubscriptionAuthInterceptor implements ChannelInterceptor {
     /** 允许订阅后台主题的角色。 */
     private static final Set<String> ADMIN_ROLES = Set.of("ADMIN", "SUPER_ADMIN");
 
+    /** 客户端允许发送的应用前缀：只有走 @MessageMapping 的消息才能由客户端发起。 */
+    private static final String APP_DESTINATION_PREFIX = "/app/";
+
     private final boolean authEnabled;
 
     /**
@@ -51,10 +58,18 @@ public class StompSubscriptionAuthInterceptor implements ChannelInterceptor {
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
+        StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
+        if (accessor != null && accessor.getCommand() == StompCommand.SEND) {
+            String destination = accessor.getDestination();
+            if (destination == null || !destination.startsWith(APP_DESTINATION_PREFIX)) {
+                log.warn("拒绝客户端直接向代理主题发送帧：{}", destination);
+                throw new MessagingException("不允许直接向该目的地址发送消息：" + destination);
+            }
+            return message;
+        }
         if (!authEnabled) {
             return message;
         }
-        StompHeaderAccessor accessor = MessageHeaderAccessor.getAccessor(message, StompHeaderAccessor.class);
         if (accessor == null || accessor.getCommand() != StompCommand.SUBSCRIBE) {
             return message;
         }

@@ -3,9 +3,11 @@ package com.travelagent.travelplanner.agent.infrastructure;
 import java.time.Duration;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.travelagent.travelplanner.common.security.OutboundUrlPolicy;
 import com.travelagent.travelplanner.config.AgentServiceProperties;
 import com.travelagent.travelplanner.config.InternalTokenFilter;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -29,7 +31,10 @@ public class AgentServiceClientConfig {
      * @return 带超时与内部令牌头的客户端
      */
     @Bean
-    public RestClient agentServiceRestClient(AgentServiceProperties properties) {
+    public RestClient agentServiceRestClient(
+            AgentServiceProperties properties,
+            @Value("${app.security.outbound.allow-loopback:false}") boolean allowLoopback) {
+        OutboundUrlPolicy.requireSafeHttpUrl(properties.baseUrl(), allowLoopback);
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofMillis(properties.connectTimeoutMs()));
         factory.setReadTimeout(Duration.ofMillis(properties.readTimeoutMs()));

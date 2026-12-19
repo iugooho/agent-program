@@ -12,8 +12,8 @@
  * `audience` 是权限之外的第二道闸门，管的是「这个人是哪种身份」而不是「他有没有这项授权」：
  * 后台账号不该出现在只有游客才用的页面里，前台账号也不该进运营后台。
  *
- * 首页、行程规划、我的行程不标 `audience`：后台账号自己也排行程、也要看首页，
- * 这三项对两种身份同时开放，只由模块与方法权限把关。
+ * 首页、景点检索、行程规划、我的行程不标 `audience`：后台账号自己也排行程、也会查景区库，
+ * 这几项对两种身份同时开放，只由模块与方法权限把关。
  */
 export type NavigationAudience = 'user' | 'admin'
 
@@ -34,6 +34,13 @@ export interface NavigationItem {
 
 export const NAVIGATION_ITEMS: NavigationItem[] = [
   { label: '首页', to: '/' },
+  {
+    label: '景点检索',
+    to: '/search',
+    module: 'trip',
+    permission: 'tool.attraction',
+    requiresAuth: true
+  },
   {
     label: '行程规划',
     to: '/planner',

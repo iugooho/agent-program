@@ -36,6 +36,8 @@ import com.travelagent.travelplanner.rbac.application.RbacDataScopeService;
 import com.travelagent.travelplanner.rbac.domain.RbacDataScope;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
@@ -363,7 +365,10 @@ public class ItineraryApplicationService {
         if (!file.downloadable(now)) {
             throw new BusinessException(ErrorCode.EXPORT_FILE_NOT_FOUND);
         }
-        if (token != null && !token.isBlank() && !token.equals(file.downloadToken())) {
+        if (token == null || token.isBlank() || file.downloadToken() == null
+                || !MessageDigest.isEqual(
+                        token.getBytes(StandardCharsets.UTF_8),
+                        file.downloadToken().getBytes(StandardCharsets.UTF_8))) {
             throw new BusinessException(ErrorCode.EXPORT_FILE_NOT_FOUND);
         }
         byte[] content = exportFileStorage.load(file.storagePath());

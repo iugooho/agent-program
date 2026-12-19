@@ -5,6 +5,7 @@ import com.travelagent.travelplanner.tool.application.SearchFacade;
 import com.travelagent.travelplanner.tool.application.SearchHit;
 import com.travelagent.travelplanner.tool.application.SearchQuery;
 import com.travelagent.travelplanner.tool.application.SearchResult;
+import com.travelagent.travelplanner.tool.application.SemanticIntentExpander;
 import com.travelagent.travelplanner.tool.application.Suggestion;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -150,6 +151,145 @@ public class JdbcTravelSearchFacade implements SearchFacade {
             log.warn("5A 景区检索失败: {}", ex.getMessage());
             return SearchResult.empty(query.page(), query.size());
         }
+    }
+
+    @Override
+    public boolean semanticAvailable() {
+        return true;
+    }
+
+    /**
+     * 语义检索：关键词零命中时把口语意图扩展成景区名特征词再召回。
+     *
+     * <p>本实现没有向量模型，语义能力由 {@link SemanticIntentExpander} 的领域词典提供：
+     * 关键词本身有命中时原样返回，避免扩展词把精确结果冲淡；零命中时才用扩展词
+     * （山/峰/岭…）做召回，并在结果里把 {@code semantic} 标为 true。</p>
+     *
+     * @param query 检索条件
+     * @return 命中列表
+     */
+    @Override
+    public SearchResult semanticSearch(SearchQuery query) {
+        if (query == null) {
+            return SearchResult.empty(1, 10);
+        }
+        SearchResult lexical = searchAttractions(query);
+        if (lexical.total() > 0) {
+            return lexical.withSemantic(true);
+        }
+        List<String> terms = SemanticIntentExpander.expand(query.keyword());
+        if (terms.isEmpty()) {
+            return lexical.withSemantic(true);
+        }
+        return searchByTerms(normalize(query), terms);
+    }
+
+    /**
+     * 按扩展词召回。
+     *
+     * @param query 归一后的条件
+     * @param terms 扩展词
+     * @return 命中列表（{@code semantic=true}）
+     */
+    private SearchResult searchByTerms(SearchQuery query, List<String> terms) {
+        String cityClause = cityClause(query);
+        String sql = "SELECT id, name, city, district, province, alias, summary, rated_year FROM " + table
+                + semanticWhere(terms) + cityClause + semanticOrderBy(terms) + " LIMIT ? OFFSET ?";
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement ps = connection.prepareStatement(sql)) {
+            int idx = 1;
+            idx = bindTerms(ps, terms, idx);
+            idx = bindCity(ps, query, idx);
+            // ORDER BY 的 LIKE 出现在 WHERE 之后，参数顺序必须先 WHERE 再 ORDER BY。
+            idx = bindTerms(ps, terms, idx);
+            ps.setInt(idx++, Math.max(query.size(), 1));
+            ps.setInt(idx, query.offset());
+            List<SearchHit> hits = new ArrayList<>();
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    hits.add(toHit(rs, semanticHighlight(rs.getString("name"), terms, query.keyword())));
+                }
+            }
+            long total = countByTerms(query, terms);
+            return new SearchResult(total, query.page(), query.size(), hits, false, "", "", true);
+        } catch (SQLException ex) {
+            log.warn("5A 景区语义检索失败: {}", ex.getMessage());
+            return SearchResult.empty(query.page(), query.size());
+        }
+    }
+
+    private long countByTerms(SearchQuery query, List<String> terms) {
+        String sql = "SELECT COUNT(*) FROM " + table + semanticWhere(terms) + cityClause(query);
+        try (Connection connection = dataSource.getConnection();
+             PreparedStatement ps = connection.prepareStatement(sql)) {
+            int idx = bindTerms(ps, terms, 1);
+            bindCity(ps, query, idx);
+            try (ResultSet rs = ps.executeQuery()) {
+                return rs.next() ? rs.getLong(1) : 0L;
+            }
+        } catch (SQLException ex) {
+            log.warn("5A 景区语义检索计数失败: {}", ex.getMessage());
+            return 0L;
+        }
+    }
+
+    private String semanticWhere(List<String> terms) {
+        StringBuilder sb = new StringBuilder(" WHERE level = '5A' AND (");
+        for (int i = 0; i < terms.size(); i++) {
+            if (i > 0) {
+                sb.append(" OR ");
+            }
+            sb.append("name LIKE ? OR full_name LIKE ?");
+        }
+        return sb.append(')').toString();
+    }
+
+    private String semanticOrderBy(List<String> terms) {
+        StringBuilder sb = new StringBuilder(" ORDER BY (");
+        for (int i = 0; i < terms.size(); i++) {
+            if (i > 0) {
+                sb.append(" + ");
+            }
+            sb.append("(CASE WHEN name LIKE ? THEN 3 ELSE 0 END)")
+                    .append(" + (CASE WHEN full_name LIKE ? THEN 1 ELSE 0 END)");
+        }
+        return sb.append(") DESC, rated_year ASC, id ASC").toString();
+    }
+
+    private static String cityClause(SearchQuery query) {
+        if (query.city() != null && !query.city().isBlank()) {
+            return " AND (city = ? OR province = ?)";
+        }
+        return "";
+    }
+
+    private static int bindTerms(PreparedStatement ps, List<String> terms, int idx) throws SQLException {
+        int next = idx;
+        for (String term : terms) {
+            String like = "%" + term + "%";
+            ps.setString(next++, like);
+            ps.setString(next++, like);
+        }
+        return next;
+    }
+
+    private static int bindCity(PreparedStatement ps, SearchQuery query, int idx) throws SQLException {
+        if (query.city() != null && !query.city().isBlank()) {
+            ps.setString(idx++, query.city());
+            ps.setString(idx++, query.city());
+        }
+        return idx;
+    }
+
+    private static String semanticHighlight(String name, List<String> terms, String fallback) {
+        if (name != null) {
+            for (String term : terms) {
+                if (name.contains(term)) {
+                    return term;
+                }
+            }
+        }
+        return fallback;
     }
 
     @Override

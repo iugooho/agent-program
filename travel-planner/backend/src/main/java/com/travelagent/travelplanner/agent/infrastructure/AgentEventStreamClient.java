@@ -13,10 +13,12 @@ import java.time.Duration;
 
 import com.travelagent.travelplanner.common.error.BusinessException;
 import com.travelagent.travelplanner.common.error.ErrorCode;
+import com.travelagent.travelplanner.common.security.OutboundUrlPolicy;
 import com.travelagent.travelplanner.config.AgentServiceProperties;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 /**
@@ -42,8 +44,12 @@ public class AgentEventStreamClient {
      * 构造客户端。
      *
      * @param properties 连接参数
+     * @param allowLoopback 是否允许回环地址（本地 agent-service 在 127.0.0.1）
      */
-    public AgentEventStreamClient(AgentServiceProperties properties) {
+    public AgentEventStreamClient(
+            AgentServiceProperties properties,
+            @Value("${app.security.outbound.allow-loopback:false}") boolean allowLoopback) {
+        OutboundUrlPolicy.requireSafeHttpUrl(properties.baseUrl(), allowLoopback);
         this.properties = properties;
         this.httpClient = HttpClient.newBuilder()
                 // 固定 HTTP/1.1：JDK 默认 HTTP_2 会对明文请求先发一次 h2c 升级探测，

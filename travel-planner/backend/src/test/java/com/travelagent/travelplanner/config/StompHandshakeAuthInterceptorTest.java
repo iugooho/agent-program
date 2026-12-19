@@ -8,14 +8,17 @@ import com.travelagent.travelplanner.auth.application.AccessTokenClaims;
 import com.travelagent.travelplanner.auth.application.AuthToken;
 import com.travelagent.travelplanner.auth.application.RefreshTokenClaims;
 import com.travelagent.travelplanner.auth.application.TokenService;
+import com.travelagent.travelplanner.auth.domain.SessionRevocationStore;
 import com.travelagent.travelplanner.auth.domain.UserAccount;
 import com.travelagent.travelplanner.rbac.application.RbacAuthorizationCache;
 import com.travelagent.travelplanner.rbac.domain.EffectiveAuthorization;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -39,7 +42,7 @@ class StompHandshakeAuthInterceptorTest {
     @Test
     void rejectsHandshakeWithoutToken() {
         StompHandshakeAuthInterceptor interceptor =
-                new StompHandshakeAuthInterceptor(new StubTokenService(), cacheWith("ADMIN"), true);
+                new StompHandshakeAuthInterceptor(new StubTokenService(), storeWith(), cacheWith("ADMIN"), true);
         Map<String, Object> attributes = new HashMap<>();
         MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -53,7 +56,7 @@ class StompHandshakeAuthInterceptorTest {
     @Test
     void rejectsHandshakeWithInvalidToken() {
         StompHandshakeAuthInterceptor interceptor =
-                new StompHandshakeAuthInterceptor(new StubTokenService(), cacheWith("ADMIN"), true);
+                new StompHandshakeAuthInterceptor(new StubTokenService(), storeWith(), cacheWith("ADMIN"), true);
         Map<String, Object> attributes = new HashMap<>();
         MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -68,7 +71,7 @@ class StompHandshakeAuthInterceptorTest {
     @Test
     void acceptsHandshakeWithValidTokenAndStoresUserId() {
         StompHandshakeAuthInterceptor interceptor =
-                new StompHandshakeAuthInterceptor(new StubTokenService(), cacheWith("ADMIN"), true);
+                new StompHandshakeAuthInterceptor(new StubTokenService(), storeWith(), cacheWith("ADMIN"), true);
         Map<String, Object> attributes = new HashMap<>();
         MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -84,13 +87,44 @@ class StompHandshakeAuthInterceptorTest {
     @Test
     void allowsHandshakeWhenAuthDisabled() {
         StompHandshakeAuthInterceptor interceptor =
-                new StompHandshakeAuthInterceptor(new StubTokenService(), cacheWith("ADMIN"), false);
+                new StompHandshakeAuthInterceptor(new StubTokenService(), storeWith(), cacheWith("ADMIN"), false);
         Map<String, Object> attributes = new HashMap<>();
 
         boolean allowed = interceptor.beforeHandshake(
                 request(null), new ServletServerHttpResponse(new MockHttpServletResponse()), null, attributes);
 
         assertThat(allowed).isTrue();
+    }
+
+    @Test
+    void rejectsHandshakeWithRevokedSession() {
+        StompHandshakeAuthInterceptor interceptor =
+                new StompHandshakeAuthInterceptor(new StubTokenService(), storeWith("session-1"), cacheWith("ADMIN"), true);
+        Map<String, Object> attributes = new HashMap<>();
+        MockHttpServletResponse response = new MockHttpServletResponse();
+
+        boolean allowed = interceptor.beforeHandshake(
+                request(VALID_TOKEN), new ServletServerHttpResponse(response), null, attributes);
+
+        assertThat(allowed).isFalse();
+        assertThat(response.getStatus()).isEqualTo(HttpStatus.UNAUTHORIZED.value());
+        assertThat(attributes).doesNotContainKey(StompHandshakeAuthInterceptor.USER_ID_ATTRIBUTE);
+    }
+
+    /** 可指定已撤销会话的假存储。 */
+    private static SessionRevocationStore storeWith(String... revokedSessions) {
+        final Set<String> revoked = new HashSet<>(List.of(revokedSessions));
+        return new SessionRevocationStore() {
+            @Override
+            public void revoke(String sessionId, Duration ttl) {
+                revoked.add(sessionId);
+            }
+
+            @Override
+            public boolean isRevoked(String sessionId) {
+                return revoked.contains(sessionId);
+            }
+        };
     }
 
     private static RbacAuthorizationCache cacheWith(String role) {

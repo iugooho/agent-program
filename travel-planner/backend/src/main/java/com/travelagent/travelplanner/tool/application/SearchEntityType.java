@@ -8,7 +8,12 @@ package com.travelagent.travelplanner.tool.application;
  * 「接口参数 → 索引后缀 → 知识图谱类型」三者的映射收在一处，
  * 避免各层各写一份字符串常量后对不上。</p>
  *
- * <p>各枚举常量依次提供 API 参数取值、展示名、知识图谱 {@code kg_node.type} 取值和 ES 索引后缀。
+ * <ul>
+ *   <li>{@code code}：API 参数取值，前端用它</li>
+ *   <li>{@code label}：展示名，用于默认数据来源文案</li>
+ *   <li>{@code kgType}：知识图谱 {@code kg_node.type} 的取值</li>
+ *   <li>{@code indexSuffix}：ES 索引后缀，与前缀拼成完整索引名</li>
+ * </ul>
  */
 public enum SearchEntityType {
 

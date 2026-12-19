@@ -64,6 +64,17 @@ public enum ErrorCode {
 
     /** 防重放校验失败：时间戳越界、签名错误或 nonce 已使用。 */
     REPLAY_REJECTED(1015, "请求签名无效或已经过期", 401),
+    /** 写请求缺少 X-Content-SHA256 摘要头（传输完整性校验开启且 required=true）。 */
+    CONTENT_DIGEST_MISSING(1016, "缺少请求内容摘要", 400),
+
+    /** 摘要头与实际请求体 SHA-256 不一致，请求体可能在传输中被改动。 */
+    CONTENT_DIGEST_MISMATCH(1017, "请求内容摘要不匹配", 400),
+
+    /** @DecryptRequestBody 接口的载荷解密失败：密文格式非法、密钥不匹配或内容被篡改。 */
+    PAYLOAD_DECRYPT_FAILED(1018, "请求参数解密失败", 400),
+
+    /** 请求体超过传输完整性校验的大小上限，拒绝继续读取以免占用过多内存。 */
+    REQUEST_BODY_TOO_LARGE(1019, "请求体超过大小限制", 413),
 
     /** 行程不存在。 */
     ITINERARY_NOT_FOUND(2000, "行程不存在", 404),

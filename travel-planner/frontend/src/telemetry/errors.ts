@@ -1,5 +1,5 @@
 import type { ClientErrorRequest } from '@/api/schema'
-import { API_BASE_URL } from '@/api/http'
+import { API_BASE_URL, computeContentDigest } from '@/api/http'
 import { getAccessToken } from '@/auth/tokenStorage'
 
 /**
@@ -94,13 +94,19 @@ async function report(payload: ClientErrorRequest): Promise<void> {
     return
   }
   try {
+    const payloadText = JSON.stringify(body)
+    const digest = await computeContentDigest(payloadText)
+    const headers: Record<string, string> = {
+      'Content-Type': 'application/json',
+      Authorization: `Bearer ${token}`
+    }
+    if (digest) {
+      headers['X-Content-SHA256'] = digest
+    }
     await fetch(`${API_BASE_URL}/v1/client-errors`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`
-      },
-      body: JSON.stringify(body),
+      headers,
+      body: payloadText,
       // keepalive 让"用户正要关页面时抛的错"也有机会送出去
       keepalive: true
     })

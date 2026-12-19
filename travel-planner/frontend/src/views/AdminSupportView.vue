@@ -158,6 +158,31 @@ async function scrollToBottom(): Promise<void> {
   }
 }
 
+/**
+ * 断线期间后端不会补推：重连成功后按 afterId 补拉当前会话的漏消息，并刷新一次会话列表。
+ */
+async function resyncAfterReconnect(): Promise<void> {
+  const target = selected.value
+  if (target) {
+    try {
+      const missed = await fetchAdminSupportMessages(
+        target.id,
+        lastMessageId > 0 ? lastMessageId : undefined,
+        50
+      )
+      if (selected.value?.id === target.id) {
+        mergeMessages(missed)
+        if (missed.some((item) => item.senderRole === 'USER')) {
+          await markAdminSupportRead(target.id)
+        }
+      }
+    } catch (error) {
+      actionError.value = error instanceof Error ? error.message : '重连后补拉消息失败'
+    }
+  }
+  await loadList()
+}
+
 function connect(): void {
   if (client) {
     return
@@ -181,6 +206,9 @@ function connect(): void {
     onConversation: (view) => sortAndMerge(view),
     onStatus: (value) => {
       connection.value = value ? 'online' : 'offline'
+      if (value) {
+        void resyncAfterReconnect()
+      }
     },
     onError: (message) => {
       actionError.value = message

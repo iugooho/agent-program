@@ -1,5 +1,6 @@
 package com.travelagent.travelplanner.auth.api;
 
+import com.travelagent.travelplanner.common.security.NoHtml;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.Pattern;
@@ -18,9 +19,9 @@ import jakarta.validation.constraints.Size;
  * @param newEmailCode 新邮箱验证码
  */
 public record ProfileUpdateRequest(
-        @Size(max = 50) String nickname,
+        @Size(max = 50) @NoHtml String nickname,
         @Size(max = 20) String phone,
-        @Size(max = 500) String bio,
+        @Size(max = 500) @NoHtml String bio,
         @Size(min = 4, max = 32)
         @Pattern(regexp = "^$|^[A-Za-z0-9_]+$")
         String newUsername,

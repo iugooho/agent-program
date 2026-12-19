@@ -3,6 +3,7 @@
     <module name="travel-planner-backend" />
     <option name="SPRING_BOOT_MAIN_CLASS" value="com.travelagent.travelplanner.TravelPlannerApplication" />
     <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/travel-planner/backend" />
+    <option name="ENV_FILES" value="$PROJECT_DIR$/travel-planner/.env.local" />
     <envs />
     <method v="2">
       <option name="Make" enabled="true" />

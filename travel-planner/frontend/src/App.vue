@@ -49,7 +49,7 @@ function displayLabel(label: string): string {
   return label
 }
 
-/** 能进运营后台就算后台账号：行程规划、景点检索、首页只留给前台账号。 */
+/** 能进运营后台就算后台账号：只用于区分后台专属入口，不再限制前台公共页。 */
 const isAdmin = computed(() => auth.can('admin.console.access'))
 
 /** 菜单项由权限驱动：没有模块授权就没有入口，和禅道的模块维护一个语义。 */

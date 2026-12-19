@@ -1,6 +1,7 @@
 package com.travelagent.travelplanner.config;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -82,5 +83,24 @@ class InternalTokenFilterTest {
 
         assertThat(chain.getRequest()).isNotNull();
         assertThat(response.getStatus()).isEqualTo(200);
+    }
+
+    @Test
+    @DisplayName("百分号编码、矩阵参数与重复斜杠拼出的内部路径同样要令牌")
+    void rejectsDisguisedInternalPaths() throws Exception {
+        List<String> variants = List.of(
+                "/internal;x=1/v1/tools/attractions",
+                "/%69nternal/v1/tools/attractions",
+                "//internal/v1/tools/attractions");
+        for (String uri : variants) {
+            MockHttpServletRequest request = new MockHttpServletRequest("POST", uri);
+            MockHttpServletResponse response = new MockHttpServletResponse();
+            MockFilterChain chain = new MockFilterChain();
+
+            filter.doFilter(request, response, chain);
+
+            assertThat(response.getStatus()).as(uri).isEqualTo(401);
+            assertThat(chain.getRequest()).as(uri).isNull();
+        }
     }
 }

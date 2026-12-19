@@ -3,6 +3,7 @@ package com.travelagent.travelplanner.profile.application;
 import com.travelagent.travelplanner.admin.domain.AdminModels.PageResult;
 import com.travelagent.travelplanner.common.error.BusinessException;
 import com.travelagent.travelplanner.common.error.ErrorCode;
+import com.travelagent.travelplanner.common.security.SensitiveFieldCipher;
 import com.travelagent.travelplanner.profile.config.ProfileProperties;
 import com.travelagent.travelplanner.profile.domain.InterestFeature;
 import com.travelagent.travelplanner.profile.domain.PortraitUser;
@@ -14,6 +15,7 @@ import com.travelagent.travelplanner.profile.infrastructure.persistence.Portrait
 import java.time.LocalDateTime;
 import java.util.Comparator;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
 /**
@@ -37,6 +39,7 @@ public class AdminPortraitService {
     private final ProfileRepository repository;
     private final UserPortraitService portraitService;
     private final ProfileProperties properties;
+    private final SensitiveFieldCipher cipher;
 
     /**
      * 创建后台画像查询服务。
@@ -51,10 +54,30 @@ public class AdminPortraitService {
             ProfileRepository repository,
             UserPortraitService portraitService,
             ProfileProperties properties) {
+        this(mapper, repository, portraitService, properties, SensitiveFieldCipher.disabled());
+    }
+
+    /**
+     * 创建后台画像查询服务（带敏感字段查找指纹）。
+     *
+     * @param mapper 后台画像 Mapper
+     * @param repository 画像仓储
+     * @param portraitService 画像读服务，详情页复用
+     * @param properties 画像配置
+     * @param cipher 敏感字段加解密器
+     */
+    @Autowired
+    public AdminPortraitService(
+            AdminPortraitMapper mapper,
+            ProfileRepository repository,
+            UserPortraitService portraitService,
+            ProfileProperties properties,
+            SensitiveFieldCipher cipher) {
         this.mapper = mapper;
         this.repository = repository;
         this.portraitService = portraitService;
         this.properties = properties;
+        this.cipher = cipher;
     }
 
     /**
@@ -70,11 +93,20 @@ public class AdminPortraitService {
         int safeSize = Math.min(Math.max(1, size), MAX_PAGE_SIZE);
         String safeKeyword = trimToNull(keyword);
         LocalDateTime since = LocalDateTime.now().minusDays(7);
+        String emailHash = emailHash(safeKeyword);
         List<PortraitUserRow> rows = mapper.pageUsers(
-                safeKeyword, since, safeSize, (safePage - 1) * safeSize);
-        long total = mapper.countUsers(safeKeyword);
+                safeKeyword, since, emailHash, safeSize, (safePage - 1) * safeSize);
+        long total = mapper.countUsers(safeKeyword, emailHash);
         return new PageResult<>(
                 rows.stream().map(this::toSummary).toList(), total, safePage, safeSize);
+    }
+
+    /** 关键字看起来是完整邮箱时计算查找指纹；加密未开启时指纹为 null，仍旧走明文 LIKE。 */
+    private String emailHash(String keyword) {
+        if (keyword == null || keyword.indexOf('@') < 0) {
+            return null;
+        }
+        return cipher.hash(keyword);
     }
 
     /**

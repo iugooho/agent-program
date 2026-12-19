@@ -205,6 +205,7 @@ public class SearchController {
      * @param size     每页条数
      * @param mode     检索模式：lexical（关键词）/ semantic（语义向量）
      * @param category 实体类别：attraction / restaurant / hotel，空表示三类混排
+     * @param cursor   深分页游标（上一页返回的 nextCursor），为空则按 page 做浅分页
      */
     public record SearchRequest(
             String keyword,
@@ -215,7 +216,8 @@ public class SearchController {
             Integer page,
             Integer size,
             String mode,
-            String category) {
+            String category,
+            String cursor) {
 
         /**
          * 转成领域查询对象。
@@ -232,7 +234,8 @@ public class SearchController {
                     page == null ? 1 : page,
                     size == null ? 10 : size,
                     mode,
-                    category);
+                    category,
+                    cursor);
         }
     }
 }

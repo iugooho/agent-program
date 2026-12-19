@@ -6,7 +6,8 @@
 
 全站使用 **Aurora Voyage · 夜航旅行** 视觉：深海青绿底、烟晶玻璃面板、象牙文字、暖金主行动与青绿辅助。首页包括电影感开屏、玻璃搜索栏、三项核心能力卡，以及可自由浏览的「漫游中国」探索区。
 
-- **漫游中国**：8 大地理分区、16 处本地自托管实景景点；可点地图点亮省份、地区标签或景点卡，查看资料卡后选天数与偏好，直接带着上下文问小风。旧首页检索图鉴已下线，`/search` 兼容跳转 `/?section=map`；后端检索仍供规划工具使用。
+- **漫游中国**：8 大地理分区、16 处本地自托管实景景点；可点地图点亮省份、地区标签或景点卡，查看资料卡后选天数与偏好，直接带着上下文问小风。
+- **景点检索**：`/search` 是独立检索页，支持关键词、拼音首字母联想（如 `xh`）、城市筛选、纠错建议、分页与「智能匹配」。默认直连 MySQL `sc_national_5a.scenic_spot`（无额外依赖，初始化该 schema 后即可用）；配好 ES + 向量服务后同一入口自动切到 Elasticsearch 增强检索，见 [docs/search-strategy.md](docs/search-strategy.md)。
 - **头像工作室**：个人中心点击头像或「更换头像」，可选 8 个本地旅行头像，也可上传 JPG/PNG 并拖动/缩放圆形构图；最终走现有头像上传接口，后端保存 512×512 PNG。
 - **全站暗色适配**：用户侧规划器/行程/个人中心与运营侧大屏、企业后台、RBAC、配置、客服、调试、知识图谱、画像、分群、权限验证，以及弹窗、客服和子组件均统一；不要再新增孤立白底卡片。
 - **性能**：开屏/首页只保留必要合成层动画；减少大面积持续滤镜、固定背景与高频 Vue 重渲染；所有动效支持 `prefers-reduced-motion`。实测基线与新页面检查单见 [docs/界面与动效规范.md](docs/界面与动效规范.md)。
@@ -18,7 +19,7 @@
 - **成稿可靠落库**：Agent 在 run 完成后通过 `POST /internal/v1/agent/runs/{runId}/complete` 主动回调 Java，携带 `run_id/trip_id` 并由 `AgentRunItineraryHandler` 幂等写入业务库；与 Java 事件流拉取互为兜底，`V44__itinerary_run_binding.sql` 记录 run 与行程绑定。
 - **高德安全密钥**：`AMAP_JS_KEY` 可配套 `AMAP_SECURITY_CODE` 下发给地图，避免 JS API 2.0 水印/白底；真实值只放当地环境，不提交。
 - **后台权限按菜单细化**：`V43__admin_permission_granularity.sql` 把粗粒度后台权限拆到菜单/操作，旧的独立权限验证页收口到企业后台，RBAC 管理保留。日志管理读取 `runtime.log.read` 等权限点。
-- 以上功能全部采用交付分支的夜航视觉与质量门禁；后端 H2/PostgreSQL、SQLite、Elasticsearch、Canal 未随参照版回退，运行与测试仍按本文的统一 MySQL 8 口径。
+- 以上功能全部采用交付分支的夜航视觉与质量门禁；后端 H2/PostgreSQL、SQLite 未随参照版回退，运行与测试仍按本文的统一 MySQL 8 口径；Elasticsearch/Canal 作为可选增强检索保留（默认关闭，`APP_SEARCH_ES_ENABLED=true` 开启）。
 
 ## IDEA 原生一键启动
 
@@ -40,7 +41,7 @@ Java 主类启动时由 `LocalEnvironment` 读取 `.env.local`；Vite 配置在 
 
 ## 唯一数据库：MySQL 8
 
-**一个 MySQL 实例、三个业务 schema；没有 H2/SQLite/PostgreSQL 运行时替代品，也没有 Elasticsearch 第二检索库。**
+**一个 MySQL 实例、三个业务 schema；没有 H2/SQLite/PostgreSQL 运行时替代品；检索默认走 MySQL，可选用 Elasticsearch 增强（`APP_SEARCH_ES_ENABLED=true`）。**
 
 | schema | 归属 | 初始化 | 主要表 |
 | --- | --- | --- | --- |
@@ -51,7 +52,8 @@ Java 主类启动时由 `LocalEnvironment` 读取 `.env.local`；Vite 配置在 
 - 主业务及知识图谱使用 `mysql-connector-j`；`application-local.yml` 与 `application-prod.yml` 都是 MySQL。`travel` 中知识图谱 schema/种子由 `migration-mysql/V40__knowledge_graph_mysql.sql` 建立并装入 1414 节点、2674 边、89 命中，`V41` 建 Flink sink 表。
 - 智能体使用 `requirements.txt` 中的 `PyMySQL` + `cryptography`，`APP_AGENT_DB_URL` 指定 `tripstar_agent`，`DB_USERNAME` / `DB_PASSWORD` 与后端共用。配置缺失会在启动时直接报错，没有静默 SQLite/内存数据后端。
 - 多轮 LangGraph 会话状态固定使用进程内 `InMemorySaver`，重启后不保留未完成会话；业务记录（行程、咨询、线路、run 台账、记忆）全部写 MySQL。
-- 搜索统一走 MySQL：`sc_national_5a` 的 `JdbcTravelSearchFacade` 负责 5A 景区联想/纠错/详情，主库 `MySqlSearchService` 负责业务景点/酒店全文检索。ES/Canal、向量索引脚本、离线 PG GraphRAG 研究脚本已删除。
+- 搜索默认走 MySQL：`sc_national_5a` 的 `JdbcTravelSearchFacade` 负责 5A 景区联想/纠错/详情与语义检索（词典意图扩展），主库 `MySqlSearchService` 负责业务景点/酒店全文检索。按上文初始化 `sc_national_5a` 后 `/search` 即可使用，不需要额外配置。
+- 可选增强：`APP_SEARCH_ES_ENABLED=true` 时装配 `ElasticsearchSearchFacade`（IK 分词 + 拼音/首字母 + dense_vector kNN 语义），配套 `scripts/reindex-5a-to-es.py`、`scripts/embed-server.py`、`docker/canal-adapter`、`docker/canal-server`，部署与验证见 [docs/search-strategy.md](docs/search-strategy.md) 与 [docs/SEARCH-ES-CANAL.md](docs/SEARCH-ES-CANAL.md)。离线 PG GraphRAG 研究脚本已删除。
 - H2 依赖完全移除。Java 自动化测试连接真实 MySQL `travel_test`；测试 JVM 第一次创建 Spring 上下文前重建该 schema（只允许删 `_test` 结尾的库名），迁移测试另建临时 schema 并在用后删除。
 
 新机器准备本机 MySQL：

@@ -2,6 +2,7 @@ package com.travelagent.travelplanner.itinerary.infrastructure.tool;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.travelagent.travelplanner.common.security.OutboundUrlPolicy;
 import com.travelagent.travelplanner.itinerary.application.TravelDataGateway.WeatherFact;
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
@@ -31,9 +32,13 @@ public class QWeatherClient {
     public QWeatherClient(
             ObjectMapper objectMapper,
             @Value("${app.travel.weather.base-url:}") String apiHost,
-            @Value("${app.travel.weather.api-key:}") String apiKey) {
+            @Value("${app.travel.weather.api-key:}") String apiKey,
+            @Value("${app.security.outbound.allow-loopback:false}") boolean allowLoopback) {
         this.objectMapper = objectMapper;
         this.apiHost = apiHost == null ? "" : apiHost.replaceAll("/+$", "");
+        if (!this.apiHost.isBlank()) {
+            OutboundUrlPolicy.requireSafeHttpUrl(this.apiHost, allowLoopback);
+        }
         this.apiKey = apiKey;
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(Duration.ofSeconds(8));

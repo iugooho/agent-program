@@ -1,6 +1,7 @@
 package com.travelagent.travelplanner.auth.infrastructure.persistence;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import com.travelagent.travelplanner.auth.domain.UserRepository;
 import org.junit.jupiter.api.DisplayName;
@@ -53,5 +54,18 @@ class MyBatisUserRepositoryTest {
 
         assertEquals(1, roleCount);
         assertEquals(1, departmentCount);
+    }
+
+    @Test
+    @DisplayName("字段加密开启时邮箱以密文入库，接近长度上限的邮箱也能写入并解密读回")
+    void storesEmailEncryptedAndReadsBackLongEmail() {
+        String email = "long-" + "a".repeat(200) + "@example.com";
+        userRepository.createUser("long-email-user", email, "$2a$10$placeholder", "长邮箱用户");
+
+        String storedEmail = jdbcTemplate.queryForObject(
+                "SELECT email FROM users WHERE username = 'long-email-user'", String.class);
+
+        assertTrue(storedEmail != null && storedEmail.startsWith("enc:v1:"));
+        assertEquals(email, userRepository.findByEmail(email).orElseThrow().email());
     }
 }

@@ -449,6 +449,17 @@ class ItineraryApplicationServiceTest {
     }
 
     @Test
+    @DisplayName("下载：缺少令牌或空令牌一律拒绝，不能只靠文件 ID 下载")
+    void downloadRejectsMissingOrBlankToken() {
+        ExportFile file = exportFile(USER, "tok", ExportStatus.SUCCEEDED, LocalDateTime.now().plusHours(1));
+        when(exportFileRepository.findById(9L)).thenReturn(Optional.of(file));
+
+        assertThrows(BusinessException.class, () -> service.download(9L, null));
+        assertThrows(BusinessException.class, () -> service.download(9L, ""));
+        assertThrows(BusinessException.class, () -> service.download(9L, "   "));
+    }
+
+    @Test
     @DisplayName("分享：未知令牌按 2006 处理")
     void sharedRejectsUnknownToken() {
         when(itineraryRepository.findByShareToken("bad")).thenReturn(Optional.empty());
