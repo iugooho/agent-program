@@ -137,35 +137,37 @@ defineExpose({ load })
       当前条件下没有登录事件。登录成功、失败与账号安全操作都会自动记一条。
     </p>
 
-    <table v-else class="table">
-      <thead>
-        <tr>
-          <th class="col-time">时间</th>
-          <th class="col-user">账号</th>
-          <th class="col-event">事件</th>
-          <th>描述</th>
-          <th class="col-ip">来源 IP</th>
-          <th class="col-ua">客户端</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="log in logs" :key="log.id">
-          <td class="nowrap">{{ timeText(log.createTime) }}</td>
-          <td>
-            <strong>{{ log.username || '—' }}</strong>
-            <span v-if="log.userId" class="uid">#{{ log.userId }}</span>
-          </td>
-          <td>
-            <span class="event" :class="`event--${eventTone(log.eventType)}`">
-              {{ eventLabel(log.eventType) }}
-            </span>
-          </td>
-          <td class="wrap">{{ log.description || '—' }}</td>
-          <td class="mono">{{ log.clientIp || '—' }}</td>
-          <td class="mono ellipsis" :title="log.userAgent ?? ''">{{ log.userAgent || '—' }}</td>
-        </tr>
-      </tbody>
-    </table>
+    <div v-else class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr>
+            <th class="col-time">时间</th>
+            <th class="col-user">账号</th>
+            <th class="col-event">事件</th>
+            <th>描述</th>
+            <th class="col-ip">来源 IP</th>
+            <th class="col-ua">客户端</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="log in logs" :key="log.id">
+            <td class="col-time nowrap">{{ timeText(log.createTime) }}</td>
+            <td>
+              <strong>{{ log.username || '—' }}</strong>
+              <span v-if="log.userId" class="uid">#{{ log.userId }}</span>
+            </td>
+            <td>
+              <span class="event" :class="`event--${eventTone(log.eventType)}`">
+                {{ eventLabel(log.eventType) }}
+              </span>
+            </td>
+            <td class="wrap">{{ log.description || '—' }}</td>
+            <td class="mono">{{ log.clientIp || '—' }}</td>
+            <td class="mono wrap" :title="log.userAgent ?? ''">{{ log.userAgent || '—' }}</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
     <div class="pager">
       <span>共 {{ total }} 条，第 {{ page }} / {{ pageCount }} 页</span>
@@ -259,6 +261,17 @@ button:disabled {
   table-layout: fixed;
 }
 
+.table-scroll {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+
+.table-scroll .table {
+  min-width: 940px;
+}
+
 .table th,
 .table td {
   padding: 10px 12px;
@@ -280,7 +293,7 @@ button:disabled {
 }
 
 .col-time {
-  width: 160px;
+  width: 200px;
 }
 
 .col-user {

@@ -114,4 +114,3 @@ Redis Stream 异步落库和 `trace_id` 全链路，落到当前代码时有几�
 | `trace_id` 三表串联 | `runtime_events` 有 `trace_id`（自增序号）+ `run_id` / `request_id`；审计日志与登录日志无 trace 列 | 跨表全链路要加列并回填，属于下一轮改动；当前全链路走 `/admin/agent-trace` 按 `run_id` 看 |
 | 六个页签含「行为分析」 | 概览 / 操作 / 登录 / 运行 / 错误 / 审计；业务统计在数据大屏 | 生成次数、成功率、热门目的地已经由 `/dashboard` 的统计接口承担，重复做一套只会两边数字打架 |
 | 按月分区 + 超期归档 | `app.logging.retention` 按天保留 + 定时清理 | MySQL 分区维护成本高于收益，当前数据量下一张表够用 |
-

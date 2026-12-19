@@ -12,7 +12,12 @@ import {
   runScheduledJob,
   updateUserStatus
 } from '@/api/adminConsole'
-import { fetchClientErrors, fetchLogOverview, fetchLoginLogs, fetchSuspiciousLogins } from '@/api/logManage'
+import {
+  fetchClientErrors,
+  fetchLogOverview,
+  fetchLoginLogs,
+  fetchSuspiciousLogins
+} from '@/api/logManage'
 import { useAuthStore } from '@/stores/auth'
 import AdminConsoleView from '@/views/AdminConsoleView.vue'
 
@@ -161,7 +166,10 @@ describe('AdminConsoleView', () => {
     const wrapper = mountConsole()
     await flushPromises()
 
-    await wrapper.findAll('.tab').find((item) => item.text() === '日志管理')?.trigger('click')
+    await wrapper
+      .findAll('.tab')
+      .find((item) => item.text() === '日志管理')
+      ?.trigger('click')
     await flushPromises()
 
     const loginSub = wrapper.findAll('.sub').find((item) => item.text() === '登录日志')
@@ -175,7 +183,10 @@ describe('AdminConsoleView', () => {
   it('概览卡片可跳到对应子页', async () => {
     const wrapper = mountConsole()
     await flushPromises()
-    await wrapper.findAll('.tab').find((item) => item.text() === '日志管理')?.trigger('click')
+    await wrapper
+      .findAll('.tab')
+      .find((item) => item.text() === '日志管理')
+      ?.trigger('click')
     await flushPromises()
 
     const cards = wrapper.findAll('.card')

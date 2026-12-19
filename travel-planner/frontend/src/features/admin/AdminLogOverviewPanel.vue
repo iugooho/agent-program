@@ -104,17 +104,18 @@ defineExpose({ load })
         <header class="block__head">
           <h3>近七天趋势</h3>
           <span class="legend">
-            <i class="dot dot--audit" />操作
-            <i class="dot dot--login" />登录
-            <i class="dot dot--runtime" />运行
-            <i class="dot dot--error" />错误
+            <i class="dot dot--audit" />操作 <i class="dot dot--login" />登录
+            <i class="dot dot--runtime" />运行 <i class="dot dot--error" />错误
           </span>
         </header>
 
         <div v-if="trendRows.length === 0" class="hint">还没有可统计的日志。</div>
         <div v-else class="trend">
           <div v-for="point in trendRows" :key="point.day" class="trend__col">
-            <div class="trend__bars" :title="`操作 ${point.audit}｜登录 ${point.login}｜运行 ${point.runtime}｜错误 ${point.error}`">
+            <div
+              class="trend__bars"
+              :title="`操作 ${point.audit}｜登录 ${point.login}｜运行 ${point.runtime}｜错误 ${point.error}`"
+            >
               <i class="bar bar--audit" :style="{ height: barHeight(point.audit) }" />
               <i class="bar bar--login" :style="{ height: barHeight(point.login) }" />
               <i class="bar bar--runtime" :style="{ height: barHeight(point.runtime) }" />
@@ -142,7 +143,9 @@ defineExpose({ load })
             <span class="suspects__who">{{ item.accounts || '未知账号' }}</span>
           </li>
         </ul>
-        <button type="button" class="ghost" @click="emit('open', 'audit')">进安全审计看细节 →</button>
+        <button type="button" class="ghost" @click="emit('open', 'audit')">
+          进安全审计看细节 →
+        </button>
       </section>
     </template>
   </div>

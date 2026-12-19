@@ -282,7 +282,6 @@ public interface SupportMapper {
             WHERE id = #{id} AND status = 'OPEN'
             """)
     int close(@Param("id") long id);
-
     /**
      * 退出接待：把自己的 assignee 让出来，会话仍是进行中。
      *

@@ -180,4 +180,3 @@ class _Inline:
 
     def start(self) -> None:
         self._target(*self._args)
-

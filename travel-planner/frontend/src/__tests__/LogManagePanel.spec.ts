@@ -154,9 +154,7 @@ describe('LogManagePanel', () => {
     await wrapper.find('.row').trigger('click')
     await flushPromises()
 
-    expect(mockedLoginLogs).toHaveBeenCalledWith(
-      expect.objectContaining({ keyword: '10.0.0.8' })
-    )
+    expect(mockedLoginLogs).toHaveBeenCalledWith(expect.objectContaining({ keyword: '10.0.0.8' }))
     expect(wrapper.text()).toContain('密码错误')
   })
 
@@ -193,8 +191,6 @@ describe('LogManagePanel', () => {
     })
 
     expect(wrapper.findAll('.sub--on').map((item) => item.text())).toEqual(['运行日志'])
-    expect(mockedRuntimeEvents).toHaveBeenCalledWith(
-      expect.objectContaining({ status: 'failed' })
-    )
+    expect(mockedRuntimeEvents).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }))
   })
 })

@@ -5,6 +5,7 @@ import * as echarts from 'echarts/core'
 import { CanvasRenderer } from 'echarts/renderers'
 import type { CallbackDataParams } from 'echarts/types/dist/shared'
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRoute } from 'vue-router'
 
 import {
   buildExplorerPlanPrompt,
@@ -15,6 +16,10 @@ import {
   type ExplorerAttraction,
   type RegionId
 } from '@/data/chinaExplorer'
+import { copyText } from '@/features/planner/export'
+import { enterDwell, leaveDwell, trackClick, trackFavorite, trackShare } from '@/telemetry/track'
+import { attractionTargetOf } from '@/telemetry/userEvents'
+import { isFavorite, toggleFavorite } from '@/utils/favorites'
 
 echarts.use([MapChart, TooltipComponent, CanvasRenderer])
 
@@ -36,18 +41,28 @@ const NUMBER_WORDS = ['一', '二', '三', '四', '五', '六', '七', '八']
 
 let mapRegistered = false
 
-const activeRegionId = ref<RegionId>('north')
-const selectedId = ref('forbidden-city')
+const route = useRoute()
+const initialAttraction =
+  typeof route.query.poi === 'string'
+    ? EXPLORER_ATTRACTIONS.find((item) => item.id === route.query.poi)
+    : undefined
+
+const activeRegionId = ref<RegionId>(initialAttraction?.regionId ?? 'north')
+const selectedId = ref(initialAttraction?.id ?? 'forbidden-city')
 const selectedDays = ref('4天3晚')
 const selectedStyle = ref('经典必游')
 const mapStatus = ref<'loading' | 'ready' | 'error'>('loading')
 const mapNotice = ref('')
 const chartElement = ref<HTMLDivElement | null>(null)
+const sharedId = ref('')
+const actionNotice = ref('')
 
 let chart: echarts.ECharts | null = null
 let resizeObserver: ResizeObserver | null = null
 let mapFeatures: GeoFeature[] = []
 let noticeTimer = 0
+let actionTimer = 0
+let shareTimer = 0
 
 const activeRegionIndex = computed(() =>
   EXPLORER_REGIONS.findIndex((item) => item.id === activeRegionId.value)
@@ -66,6 +81,9 @@ const selectedAttraction = computed(
 const aiPrompt = computed(() => {
   return buildExplorerPlanPrompt(selectedAttraction.value, selectedDays.value, selectedStyle.value)
 })
+const isCurrentFavorite = computed(() =>
+  isFavorite(attractionTargetOf(selectedAttraction.value).targetId)
+)
 
 function regionCount(id: RegionId): number {
   return EXPLORER_ATTRACTIONS.filter((item) => item.regionId === id).length
@@ -77,16 +95,77 @@ function attrCount(province: string): number {
 
 function selectRegion(id: RegionId): void {
   if (activeRegionId.value === id) return
+  leaveDwell()
   activeRegionId.value = id
   const first = EXPLORER_ATTRACTIONS.find((item) => item.regionId === id)
   if (first) selectedId.value = first.id
   mapNotice.value = ''
+  const region = EXPLORER_REGIONS.find((item) => item.id === id)
+  trackClick({
+    targetType: 'PAGE',
+    targetId: `home:map:region:${id}`.slice(0, 64),
+    targetName: `地图分区 · ${region?.name ?? ''}`.slice(0, 200)
+  })
 }
 
 function selectAttraction(item: ExplorerAttraction): void {
   selectedId.value = item.id
   activeRegionId.value = item.regionId
   mapNotice.value = ''
+}
+
+/** 用户主动点选地图省份或景点卡：记一次 CLICK，并把停留计时切到这个景点。 */
+function openAttraction(item: ExplorerAttraction): void {
+  const target = attractionTargetOf(item)
+  const same = selectedAttraction.value.id === item.id && activeRegionId.value === item.regionId
+  selectAttraction(item)
+  trackClick(target)
+  if (!same) {
+    enterDwell(target)
+    sharedId.value = ''
+    actionNotice.value = ''
+  }
+}
+
+function toggleFavoriteAttraction(): void {
+  const item = selectedAttraction.value
+  const added = toggleFavorite({
+    id: attractionTargetOf(item).targetId,
+    title: item.name,
+    category: 'attraction',
+    city: item.city,
+    imageUrl: item.image
+  })
+  if (added) {
+    trackFavorite(attractionTargetOf(item))
+  }
+  showAction(added ? `已收藏「${item.name}」` : `已取消收藏「${item.name}」`)
+}
+
+/** 分享的是首页地图直达链接；接收方打开后会自动选中这个景点。 */
+async function shareAttraction(): Promise<void> {
+  const item = selectedAttraction.value
+  const link = `${window.location.origin}/?section=map&poi=${encodeURIComponent(item.id)}`
+  const copied = await copyText(link)
+  if (!copied) {
+    showAction('复制链接失败，请手动复制地址栏链接')
+    return
+  }
+  sharedId.value = item.id
+  window.clearTimeout(shareTimer)
+  shareTimer = window.setTimeout(() => {
+    sharedId.value = ''
+  }, 2600)
+  trackShare(attractionTargetOf(item))
+  showAction(`「${item.name}」的分享链接已复制`)
+}
+
+function showAction(message: string): void {
+  actionNotice.value = message
+  window.clearTimeout(actionTimer)
+  actionTimer = window.setTimeout(() => {
+    actionNotice.value = ''
+  }, 2600)
 }
 
 function showNotice(message: string): void {
@@ -209,7 +288,7 @@ function handleProvinceClick(params: CallbackDataParams): void {
   const short = shortProvinceName(String(params.name))
   const found = EXPLORER_ATTRACTIONS.find((item) => item.province === short)
   if (found) {
-    selectAttraction(found)
+    openAttraction(found)
     return
   }
   showNotice(`${short}的本期精选还在路上，先看看地图上已点亮的省份吧`)
@@ -250,7 +329,10 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  leaveDwell()
   window.clearTimeout(noticeTimer)
+  window.clearTimeout(actionTimer)
+  window.clearTimeout(shareTimer)
   resizeObserver?.disconnect()
   resizeObserver = null
   chart?.dispose()
@@ -412,6 +494,53 @@ onBeforeUnmount(() => {
                 </div>
               </dl>
 
+              <div class="dossier__actions" aria-label="收藏与分享">
+                <button
+                  type="button"
+                  class="dossier__action dossier__action--favorite"
+                  :class="{ 'is-active': isCurrentFavorite }"
+                  :aria-pressed="isCurrentFavorite"
+                  :title="isCurrentFavorite ? '取消收藏' : '收藏这个目的地'"
+                  @click="toggleFavoriteAttraction"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M12 20.1 4.9 13.4a4.5 4.5 0 0 1 0-6.5 4.8 4.8 0 0 1 7.1 0 4.8 4.8 0 0 1 7.1 0 4.5 4.5 0 0 1 0 6.5L12 20.1Z"
+                      stroke-linejoin="round"
+                    />
+                  </svg>
+                  <span>{{ isCurrentFavorite ? '已收藏' : '收藏' }}</span>
+                </button>
+                <button
+                  type="button"
+                  class="dossier__action"
+                  :class="{ 'is-copied': sharedId === selectedAttraction.id }"
+                  title="复制这个景点的分享链接"
+                  @click="shareAttraction"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    aria-hidden="true"
+                  >
+                    <circle cx="18" cy="5" r="2.6" />
+                    <circle cx="6" cy="12" r="2.6" />
+                    <circle cx="18" cy="19" r="2.6" />
+                    <path d="m8.3 10.7 7.4-4.3M8.3 13.3l7.4 4.3" stroke-linecap="round" />
+                  </svg>
+                  <span>{{ sharedId === selectedAttraction.id ? '链接已复制' : '分享' }}</span>
+                </button>
+                <span class="dossier__action-note" role="status">{{ actionNotice }}</span>
+              </div>
+
               <section class="ai-composer" aria-labelledby="ai-composer-title">
                 <header>
                   <span class="ai-composer__mark" aria-hidden="true">
@@ -515,7 +644,7 @@ onBeforeUnmount(() => {
             :class="{ 'is-selected': selectedAttraction.id === item.id }"
             :style="{ '--region-tone': activeRegion.tone }"
             :aria-pressed="selectedAttraction.id === item.id"
-            @click="selectAttraction(item)"
+            @click="openAttraction(item)"
           >
             <span class="place-card__media">
               <img
@@ -1243,6 +1372,72 @@ onBeforeUnmount(() => {
   white-space: nowrap;
 }
 
+.dossier__actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-height: 34px;
+}
+
+.dossier__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 6px 12px;
+  border: 1px solid rgba(148, 212, 201, 0.18);
+  border-radius: 999px;
+  background: rgba(3, 25, 32, 0.52);
+  color: rgba(223, 239, 230, 0.78);
+  font: inherit;
+  font-size: 11px;
+  letter-spacing: 0.035em;
+  cursor: pointer;
+  transition:
+    color 0.22s ease,
+    border-color 0.22s ease,
+    background 0.22s ease,
+    transform 0.22s ease;
+}
+
+.dossier__action svg {
+  width: 15px;
+  height: 15px;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.dossier__action:hover {
+  border-color: rgba(255, 220, 160, 0.36);
+  background: rgba(59, 151, 139, 0.18);
+  color: #ffe0a3;
+  transform: translateY(-1px);
+}
+
+.dossier__action--favorite.is-active {
+  border-color: rgba(255, 177, 167, 0.38);
+  background: rgba(180, 67, 85, 0.18);
+  color: #ffc1b8;
+}
+
+.dossier__action--favorite.is-active svg {
+  fill: currentColor;
+  transform: scale(1.06);
+}
+
+.dossier__action.is-copied {
+  border-color: rgba(128, 226, 207, 0.4);
+  background: rgba(48, 169, 149, 0.18);
+  color: #9ef3e1;
+}
+
+.dossier__action-note {
+  min-width: 0;
+  color: rgba(206, 232, 221, 0.64);
+  font-size: 10px;
+  line-height: 1.5;
+}
+
 .ai-composer {
   padding: 15px;
   border: 1px solid rgba(255, 223, 173, 0.17);
@@ -1741,7 +1936,9 @@ onBeforeUnmount(() => {
   }
 
   .region-tabs {
+    flex-wrap: wrap;
     justify-content: flex-start;
+    overflow-x: visible;
   }
 }
 

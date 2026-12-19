@@ -7,7 +7,6 @@ import type { PortraitUserDetailView, PortraitUserView } from '@/api/portraitAdm
 import type { EventView, TagView } from '@/api/schema'
 import { useAuthStore } from '@/stores/auth'
 import { usePortraitStore } from '@/stores/portrait'
-import { flush, trackDwell, trackPageView } from '@/telemetry/track'
 import { favorites } from '@/utils/favorites'
 
 const auth = useAuthStore()
@@ -15,7 +14,7 @@ const portrait = usePortraitStore()
 const router = useRouter()
 
 const DEMO_TARGET = { targetType: 'ATTRACTION', targetId: '1024', targetName: '西湖' }
-const PAGE_TARGET = { targetType: 'PAGE', targetId: 'portrait', targetName: '用户画像' }
+const AUTO_REFRESH_MS = 10_000
 
 /** 左栏每页人数。8 条一屏，再多就盖过右侧画像本身。 */
 const USER_PAGE_SIZE = 8
@@ -38,8 +37,6 @@ const detail = ref<PortraitUserDetailView | null>(null)
 const listLoading = ref(false)
 const detailLoading = ref(false)
 const errorText = ref('')
-
-let mountedAt = Date.now()
 
 function dismissError() {
   errorText.value = ''
@@ -157,7 +154,7 @@ const categoryStats = computed(() => {
 
 const summaryText = computed(() => {
   if (currentTags.value.length === 0) {
-    return '这个用户还没有足够的行为。有人在检索页点几个景点、餐厅或酒店，这里就会长出偏好。'
+    return '这个用户还没有足够的行为。可以先去首页逛逛地图、收藏喜欢的目的地，或提交一次行程规划。'
   }
   const top = currentTags.value[0]
   const topMeta = metaOf(top.targetType)
@@ -201,6 +198,15 @@ const groupedEvents = computed(() => {
 
 const recentFavorites = computed(() => favorites.value.slice(0, 6))
 const totalUserPages = computed(() => Math.max(1, Math.ceil(userTotal.value / USER_PAGE_SIZE)))
+let detailSequence = 0
+let autoTimer: number | null = null
+let autoRefreshing = false
+let alive = false
+
+/** 每次实时读取可见性，避免控制流分析把 await 前后的页面状态当成同一个值。 */
+function pageHidden(): boolean {
+  return document.visibilityState === 'hidden'
+}
 
 /* ---------------- 数据加载 ---------------- */
 
@@ -226,16 +232,32 @@ async function loadUsers(targetPage = 1): Promise<void> {
   }
 }
 
-async function loadDetail(userId: number): Promise<void> {
-  detailLoading.value = true
-  errorText.value = ''
+async function loadDetail(userId: number, silent = false): Promise<void> {
+  const sequence = ++detailSequence
+  if (!silent) {
+    detailLoading.value = true
+    errorText.value = ''
+  }
   try {
-    detail.value = await fetchPortraitDetail(userId)
+    const result = await fetchPortraitDetail(userId)
+    // 后台请求晚回来时，用户可能已经切到另一个人；旧响应不能把当前画像盖掉。
+    if (sequence !== detailSequence || selectedId.value !== userId) {
+      return
+    }
+    detail.value = result
+    if (silent) {
+      errorText.value = ''
+    }
   } catch (error: unknown) {
+    if (sequence !== detailSequence || silent) {
+      return
+    }
     errorText.value = readError(error, '加载画像详情失败')
     detail.value = null
   } finally {
-    detailLoading.value = false
+    if (sequence === detailSequence && !silent) {
+      detailLoading.value = false
+    }
   }
 }
 
@@ -255,6 +277,107 @@ async function refresh(): Promise<void> {
     return
   }
   await portrait.load()
+}
+
+/**
+ * 后台静默拉一次最新画像。
+ *
+ * <p>不切加载态、不闪失败提示；保留管理员当前选中的人与页码，若用户正在手动
+ * 搜索/刷新或详情请求还没回来就跳过这一拍，避免两个响应互相覆盖。</p>
+ */
+async function refreshSilently(): Promise<void> {
+  if (!alive || pageHidden() || autoRefreshing || listLoading.value || detailLoading.value) {
+    return
+  }
+  autoRefreshing = true
+  try {
+    if (!adminMode.value) {
+      await portrait.load(true)
+      return
+    }
+    const pageAtStart = userPage.value
+    const keywordAtStart = keyword.value
+    const selectedAtStart = selectedId.value
+    let result: Awaited<ReturnType<typeof fetchPortraitUsers>>
+    try {
+      result = await fetchPortraitUsers(keywordAtStart, pageAtStart, USER_PAGE_SIZE)
+    } catch {
+      // 后台一拍失败保留上次成功画面，下一拍继续；不把离线抖动甩给正在讲解的人。
+      return
+    }
+    if (
+      !alive ||
+      pageHidden() ||
+      keyword.value !== keywordAtStart ||
+      userPage.value !== pageAtStart ||
+      listLoading.value
+    ) {
+      return
+    }
+    users.value = result.items ?? []
+    userTotal.value = result.total ?? 0
+    userPage.value = result.page ?? pageAtStart
+    if (selectedId.value === null && users.value.length > 0) {
+      selectedId.value = users.value[0].userId
+      return
+    }
+    if (selectedAtStart !== null && selectedId.value === selectedAtStart) {
+      await loadDetail(selectedAtStart, true)
+    }
+  } finally {
+    autoRefreshing = false
+  }
+}
+
+function scheduleAutoRefresh(): void {
+  if (autoTimer !== null) {
+    window.clearTimeout(autoTimer)
+  }
+  if (!alive || pageHidden()) {
+    return
+  }
+  autoTimer = window.setTimeout(async () => {
+    autoTimer = null
+    if (!pageHidden()) {
+      await refreshSilently()
+    }
+    scheduleAutoRefresh()
+  }, AUTO_REFRESH_MS)
+}
+
+function startAutoRefresh(): void {
+  if (!alive) {
+    return
+  }
+  scheduleAutoRefresh()
+  document.addEventListener('visibilitychange', handleVisibilityRefresh)
+  window.addEventListener('focus', handleWindowFocus)
+}
+
+function stopAutoRefresh(): void {
+  alive = false
+  if (autoTimer !== null) {
+    window.clearTimeout(autoTimer)
+    autoTimer = null
+  }
+  document.removeEventListener('visibilitychange', handleVisibilityRefresh)
+  window.removeEventListener('focus', handleWindowFocus)
+}
+
+function handleVisibilityRefresh(): void {
+  if (document.visibilityState !== 'visible') {
+    if (autoTimer !== null) {
+      window.clearTimeout(autoTimer)
+      autoTimer = null
+    }
+    return
+  }
+  void refreshSilently()
+  scheduleAutoRefresh()
+}
+
+function handleWindowFocus(): void {
+  void refreshSilently()
 }
 
 function goUserPage(target: number): void {
@@ -356,8 +479,7 @@ function goSearch(): void {
 }
 
 onMounted(async () => {
-  mountedAt = Date.now()
-  trackPageView('portrait', '用户画像')
+  alive = true
   await portrait.load()
   if (adminMode.value) {
     await loadUsers(1)
@@ -365,11 +487,13 @@ onMounted(async () => {
       await loadDetail(selectedId.value)
     }
   }
+  if (alive) {
+    startAutoRefresh()
+  }
 })
 
 onBeforeUnmount(() => {
-  trackDwell(PAGE_TARGET, Date.now() - mountedAt)
-  void flush()
+  stopAutoRefresh()
 })
 </script>
 
@@ -382,20 +506,24 @@ onBeforeUnmount(() => {
           <h1>用户画像</h1>
           <p class="subtitle">
             <template v-if="adminMode">
-              全站用户的行为画像。点击、搜索、点赞、收藏、分享与停留时长实时累加成兴趣特征，
-              旧行为按 14 天半衰期衰减。选左侧某个人，右侧就是他一个人的画像。
+              全站用户的行为画像。浏览、搜索、地图点击、提交规划、收藏、分享与停留时长实时累加，
+              旧行为按 14 天半衰期衰减；本页每 10 秒自动更新，选左侧某个人即可查看。
             </template>
             <template v-else> 当前账号没有查看他人画像的权限，这里显示的是你自己的画像。 </template>
           </p>
         </div>
-        <button
-          type="button"
-          class="refresh"
-          :disabled="listLoading || detailLoading"
-          @click="refresh"
-        >
-          {{ listLoading || detailLoading ? '加载中…' : '刷新' }}
-        </button>
+        <div class="refresh-cluster">
+          <span class="auto-refresh-note"><i aria-hidden="true"></i>每 10 秒自动更新</span>
+          <button
+            type="button"
+            class="refresh"
+            :disabled="listLoading || detailLoading"
+            title="也可以立即刷新，切回本页时会自动更新"
+            @click="refresh"
+          >
+            {{ listLoading || detailLoading ? '加载中…' : '立即刷新' }}
+          </button>
+        </div>
       </div>
     </header>
 
@@ -594,7 +722,7 @@ onBeforeUnmount(() => {
             <span class="hint">收藏权重 5，是点击的 5 倍</span>
           </header>
           <p v-if="recentFavorites.length === 0" class="empty">
-            还没有收藏。在检索页点卡片右上角的心形就能收进来。
+            还没有收藏。在首页地图资料卡点「收藏」，喜欢的目的地就会出现在这里。
           </p>
           <template v-else>
             <ul class="fav-grid">
@@ -614,7 +742,7 @@ onBeforeUnmount(() => {
               </li>
             </ul>
             <button v-if="!adminMode" type="button" class="link-btn" @click="goSearch">
-              去检索页看看
+              去首页地图看看
             </button>
           </template>
         </section>
@@ -710,6 +838,32 @@ h1 {
   font-size: 13px;
   max-width: 680px;
   line-height: 1.7;
+}
+
+.refresh-cluster {
+  display: flex;
+  align-items: flex-end;
+  flex: 0 0 auto;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.auto-refresh-note {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--nv-muted, #64748b);
+  font-size: 10px;
+  letter-spacing: 0.035em;
+  white-space: nowrap;
+}
+
+.auto-refresh-note i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: #73d9c8;
+  box-shadow: 0 0 8px rgba(115, 217, 200, 0.54);
 }
 
 .refresh {

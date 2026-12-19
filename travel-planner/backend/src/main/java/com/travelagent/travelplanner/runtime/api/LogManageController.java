@@ -136,4 +136,3 @@ public class LogManageController {
         return ApiResponse.ok(service.suspectLogin(hours, threshold));
     }
 }
-

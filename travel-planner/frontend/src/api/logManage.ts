@@ -108,15 +108,11 @@ export async function fetchLogOverview(): Promise<LogOverview> {
 }
 
 /** 拉可疑登录来源，hours 为回看小时数、threshold 为失败次数阈值。 */
-export async function fetchSuspiciousLogins(
-  hours = 1,
-  threshold = 3
-): Promise<SuspiciousIp[]> {
-  return requestData<SuspiciousIp[]>(
-    '/v1/admin/suspicious-logins',
-    '可疑登录来源加载失败',
-    { hours, threshold }
-  )
+export async function fetchSuspiciousLogins(hours = 1, threshold = 3): Promise<SuspiciousIp[]> {
+  return requestData<SuspiciousIp[]>('/v1/admin/suspicious-logins', '可疑登录来源加载失败', {
+    hours,
+    threshold
+  })
 }
 
 /** 日志管理接口失败。 */

@@ -91,7 +91,7 @@ APP_DEV_ADMIN_PASSWORD=本地管理员密码
 
 其余端口和数据库地址模板已经配好，不用改。`.env.local` 只留在自己电脑上，不要发给别人或上传 Git。
 
-**想用真正的 AI**：再填 `DEEPSEEK_API_KEY`、`DEEPSEEK_MODEL=deepseek-chat`、`SPRING_AI_MODEL_CHAT=deepseek`；要查实时景点/路线还要填高德 **Web 服务** Key `AMAP_API_KEY`。不填也能打开系统，但 AI 使用规则降级、无法完成真实模型规划。
+**想用真正的 AI**：再填 `DEEPSEEK_API_KEY`、`DEEPSEEK_MODEL=deepseek-chat`、`SPRING_AI_MODEL_CHAT=deepseek`；要查实时景点/路线还要填高德 **Web 服务** Key `AMAP_API_KEY`。动态地图使用 `AMAP_JS_KEY`，如果高德后台为该 Key 启用了安全密钥，再配套填写 `AMAP_SECURITY_CODE`。不填也能打开系统，但 AI 使用规则降级、无法完成真实模型规划。
 
 ## 5. 用 IDEA 打开项目
 
@@ -145,6 +145,9 @@ docker compose -f travel-planner/docker-compose.yml up -d --build
 - [AGENTS.md](AGENTS.md)：所有贡献者必须遵守的工程约束。
 - [travel-planner/README.md](travel-planner/README.md)：数据库、Docker、测试与换电脑的完整说明。
 - [frontend/README.md](travel-planner/frontend/README.md)：前端页面、夜航设计、动效性能与开发规范。
+- [agent_core/README.md](travel-planner/agent_core/README.md)：多智能体、工具降级、成稿回调与智能体测试。
 - [界面与动效规范.md](travel-planner/docs/界面与动效规范.md)：开屏、漫游中国地图、头像选择、颜色与帧率基线。
+- [日志管理说明](travel-planner/docs/logging/log-manage.md)：后台概览、操作、登录、运行、错误与安全审计六类视图。
 - [课程要求对照.md](travel-planner/docs/课程要求对照.md)：课程 13 项要求与对应代码/测试。
+- [答辩评分对照.md](travel-planner/docs/答辩评分对照.md)：按期末答辩 100 分评分表逐项对照，含必须如实说明的缺口与演示主线。
 - [docs/README.md](travel-planner/docs/README.md)：接口契约、错误码、小风人设、素材来源等全部文档索引。

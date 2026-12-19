@@ -336,7 +336,10 @@ onBeforeUnmount(() => {
               <!-- 接入 / 退出提示：居中小字，不做气泡 -->
               <p v-if="message.senderRole === 'SYSTEM'" class="sys-notice">{{ message.content }}</p>
               <div v-else class="msg-row" :class="{ mine: message.senderRole === 'USER' }">
-                <div class="bubble" :class="{ 'bubble-sticker': message.contentType === 'STICKER' }">
+                <div
+                  class="bubble"
+                  :class="{ 'bubble-sticker': message.contentType === 'STICKER' }"
+                >
                   <img
                     v-if="message.contentType === 'STICKER' && stickerSrc(message.content)"
                     class="sticker"
@@ -353,7 +356,9 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- 常驻状态条：等待客服接入 / 客服某某正在服务 / 本轮已结束 -->
-        <p v-if="!loading" class="agent-state" :class="{ on: !waitingAgent }">{{ agentStateText }}</p>
+        <p v-if="!loading" class="agent-state" :class="{ on: !waitingAgent }">
+          {{ agentStateText }}
+        </p>
 
         <p v-if="closed" class="notice">上一轮会话已结束，发送消息将开启新的咨询。</p>
         <p v-if="errorText" class="notice error">{{ errorText }}</p>

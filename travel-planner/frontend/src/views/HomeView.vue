@@ -2,6 +2,8 @@
 import { defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
+import { trackClick, trackSearch } from '@/telemetry/track'
+
 const ChinaExplorer = defineAsyncComponent(() => import('@/components/ChinaExplorer.vue'))
 
 const router = useRouter()
@@ -43,6 +45,8 @@ const features = [
 function generateTrip(): void {
   const text = prompt.value.trim()
   if (text) {
+    // 首页搜索框记录的是用户的原始旅行意图；真正提交规划由 Planner 的 send 记录。
+    trackSearch(text)
     void router.push({ name: 'planner', query: { prompt: text, autoSend: '1' } })
     return
   }
@@ -53,12 +57,22 @@ function scrollToExplorer(): void {
   explorerSection.value?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
+function openExplorerFromCue(): void {
+  trackClick({ targetType: 'PAGE', targetId: 'home:map', targetName: '中国旅行灵感地图' })
+  scrollToExplorer()
+}
+
 /** 地图资料卡选好景点、天数和偏好后，直接带着完整上下文进入小风的规划会话。 */
 function planFromExplorer(planPrompt: string): void {
   void router.push({ name: 'planner', query: { prompt: planPrompt, autoSend: '1' } })
 }
 
-function applySuggestion(value: string): void {
+function applySuggestion(value: string, index: number): void {
+  trackClick({
+    targetType: 'PAGE',
+    targetId: `home:inspiration:${index + 1}`,
+    targetName: `灵感 · ${quickPrompts[index]?.label ?? '示例'}`
+  })
   prompt.value = value
   void nextTick(() => {
     document.querySelector<HTMLInputElement>('.search-bar__input')?.focus({ preventScroll: true })
@@ -159,11 +173,11 @@ onBeforeUnmount(() => {
         <div class="suggestion-row" aria-label="旅行灵感示例">
           <span class="suggestion-row__label">试试灵感</span>
           <button
-            v-for="item in quickPrompts"
+            v-for="(item, index) in quickPrompts"
             :key="item.label"
             type="button"
             class="suggestion-chip"
-            @click="applySuggestion(item.value)"
+            @click="applySuggestion(item.value, index)"
           >
             {{ item.label }}
           </button>
@@ -223,7 +237,7 @@ onBeforeUnmount(() => {
           </article>
         </div>
 
-        <button class="scroll-cue" type="button" @click="scrollToExplorer">
+        <button class="scroll-cue" type="button" @click="openExplorerFromCue">
           <span class="scroll-cue__mouse" aria-hidden="true"><i></i></span>
           <span>向下探索中国旅行地图</span>
         </button>

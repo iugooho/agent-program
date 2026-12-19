@@ -11,6 +11,15 @@
 - **全站暗色适配**：用户侧规划器/行程/个人中心与运营侧大屏、企业后台、RBAC、配置、客服、调试、知识图谱、画像、分群、权限验证，以及弹窗、客服和子组件均统一；不要再新增孤立白底卡片。
 - **性能**：开屏/首页只保留必要合成层动画；减少大面积持续滤镜、固定背景与高频 Vue 重渲染；所有动效支持 `prefers-reduced-motion`。实测基线与新页面检查单见 [docs/界面与动效规范.md](docs/界面与动效规范.md)。
 
+### 合入最终版 `hbtest` 后的增量
+
+- **后台日志管理**：企业后台新增「日志管理」，包含概览、操作、登录、运行、错误、安全审计六个子页；同一 IP 在窗口内失败登录达到阈值可标记可疑来源。旧 `/admin/logs`、`tab=runtime|logs` 及 `/admin/access` 地址兼容跳转，见 [docs/logging/log-manage.md](docs/logging/log-manage.md)。
+- **在线客服**：用户对话与后台接待共享连接三态（连接中/在线/未连接），断线重连后按游标补增量；支持接入、退出接待、结束对话，多实例通过 RabbitMQ `support.events` 广播，开关 `APP_SUPPORT_MQ_ENABLED` 默认关闭时单实例仍用进程内推送。
+- **成稿可靠落库**：Agent 在 run 完成后通过 `POST /internal/v1/agent/runs/{runId}/complete` 主动回调 Java，携带 `run_id/trip_id` 并由 `AgentRunItineraryHandler` 幂等写入业务库；与 Java 事件流拉取互为兜底，`V44__itinerary_run_binding.sql` 记录 run 与行程绑定。
+- **高德安全密钥**：`AMAP_JS_KEY` 可配套 `AMAP_SECURITY_CODE` 下发给地图，避免 JS API 2.0 水印/白底；真实值只放当地环境，不提交。
+- **后台权限按菜单细化**：`V43__admin_permission_granularity.sql` 把粗粒度后台权限拆到菜单/操作，旧的独立权限验证页收口到企业后台，RBAC 管理保留。日志管理读取 `runtime.log.read` 等权限点。
+- 以上功能全部采用交付分支的夜航视觉与质量门禁；后端 H2/PostgreSQL、SQLite、Elasticsearch、Canal 未随参照版回退，运行与测试仍按本文的统一 MySQL 8 口径。
+
 ## IDEA 原生一键启动
 
 用 IDEA 打开仓库根目录，选择共享配置 **`TripStar - 启动整套`**，点绿色 Run。它是原生 Compound，包含：
@@ -105,7 +114,7 @@ cd agent_core; ../.venv/Scripts/python.exe -m pytest tests -q
 
 后端测试环境可通过 `TEST_DB_URL` 指定 MySQL `_test` schema；默认 `jdbc:mysql://127.0.0.1:3306/travel_test`，从 `.env.local`/环境读取 `DB_USERNAME`、`DB_PASSWORD`。CI 必须提供 MySQL 8 服务。
 
-2026-12-18 基线：Java 473 passed / 4 skipped、Checkstyle 0；前端 104 tests passed、typecheck/lint（0 errors）/format/build 通过；Python pytest、Ruff 通过；Docker 链路已实测。性能对比、全站主题与协作硬约束见 [docs/界面与动效规范.md](docs/界面与动效规范.md)、[docs/图片来源.md](docs/图片来源.md) 与仓库根 `AGENTS.md`。
+2026-12-19 交付基线（`hb1.0` 对账合入 `hbtest@d08e443`）：Java **502 passed / 4 skipped**、Checkstyle 0、打包成功；前端 **119 tests passed**、ESLint 0 errors（2 条既有 warning）、Prettier/typecheck/build 通过；Python **372 passed**、Ruff 全通过。性能对比、全站主题、行为埋点与协作硬约束见 [docs/界面与动效规范.md](docs/界面与动效规范.md)、[docs/图片来源.md](docs/图片来源.md) 与仓库根 `AGENTS.md`；期末评分逐项风险见 [docs/答辩评分对照.md](docs/答辩评分对照.md)。
 
 ## 接口契约
 

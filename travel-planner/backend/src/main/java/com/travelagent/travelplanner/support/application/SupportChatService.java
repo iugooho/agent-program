@@ -281,7 +281,7 @@ public class SupportChatService {
      * @param adminId 操作的管理员
      * @return 更新后的会话摘要
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SupportConversationView release(long conversationId, long adminId) {
         SupportConversationRow conversation = requireConversation(conversationId);
         if (!"OPEN".equals(conversation.status())) {
@@ -317,7 +317,7 @@ public class SupportChatService {
      * @param adminId 操作的管理员
      * @return 更新后的会话摘要
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SupportConversationView close(long conversationId, long adminId) {
         SupportConversationRow conversation = requireConversation(conversationId);
         if (!"OPEN".equals(conversation.status())) {

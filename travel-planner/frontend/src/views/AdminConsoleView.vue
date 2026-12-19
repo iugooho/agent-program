@@ -168,6 +168,8 @@ function select(key: TabKey): void {
 <style scoped>
 .console {
   display: grid;
+  width: 100%;
+  min-width: 0;
   gap: 18px;
   max-width: 1180px;
   margin: 0 auto;
@@ -239,6 +241,11 @@ h1 {
 }
 
 .panels {
+  min-width: 0;
   min-height: 320px;
+}
+
+.panels > * {
+  min-width: 0;
 }
 </style>

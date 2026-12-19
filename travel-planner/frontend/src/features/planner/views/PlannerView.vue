@@ -17,7 +17,8 @@ import {
 import type { EditItem, PlanningSession } from '../api'
 import { copyText, downloadText, safeName, toMarkdown, toPlainText } from '../export'
 import { openRunEvents, type RunEventStream } from '../events'
-import { track } from '@/telemetry/track'
+import { track, trackClick } from '@/telemetry/track'
+import { planPointTargetOf, trackPlanSubmitted } from '@/telemetry/userEvents'
 import MarkdownText from '@/components/common/MarkdownText.vue'
 import KnowledgePanel from '@/features/planner/components/KnowledgePanel.vue'
 import type { PlannerKnowledgeHit } from '@/features/planner/components/KnowledgePanel.vue'
@@ -205,7 +206,15 @@ const mapCounts = computed(() => {
  */
 const mapPicked = ref<MapPoint | null>(null)
 function pickMapPoint(point: MapPoint): void {
-  mapPicked.value = mapPicked.value?.key === point.key ? null : point
+  if (mapPicked.value?.key === point.key) {
+    mapPicked.value = null
+    return
+  }
+  mapPicked.value = point
+  const target = planPointTargetOf(point)
+  if (target) {
+    trackClick(target)
+  }
 }
 /** 点地图空白处同样收起详情卡。 */
 function clearMapPick(): void {
@@ -492,6 +501,7 @@ async function send() {
   resetRunState()
   tripId.value = newTripId()
   draft.value = ''
+  trackPlanSubmitted(tripId.value, text)
 
   pushMessage('user', 'text', text)
   progressMessageId.value = pushMessage('assistant', 'progress').id
@@ -1112,6 +1122,11 @@ async function saveEdit(message: ChatMessage) {
     }
     message.itinerary = result
     editMessageId.value = null
+    trackClick({
+      targetType: 'ITINERARY',
+      targetId: tripId.value.slice(0, 64),
+      targetName: `调整行程：${result.title || message.itinerary.title || '成稿'}`.slice(0, 200)
+    })
     flashExport('已按你的修改重排')
   } catch (error) {
     editHint.value = describeError(error)
@@ -1855,19 +1870,19 @@ onBeforeUnmount(closeStream)
 }
 
 .session strong {
-  overflow: hidden;
   color: #111827;
   font-size: 13px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .session span {
-  overflow: hidden;
   color: #6b7280;
   font-size: 11px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .session-del {

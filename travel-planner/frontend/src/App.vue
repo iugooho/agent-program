@@ -6,6 +6,8 @@ import { NAVIGATION_ITEMS, visibleNavigation } from '@/auth/navigation'
 import SplashIntro from '@/components/SplashIntro.vue'
 import SupportChatWidget from '@/components/SupportChatWidget.vue'
 import { useAuthStore } from '@/stores/auth'
+import { enterDwell, flush, leaveDwell, trackPageView } from '@/telemetry/track'
+import { isPageTrackable, pageTargetOf } from '@/telemetry/pages'
 import { playSplash } from '@/utils/splash'
 import brandLogo from '@/assets/tripstar-logo-icon.png'
 
@@ -70,6 +72,9 @@ const headerNavigation = computed(() => {
 })
 
 async function handleLogout(): Promise<void> {
+  // 退出前先结算停留并冲刷，否则最后一段页面行为会随着令牌清除而无法归属。
+  leaveDwell()
+  await flush()
   await auth.logout()
   await router.push('/login')
 }
@@ -121,6 +126,26 @@ watch(
   { immediate: true }
 )
 
+/** 页面浏览与停留统一在壳层记录：每个已登录用户进入页面只记一次 VIEW，切页/隐藏时结算 DWELL。 */
+function syncPageTracking(name: unknown, authenticated: boolean): void {
+  leaveDwell()
+  void flush()
+  if (!authenticated || !isPageTrackable(name)) {
+    return
+  }
+  const target = pageTargetOf(name)
+  trackPageView(target.targetId, target.targetName ?? target.targetId)
+  enterDwell(target)
+}
+
+watch(
+  [() => route.name, () => auth.authenticated],
+  ([name, authenticated]) => {
+    syncPageTracking(name, authenticated)
+  },
+  { immediate: true, flush: 'sync' }
+)
+
 onMounted(() => {
   window.addEventListener('travel-planner:auth-expired', handleExpired)
   window.addEventListener('scroll', updateHeaderScroll, { passive: true })
@@ -155,7 +180,8 @@ onBeforeUnmount(() => {
       class="app-header"
       :class="{
         'app-header--home': isHomePage,
-        'app-header--scrolled': isHomePage && headerScrolled
+        'app-header--scrolled': isHomePage && headerScrolled,
+        'app-header--dense': auth.authenticated && isAdmin
       }"
     >
       <RouterLink
@@ -658,6 +684,30 @@ onBeforeUnmount(() => {
   .header-nav {
     gap: 22px;
   }
+
+  /* 管理员菜单多，窄一些时把导航换到第二行，既不截字也不挤出玻璃顶栏。 */
+  .app-header--dense {
+    height: auto;
+    min-height: 78px;
+    flex-wrap: wrap;
+    row-gap: 0;
+    padding-top: 10px;
+    padding-bottom: 0;
+  }
+
+  .app-header--dense .header-nav {
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    gap: 2px clamp(12px, 1.6vw, 20px);
+    margin-left: 0;
+    padding: 2px 0 10px;
+    overflow: visible;
+    white-space: normal;
+  }
+
+  .app-header--dense .account {
+    margin-left: auto;
+  }
 }
 
 @media (max-width: 900px) {
@@ -696,6 +746,13 @@ onBeforeUnmount(() => {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     background: rgba(3, 17, 22, 0.94);
+  }
+
+  .app-header--dense {
+    height: 68px;
+    min-height: 68px;
+    flex-wrap: nowrap;
+    padding-top: 0;
   }
 
   .brand {

@@ -4,14 +4,14 @@ import { computed, ref } from 'vue'
  * 本地收藏夹。
  *
  * <p>收藏是画像里权重最高的一类主动行为（FAVORITE 权重 5，是点击的 5 倍），
- * 所以在检索页必须真的有「收藏」这个动作，而不是只发一条假的埋点。
+ * 所以首页地图资料卡提供真实的「收藏」动作，再由页面写入同一份用户画像事件流水。
  * 后端暂无收藏表，这里先用 localStorage 落地，换设备不跟着走，
- * 但足以支撑「收藏 → 画像加权 → 下次推荐」这条链路跑通。</p>
+ * 本地列表与后端兴趣特征分开保存；新地图景点使用带命名空间的字符串稳定 id。</p>
  */
 
 /** 收藏条目，字段取得克制：列表页要的都在，详情随时能再查。 */
 export interface FavoriteItem {
-  id: number
+  id: string | number
   title: string
   /** attraction / restaurant / hotel */
   category: string
@@ -54,7 +54,7 @@ function persist(): void {
  *
  * @param id 条目主键
  */
-export function isFavorite(id: number): boolean {
+export function isFavorite(id: string | number): boolean {
   return items.value.some((item) => item.id === id)
 }
 

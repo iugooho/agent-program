@@ -87,7 +87,10 @@ backend DTO / Controller -> docs/openapi.json -> frontend/src/api/schema.ts
 | `scaffold-cli/` | `cd scaffold-cli` 后 `./mvnw.cmd -B clean verify -Pquality` |
 | 仅文档 / Agent 约定 | 检查 Markdown 链接、命令、路径与敏感信息；确认没有把未验证的测试结果写进去 |
 
-最近一次完整验证基线（2026-12-18）：Java `473` 测试通过、`4` 跳过、Checkstyle `0`；前端 `104` 测试通过、类型/格式/构建通过；Python pytest 与 Ruff 全通过；Docker 演示栈已真实验证。数字仅作基线，改动后以最新输出为准。
+最近一次完整验证基线（2026-12-19，`hb1.0` 合入最终版 `hbtest@d08e443` 后）：Java `502` 测试通过、`4` 跳过、Checkstyle `0`；前端 `119` 测试通过、类型/格式/构建通过；Python `372` 测试通过、Ruff 全通过。数字仅作基线，改动后以最新输出为准。
+
+- 合入的最终版能力包括后台「日志管理」六子页、客服多实例广播/连接三态/退出接待、成稿回调业务库兜底、高德 JS 安全密钥、后台权限按菜单细化；新增日志明细由统一夜航主题覆盖，不允许退回浅色面板。
+- 作为交付基线的分支是 `hb1.0`。`hbtest` 是最终版参照，不应把交付工作区整份切到 `hbtest` 来代替合并；仅需移植最终版增量时保留本分支已有界面、MySQL-only、事务和文档改动。
 
 ## 9. 文档地图
 
@@ -97,4 +100,5 @@ backend DTO / Controller -> docs/openapi.json -> frontend/src/api/schema.ts
 - [travel-planner/docs/README.md](travel-planner/docs/README.md)：接口契约、错误码、请求保护、小风人设、界面规范、课程对照与图片来源索引。
 - [travel-planner/docs/界面与动效规范.md](travel-planner/docs/界面与动效规范.md)：夜航视觉 token、页面覆盖、地图、开屏、头像与性能守则。
 - [travel-planner/docs/课程要求对照.md](travel-planner/docs/课程要求对照.md)：课程 13 项要求的实现与证据。
+- [travel-planner/docs/答辩评分对照.md](travel-planner/docs/答辩评分对照.md)：按 2024 级期末答辩评分表逐项核对，明确已实现、部分实现与未实现缺口。
 - 各子目录 `backend/README.md`、`agent_core/README.md`、`scaffold-cli/README.md` 说明各自边界；与本页冲突时以用户当轮明确要求为准，其次以本页工程约束为准。

@@ -25,12 +25,28 @@ import AdminSecurityAuditPanel from './AdminSecurityAuditPanel.vue'
 export type LogSubTab = 'overview' | 'operation' | 'login' | 'runtime' | 'error' | 'audit'
 
 const SUBTABS: { key: LogSubTab; label: string; hint: string }[] = [
-  { key: 'overview', label: '概览统计', hint: '四类日志的总量与今日增量、近七天趋势，先看这里判断要不要往下查' },
-  { key: 'operation', label: '操作日志', hint: '后台每次写操作自动落一条，可按人和时间窗查，支持导出' },
+  {
+    key: 'overview',
+    label: '概览统计',
+    hint: '四类日志的总量与今日增量、近七天趋势，先看这里判断要不要往下查'
+  },
+  {
+    key: 'operation',
+    label: '操作日志',
+    hint: '后台每次写操作自动落一条，可按人和时间窗查，支持导出'
+  },
   { key: 'login', label: '登录日志', hint: '登录成功与失败、人机验证、撤销会话、改密与注销' },
-  { key: 'runtime', label: '运行日志', hint: 'Agent、工具与外部数据源的每次调用留痕，可按原因码 / runId 下钻' },
+  {
+    key: 'runtime',
+    label: '运行日志',
+    hint: 'Agent、工具与外部数据源的每次调用留痕，可按原因码 / runId 下钻'
+  },
   { key: 'error', label: '错误日志', hint: '浏览器运行时错误，正文已截断脱敏，点行看堆栈' },
-  { key: 'audit', label: '安全审计', hint: '按 IP 聚合登录失败，达到阈值即标记可疑来源；规则可解释、阈值可调' }
+  {
+    key: 'audit',
+    label: '安全审计',
+    hint: '按 IP 聚合登录失败，达到阈值即标记可疑来源；规则可解释、阈值可调'
+  }
 ]
 
 const props = defineProps<{
@@ -88,7 +104,11 @@ const activeHint = () => SUBTABS.find((item) => item.key === active.value)?.hint
         v-show="active === 'runtime'"
         :initial="initialRuntime"
       />
-      <AdminErrorLogsPanel v-if="visited.error" v-show="active === 'error'" @open-runtime="select('runtime')" />
+      <AdminErrorLogsPanel
+        v-if="visited.error"
+        v-show="active === 'error'"
+        @open-runtime="select('runtime')"
+      />
       <AdminSecurityAuditPanel v-if="visited.audit" v-show="active === 'audit'" />
     </div>
   </div>

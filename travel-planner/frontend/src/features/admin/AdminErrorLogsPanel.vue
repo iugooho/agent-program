@@ -124,9 +124,7 @@ defineExpose({ load })
       </label>
       <button type="submit" :disabled="loading">查询</button>
       <button type="button" class="ghost" @click="reset">重置</button>
-      <button type="button" class="ghost" @click="emit('openRuntime')">
-        看运行失败事件 →
-      </button>
+      <button type="button" class="ghost" @click="emit('openRuntime')">看运行失败事件 →</button>
     </form>
 
     <p v-if="errorText" class="alert">
@@ -139,54 +137,56 @@ defineExpose({ load })
       当前条件下没有前端错误。只收登录之后页面里产生的运行时错误，登录页的报错不上报。
     </p>
 
-    <table v-else class="table">
-      <thead>
-        <tr>
-          <th class="col-time">时间</th>
-          <th class="col-user">账号</th>
-          <th class="col-kind">类型</th>
-          <th>摘要</th>
-          <th class="col-route">路由</th>
-        </tr>
-      </thead>
-      <tbody>
-        <template v-for="(log, index) in logs" :key="log.id">
-          <tr class="row" :class="{ 'row--open': expanded === index }" @click="toggle(index)">
-            <td class="nowrap">{{ timeText(log.createTime) }}</td>
-            <td>{{ log.username || '未登录' }}</td>
-            <td>
-              <span class="kind">{{ log.kind }}</span>
-            </td>
-            <td class="wrap">
-              {{ oneLine(log.message) }}
-              <span v-if="log.stack" class="more">点击看堆栈</span>
-            </td>
-            <td class="mono ellipsis" :title="log.route ?? ''">{{ log.route || '—' }}</td>
+    <div v-else class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr>
+            <th class="col-time">时间</th>
+            <th class="col-user">账号</th>
+            <th class="col-kind">类型</th>
+            <th>摘要</th>
+            <th class="col-route">路由</th>
           </tr>
-          <tr v-if="expanded === index" class="detail">
-            <td colspan="5">
-              <dl class="detail-grid">
-                <dt>服务端收到</dt>
-                <dd>{{ timeText(log.createTime) }}</dd>
-                <dt>浏览器时间</dt>
-                <dd>{{ log.clientTime || '—' }}</dd>
-                <dt>脚本地址</dt>
-                <dd class="mono break">{{ log.source || '—' }}</dd>
-                <dt>路由</dt>
-                <dd class="mono break">{{ log.route || '—' }}</dd>
-                <dt>客户端</dt>
-                <dd class="mono break">{{ log.userId ? `#${log.userId}` : '未登录' }}</dd>
-                <dt>堆栈</dt>
-                <dd>
-                  <pre v-if="log.stack">{{ log.stack }}</pre>
-                  <span v-else>—</span>
-                </dd>
-              </dl>
-            </td>
-          </tr>
-        </template>
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          <template v-for="(log, index) in logs" :key="log.id">
+            <tr class="row" :class="{ 'row--open': expanded === index }" @click="toggle(index)">
+              <td class="nowrap">{{ timeText(log.createTime) }}</td>
+              <td>{{ log.username || '未登录' }}</td>
+              <td>
+                <span class="kind">{{ log.kind }}</span>
+              </td>
+              <td class="wrap">
+                {{ oneLine(log.message) }}
+                <span v-if="log.stack" class="more">点击看堆栈</span>
+              </td>
+              <td class="mono wrap" :title="log.route ?? ''">{{ log.route || '—' }}</td>
+            </tr>
+            <tr v-if="expanded === index" class="detail">
+              <td colspan="5">
+                <dl class="detail-grid">
+                  <dt>服务端收到</dt>
+                  <dd>{{ timeText(log.createTime) }}</dd>
+                  <dt>浏览器时间</dt>
+                  <dd>{{ log.clientTime || '—' }}</dd>
+                  <dt>脚本地址</dt>
+                  <dd class="mono break">{{ log.source || '—' }}</dd>
+                  <dt>路由</dt>
+                  <dd class="mono break">{{ log.route || '—' }}</dd>
+                  <dt>客户端</dt>
+                  <dd class="mono break">{{ log.userId ? `#${log.userId}` : '未登录' }}</dd>
+                  <dt>堆栈</dt>
+                  <dd>
+                    <pre v-if="log.stack">{{ log.stack }}</pre>
+                    <span v-else>—</span>
+                  </dd>
+                </dl>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
 
     <div class="pager">
       <span>共 {{ total }} 条，第 {{ page }} / {{ pageCount }} 页</span>
@@ -284,6 +284,17 @@ button:disabled {
   table-layout: fixed;
 }
 
+.table-scroll {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+
+.table-scroll .table {
+  min-width: 900px;
+}
+
 .table th,
 .table td {
   padding: 10px 12px;
@@ -305,7 +316,7 @@ button:disabled {
 }
 
 .col-time {
-  width: 160px;
+  width: 200px;
 }
 
 .col-user {

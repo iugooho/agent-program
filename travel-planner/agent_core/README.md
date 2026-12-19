@@ -88,6 +88,15 @@ cd agent_core
 
 用例通过 monkeypatch 回放固定报文，不需要真实 API Key 或外网。`scripts/eval_runs.py` 等回归评估会调用真实模型，属于可选手工评估。
 
+## 成稿回调（`app/java_callback.py`）
+
+出稿完成后，智能体主动调用 Java 的 `POST /internal/v1/agent/runs/{runId}/complete`，把成稿推入业务库 `itineraries`；请求携带 `run_id`、`trip_id` 与成稿，Java 侧按 `run_id` 幂等落库，并与 Java 订阅事件流时自行拉取的路径互为兜底。
+
+- 仅在 `completed` 时推送；追问、失败、取消没有成稿，不写空版本。
+- 使用后台线程异步发送，超时 5 秒；5xx 重试一次，4xx 不重试，发送失败只记日志，不影响已经完成的规划结果。
+- `APP_BACKEND_BASE_URL` 是回调与知识图谱共用的 Java 基地址；`APP_ITINERARY_CALLBACK_ENABLED` 默认开启，离线评测或批量测试关闭，避免把样例行程写进业务库。测试夹具已默认关闭。
+- `APP_ITINERARY_CALLBACK_ENABLED` 的模板已加入 [`.env.example`](.env.example)。回调只落新成稿，后续改稿仍走 Java 自己的修订持久化通道，不混用同一个 run 的多个版本。
+
 ## 已知边界
 
 - 票价为估算或已配置数据源结果，不替代 12306、航司、酒店实时库存与下单；出行前需要再次核实价格、天气、开放时间和预约要求。

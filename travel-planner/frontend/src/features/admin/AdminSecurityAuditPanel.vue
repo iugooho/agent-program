@@ -98,6 +98,15 @@ function changeWindow(nextHours: number): void {
   void load()
 }
 
+function onWindowChange(event: Event): void {
+  changeWindow(Number((event.target as HTMLSelectElement).value))
+}
+
+function onThresholdChange(event: Event): void {
+  threshold.value = Number((event.target as HTMLSelectElement).value)
+  void load()
+}
+
 onMounted(() => {
   void load()
 })
@@ -111,13 +120,13 @@ defineExpose({ load })
       <h3>登录爆破筛查</h3>
       <p>
         同一 IP 在
-        <select :value="hours" @change="changeWindow(Number(($event.target as HTMLSelectElement).value))">
+        <select :value="hours" @change="onWindowChange">
           <option v-for="item in WINDOWS" :key="item.hours" :value="item.hours">
             {{ item.label }}
           </option>
         </select>
         内出现
-        <select :value="threshold" @change="threshold = Number(($event.target as HTMLSelectElement).value); load()">
+        <select :value="threshold" @change="onThresholdChange">
           <option v-for="item in THRESHOLDS" :key="item" :value="item">{{ item }} 次</option>
         </select>
         及以上失败（登录失败、人机验证失败），即标记为可疑来源。
@@ -139,47 +148,51 @@ defineExpose({ load })
       {{ windowLabel }}没有达到阈值的来源。想验证规则可以连续输错几次密码再回来刷新。
     </p>
 
-    <table v-else class="table">
-      <thead>
-        <tr>
-          <th class="col-ip">来源 IP</th>
-          <th class="col-count">失败次数</th>
-          <th class="col-time">首次</th>
-          <th class="col-time">最近</th>
-          <th>被尝试的账号</th>
-        </tr>
-      </thead>
-      <tbody>
-        <template v-for="row in rows" :key="row.clientIp">
-          <tr class="row" @click="toggle(row)">
-            <td class="mono">
-              <span class="caret">{{ expandedIp === row.clientIp ? '▾' : '▸' }}</span>
-              {{ row.clientIp }}
-            </td>
-            <td><span class="badge">{{ row.failureCount }}</span></td>
-            <td class="nowrap">{{ timeText(row.firstTime) }}</td>
-            <td class="nowrap">{{ timeText(row.lastTime) }}</td>
-            <td class="wrap">{{ row.accounts || '未知账号' }}</td>
+    <div v-else class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr>
+            <th class="col-ip">来源 IP</th>
+            <th class="col-count">失败次数</th>
+            <th class="col-time">首次</th>
+            <th class="col-time">最近</th>
+            <th>被尝试的账号</th>
           </tr>
-          <tr v-if="expandedIp === row.clientIp" class="detail">
-            <td colspan="5">
-              <p v-if="detailLoading" class="hint hint--tight">正在拉取该 IP 的失败明细…</p>
-              <p v-else-if="details.length === 0" class="hint hint--tight">
-                这个窗口内没取到明细（可能已被留存策略清理）。
-              </p>
-              <ul v-else class="events">
-                <li v-for="item in details" :key="item.id">
-                  <span class="nowrap">{{ timeText(item.createTime) }}</span>
-                  <span class="tag">{{ eventLabel(item.eventType) }}</span>
-                  <strong>{{ item.username || '未知账号' }}</strong>
-                  <span class="events__desc">{{ item.description || '—' }}</span>
-                </li>
-              </ul>
-            </td>
-          </tr>
-        </template>
-      </tbody>
-    </table>
+        </thead>
+        <tbody>
+          <template v-for="row in rows" :key="row.clientIp">
+            <tr class="row" @click="toggle(row)">
+              <td class="mono">
+                <span class="caret">{{ expandedIp === row.clientIp ? '▾' : '▸' }}</span>
+                {{ row.clientIp }}
+              </td>
+              <td>
+                <span class="badge">{{ row.failureCount }}</span>
+              </td>
+              <td class="nowrap">{{ timeText(row.firstTime) }}</td>
+              <td class="nowrap">{{ timeText(row.lastTime) }}</td>
+              <td class="wrap">{{ row.accounts || '未知账号' }}</td>
+            </tr>
+            <tr v-if="expandedIp === row.clientIp" class="detail">
+              <td colspan="5">
+                <p v-if="detailLoading" class="hint hint--tight">正在拉取该 IP 的失败明细…</p>
+                <p v-else-if="details.length === 0" class="hint hint--tight">
+                  这个窗口内没取到明细（可能已被留存策略清理）。
+                </p>
+                <ul v-else class="events">
+                  <li v-for="item in details" :key="item.id">
+                    <span class="nowrap">{{ timeText(item.createTime) }}</span>
+                    <span class="tag">{{ eventLabel(item.eventType) }}</span>
+                    <strong>{{ item.username || '未知账号' }}</strong>
+                    <span class="events__desc">{{ item.description || '—' }}</span>
+                  </li>
+                </ul>
+              </td>
+            </tr>
+          </template>
+        </tbody>
+      </table>
+    </div>
   </div>
 </template>
 
@@ -277,6 +290,17 @@ defineExpose({ load })
   table-layout: fixed;
 }
 
+.table-scroll {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+
+.table-scroll .table {
+  min-width: 900px;
+}
+
 .table th,
 .table td {
   padding: 10px 12px;
@@ -302,7 +326,7 @@ defineExpose({ load })
 }
 
 .col-time {
-  width: 170px;
+  width: 200px;
 }
 
 .row {

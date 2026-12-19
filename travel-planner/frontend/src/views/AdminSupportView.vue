@@ -53,7 +53,10 @@ const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)
 const selectedClosed = computed(() => selected.value?.status === 'CLOSED')
 /** 只有自己接入的会话才能发言：未接入 / 别人接入 / 已结束都锁输入框。 */
 const canReply = computed(
-  () => !!selected.value && selected.value.status === 'OPEN' && selected.value.assigneeId === (auth.user?.id ?? 0)
+  () =>
+    !!selected.value &&
+    selected.value.status === 'OPEN' &&
+    selected.value.assigneeId === (auth.user?.id ?? 0)
 )
 const replyLockedHint = computed(() => {
   if (!selected.value) {
@@ -429,7 +432,12 @@ onBeforeUnmount(() => {
               <span v-else-if="selected.assigneeId" class="chat-sub">
                 客服 {{ selected.assigneeName || '' }} 已接入
               </span>
-              <button v-if="canReply" class="ghost small" type="button" @click="releaseConversation">
+              <button
+                v-if="canReply"
+                class="ghost small"
+                type="button"
+                @click="releaseConversation"
+              >
                 退出接待
               </button>
               <button v-if="canReply" class="danger small" type="button" @click="closeConversation">
@@ -445,7 +453,10 @@ onBeforeUnmount(() => {
               <!-- 接入 / 退出提示：居中一行小字 -->
               <p v-if="message.senderRole === 'SYSTEM'" class="sys-notice">{{ message.content }}</p>
               <div v-else class="msg-row" :class="{ mine: message.senderRole === 'ADMIN' }">
-                <div class="bubble" :class="{ 'bubble-sticker': message.contentType === 'STICKER' }">
+                <div
+                  class="bubble"
+                  :class="{ 'bubble-sticker': message.contentType === 'STICKER' }"
+                >
                   <img
                     v-if="message.contentType === 'STICKER' && stickerSrc(message.content)"
                     class="sticker"
@@ -480,10 +491,17 @@ onBeforeUnmount(() => {
               rows="2"
               maxlength="2000"
               :disabled="!canReply"
-              :placeholder="canReply ? '回复用户，Enter 发送，Shift+Enter 换行' : '接入对话后才能回复'"
+              :placeholder="
+                canReply ? '回复用户，Enter 发送，Shift+Enter 换行' : '接入对话后才能回复'
+              "
               @keydown="onKeydown"
             />
-            <button class="primary" type="button" :disabled="!canReply || sending || !draft.trim()" @click="send">
+            <button
+              class="primary"
+              type="button"
+              :disabled="!canReply || sending || !draft.trim()"
+              @click="send"
+            >
               发送
             </button>
           </footer>

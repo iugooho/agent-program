@@ -1,4 +1,5 @@
 import { submitEvents, type TrackedEvent } from '@/api/portrait'
+import { getAccessToken } from '@/auth/tokenStorage'
 
 /** 队列达到该条数立即上报，避免一次请求过大。 */
 const MAX_BATCH = 10
@@ -24,6 +25,10 @@ let installed = false
  * 页面隐藏/卸载时也会强制冲刷，避免用户关页面时丢数据。</p>
  */
 export function track(event: TrackedEvent): void {
+  // 行为归属于当前登录用户：游客的浏览/点击不进入队列，避免登录后误算到新账号名下。
+  if (!getAccessToken()) {
+    return
+  }
   queue.push(event)
   if (queue.length >= MAX_BATCH) {
     void flush()
@@ -40,6 +45,10 @@ export async function flush(): Promise<void> {
   }
   const batch = queue
   queue = []
+  // 退出登录或令牌过期后不能再提交上一位用户的队列。
+  if (!getAccessToken()) {
+    return
+  }
   try {
     await submitEvents(batch)
   } catch {

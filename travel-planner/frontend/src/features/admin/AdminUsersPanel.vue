@@ -128,50 +128,52 @@ defineExpose({ load })
     <p v-if="loading" class="hint">正在加载用户…</p>
     <p v-else-if="users.length === 0" class="hint">没有匹配的用户。</p>
 
-    <table v-else class="table">
-      <thead>
-        <tr>
-          <th>账号</th>
-          <th>昵称</th>
-          <th>邮箱</th>
-          <th>角色</th>
-          <th>状态</th>
-          <th>注册时间</th>
-          <th>最近登录</th>
-          <th>操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="user in users" :key="user.id">
-          <td>
-            <strong>{{ user.username }}</strong>
-            <span v-if="isSelf(user)" class="self-tag">本人</span>
-          </td>
-          <td>{{ user.nickname || '—' }}</td>
-          <td>{{ user.email || '—' }}</td>
-          <td>
-            <code>{{ user.role }}</code>
-          </td>
-          <td>
-            <span class="badge" :class="`badge--${user.status.toLowerCase()}`">
-              {{ statusLabel(user.status) }}
-            </span>
-          </td>
-          <td>{{ timeText(user.createTime) }}</td>
-          <td>{{ timeText(user.lastLoginTime) }}</td>
-          <td>
-            <button
-              type="button"
-              class="link"
-              :disabled="isSelf(user) || busyId === user.id || user.status === 'DELETED'"
-              @click="toggle(user)"
-            >
-              {{ busyId === user.id ? '处理中…' : user.status === 'DISABLED' ? '启用' : '禁用' }}
-            </button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div v-else class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>账号</th>
+            <th>昵称</th>
+            <th>邮箱</th>
+            <th>角色</th>
+            <th>状态</th>
+            <th>注册时间</th>
+            <th>最近登录</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="user in users" :key="user.id">
+            <td>
+              <strong>{{ user.username }}</strong>
+              <span v-if="isSelf(user)" class="self-tag">本人</span>
+            </td>
+            <td>{{ user.nickname || '—' }}</td>
+            <td>{{ user.email || '—' }}</td>
+            <td>
+              <code>{{ user.role }}</code>
+            </td>
+            <td>
+              <span class="badge" :class="`badge--${user.status.toLowerCase()}`">
+                {{ statusLabel(user.status) }}
+              </span>
+            </td>
+            <td>{{ timeText(user.createTime) }}</td>
+            <td>{{ timeText(user.lastLoginTime) }}</td>
+            <td>
+              <button
+                type="button"
+                class="link"
+                :disabled="isSelf(user) || busyId === user.id || user.status === 'DELETED'"
+                @click="toggle(user)"
+              >
+                {{ busyId === user.id ? '处理中…' : user.status === 'DISABLED' ? '启用' : '禁用' }}
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
     <div class="pager">
       <span>共 {{ total }} 个账号，第 {{ page }} / {{ pageCount }} 页</span>
@@ -188,6 +190,7 @@ defineExpose({ load })
 <style scoped>
 .panel {
   display: grid;
+  min-width: 0;
   gap: 16px;
 }
 
@@ -271,6 +274,13 @@ defineExpose({ load })
   border-collapse: collapse;
   background: #fff;
   font-size: 14px;
+}
+
+.table-scroll {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
 }
 
 .table th,
