@@ -71,6 +71,32 @@ public class SupportRealtimePublisher {
     }
 
     /**
+     * 把一条客服事件推给本机所有相关连接。
+     *
+     * <p>进程内直推和 MQ 消费端都调这一个入口：谁投递不重要，
+     * 最终都是"给这个用户推一条、给所有在线管理员推一条、再刷一次会话摘要"。</p>
+     *
+     * @param event 客服事件
+     */
+    public void apply(SupportEvent event) {
+        if (event == null) {
+            return;
+        }
+        if (event.message() != null) {
+            messagingTemplate.convertAndSend(USER_TOPIC_PREFIX + event.userId(), event.message());
+        }
+        if (event.conversation() != null) {
+            // 用户侧也要一份会话摘要：靠它把「等待客服接入」换成「客服已接入」，
+            // 光有系统消息那一行小字，状态条会一直挂在那里
+            messagingTemplate.convertAndSend(USER_TOPIC_PREFIX + event.userId(), event.conversation());
+            messagingTemplate.convertAndSend(ADMIN_TOPIC, event.conversation());
+        }
+        if (event.message() != null) {
+            messagingTemplate.convertAndSend(ADMIN_TOPIC, event.message());
+        }
+    }
+
+    /**
      * 把一条错误提示回给发送人。
      *
      * <p>不用 STOMP 的 ERROR 帧：默认的 SimpleBroker 不会把 {@code @MessageMapping}

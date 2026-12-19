@@ -9,6 +9,7 @@ import {
   type SupportMessageView
 } from '@/api/support'
 import { createSupportChatClient, type SupportChatClient } from '@/realtime/supportChat'
+import { getAccessToken } from '@/auth/tokenStorage'
 import { SUPPORT_STICKERS, stickerLabel, stickerSrc } from '@/components/supportStickers'
 import { useAuthStore } from '@/stores/auth'
 
@@ -17,7 +18,11 @@ const auth = useAuthStore()
 const open = ref(false)
 const loading = ref(false)
 const sending = ref(false)
-const connected = ref(false)
+/**
+ * 实时连接的三态：正在连 / 已连上 / 断了。
+ * 不能只用一个布尔——没连上时如果还写“已连接”，用户会以为消息发出去了，实际全丢。
+ */
+const connection = ref<'connecting' | 'online' | 'offline'>('connecting')
 const conversation = ref<SupportConversationView | null>(null)
 const messages = ref<SupportMessageView[]>([])
 const draft = ref('')
@@ -37,6 +42,25 @@ let pendingMsgId: string | null = null
 const myId = computed(() => auth.user?.id ?? 0)
 const closed = computed(() => conversation.value?.status === 'CLOSED')
 const canSend = computed(() => draft.value.trim().length > 0 && !sending.value)
+/** 顶部状态位文案：只有真的连上才说已连接，断线一律说未连接。 */
+const connectionText = computed(() => {
+  if (connection.value === 'online') {
+    return '已连接'
+  }
+  return connection.value === 'connecting' ? '连接中…' : '未连接'
+})
+/** 会话已开但还没人接入：底部常驻「等待客服接入」。 */
+const waitingAgent = computed(() => !closed.value && !conversation.value?.assigneeId)
+const agentStateText = computed(() => {
+  if (closed.value) {
+    return '本轮会话已结束'
+  }
+  if (conversation.value?.assigneeId) {
+    const name = conversation.value.assigneeName || '客服'
+    return `客服 ${name} 正在为您服务`
+  }
+  return '等待客服接入…'
+})
 
 function timeOf(value?: string | null): string {
   if (!value) {
@@ -102,6 +126,12 @@ function connect(): void {
   if (client || !myId.value) {
     return
   }
+  // 没拿到 token 时客户端是个空壳，永远不会回调连接成功，直接判定为未连接
+  if (!getAccessToken()) {
+    connection.value = 'offline'
+    return
+  }
+  connection.value = 'connecting'
   client = createSupportChatClient({
     userId: myId.value,
     onMessage: (message) => {
@@ -121,7 +151,7 @@ function connect(): void {
       }
     },
     onStatus: (value) => {
-      connected.value = value
+      connection.value = value ? 'online' : 'offline'
       if (value) {
         void pullMissed()
       }
@@ -197,7 +227,13 @@ async function dispatch(content: string, contentType: 'TEXT' | 'STICKER'): Promi
   }
   // 会话被结束过：先开一条新的，否则后端会以“会话已结束”拒收
   if (!conversation.value || closed.value) {
+    const switchingFromClosed = closed.value
     conversation.value = null
+    if (switchingFromClosed) {
+      // 换到新会话：旧会话的消息和游标都不能留在新窗口里
+      messages.value = []
+      lastMessageId = 0
+    }
     const view = await ensureConversation()
     if (!view) {
       return false
@@ -283,8 +319,8 @@ onBeforeUnmount(() => {
         <header class="panel-head">
           <div class="head-main">
             <span class="head-title">在线客服</span>
-            <span class="head-status" :class="{ on: connected }">
-              {{ connected ? '已连接' : '连接中…' }}
+            <span class="head-status" :class="connection">
+              {{ connectionText }}
             </span>
           </div>
           <button class="icon-btn" type="button" aria-label="收起" @click="close">✕</button>
@@ -296,26 +332,33 @@ onBeforeUnmount(() => {
             <p v-if="!messages.length" class="hint">
               有任何行程规划、订单或使用问题，直接发消息给管理员。
             </p>
-            <div
-              v-for="message in messages"
-              :key="message.id"
-              class="msg-row"
-              :class="{ mine: message.senderRole === 'USER' }"
-            >
-              <div class="bubble" :class="{ 'bubble-sticker': message.contentType === 'STICKER' }">
-                <img
-                  v-if="message.contentType === 'STICKER' && stickerSrc(message.content)"
-                  class="sticker"
-                  :src="stickerSrc(message.content) ?? ''"
-                  :alt="stickerLabel(message.content) ?? '表情'"
-                />
-                <p v-else class="bubble-text">{{ message.content }}</p>
-                <span class="bubble-time">{{ timeOf(message.createTime) }}</span>
+            <template v-for="message in messages" :key="message.id">
+              <!-- 接入 / 退出提示：居中小字，不做气泡 -->
+              <p v-if="message.senderRole === 'SYSTEM'" class="sys-notice">{{ message.content }}</p>
+              <div v-else class="msg-row" :class="{ mine: message.senderRole === 'USER' }">
+                <div
+                  class="bubble"
+                  :class="{ 'bubble-sticker': message.contentType === 'STICKER' }"
+                >
+                  <img
+                    v-if="message.contentType === 'STICKER' && stickerSrc(message.content)"
+                    class="sticker"
+                    :src="stickerSrc(message.content) ?? ''"
+                    :alt="stickerLabel(message.content) ?? '表情'"
+                  />
+                  <p v-else class="bubble-text">{{ message.content }}</p>
+                  <span class="bubble-time">{{ timeOf(message.createTime) }}</span>
+                </div>
               </div>
-            </div>
+            </template>
             <p v-if="sending" class="hint sending">发送中…</p>
           </template>
         </div>
+
+        <!-- 常驻状态条：等待客服接入 / 客服某某正在服务 / 本轮已结束 -->
+        <p v-if="!loading" class="agent-state" :class="{ on: !waitingAgent }">
+          {{ agentStateText }}
+        </p>
 
         <p v-if="closed" class="notice">上一轮会话已结束，发送消息将开启新的咨询。</p>
         <p v-if="errorText" class="notice error">{{ errorText }}</p>
@@ -458,8 +501,12 @@ onBeforeUnmount(() => {
   color: #94a3b8;
 }
 
-.head-status.on {
+.head-status.online {
   color: #4ade80;
+}
+
+.head-status.offline {
+  color: #f87171;
 }
 
 .icon-btn {
@@ -545,6 +592,29 @@ onBeforeUnmount(() => {
   color: #b45309;
   background: #fffbeb;
   border-top: 1px solid #fde68a;
+}
+
+/* 接入 / 退出提示：居中小字 */
+.sys-notice {
+  margin: 8px 0;
+  font-size: 11px;
+  color: #94a3b8;
+  text-align: center;
+}
+
+/* 常驻状态条：等待客服接入 / 客服正在服务 */
+.agent-state {
+  margin: 0;
+  padding: 6px 14px;
+  font-size: 11px;
+  color: #94a3b8;
+  text-align: center;
+  background: #f8fafc;
+  border-top: 1px solid #eef2f7;
+}
+
+.agent-state.on {
+  color: #0f766e;
 }
 
 .notice.error {

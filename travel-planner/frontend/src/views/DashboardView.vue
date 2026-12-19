@@ -2223,10 +2223,14 @@ onBeforeUnmount(() => {
 }
 
 .perf__note {
-  flex: none;
+  flex: 1 1 180px;
+  min-width: 0;
   color: #5f8fae;
   font-size: 10px;
   letter-spacing: 0.02em;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-align: right;
 }
 
 .perf__empty {
@@ -2299,6 +2303,7 @@ onBeforeUnmount(() => {
 .pane__head {
   display: flex;
   flex: none;
+  flex-wrap: wrap;
   gap: 8px;
   align-items: center;
   justify-content: space-between;
@@ -2325,10 +2330,9 @@ onBeforeUnmount(() => {
 }
 
 .pane__badge--tiny {
-  overflow: hidden;
-  max-width: 170px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .stat4 {
@@ -2475,6 +2479,7 @@ onBeforeUnmount(() => {
   color: #4f7291;
   font-size: 10px;
   line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .loading {
@@ -2553,6 +2558,9 @@ onBeforeUnmount(() => {
 }
 
 :deep(.chart-panel__head) {
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 3px 8px;
   margin-bottom: 0;
   padding: 8px 11px;
   border-bottom: 1px solid rgba(94, 231, 255, 0.16);
@@ -2570,11 +2578,26 @@ onBeforeUnmount(() => {
 }
 
 :deep(.chart-panel__title) {
+  flex: 0 0 auto;
   color: #c8ecff;
   font-size: 13px;
   font-weight: 500;
   letter-spacing: 0.12em;
+  line-height: 1.45;
+  white-space: nowrap;
   text-shadow: 0 0 12px rgba(94, 231, 255, 0.45);
+}
+
+:deep(.chart-panel__note) {
+  flex: 1 1 130px;
+  overflow: visible;
+  color: #8fc4e6;
+  font-size: 10px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  text-align: right;
+  text-overflow: clip;
+  white-space: normal;
 }
 
 :deep(.chart-panel__canvas) {

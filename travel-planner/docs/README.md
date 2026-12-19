@@ -37,7 +37,9 @@ npm --prefix frontend run gen:api
 - [request-protection.md](request-protection.md)：请求 ID、幂等、防重放与 Actuator 暴露规则。
 - [persona-xiaofeng.md](persona-xiaofeng.md)：对话助手「小风」的人设与表达边界。
 - [界面与动效规范.md](界面与动效规范.md)：夜航视觉 token、全站页面覆盖、开屏/地图/头像工作室、性能基线与新页面检查单。
+- [logging/log-manage.md](logging/log-manage.md)：后台日志管理六类视图、四张来源表、查询口径与旧链接兼容。
 - [课程要求对照.md](课程要求对照.md)：13 项课程要求的实现位置、测试与证据。
+- [答辩评分对照.md](答辩评分对照.md)：按 2024 级期末答辩评分表逐项核对整体设计、部署与技术答辩 13 组指标；区分已实现、部分实现与未实现风险及演示主线。
 - [图片来源.md](图片来源.md)：首页探索地图 16 张自托管景点图的来源与使用说明。
 
 项目级协作与移植约束统一在仓库根 `AGENTS.md`；各应用 README 只说明各自目录的运行、结构与验证命令。

@@ -16,7 +16,7 @@ export interface SupportMessageView {
   id: number
   conversationId: number
   senderId: number
-  senderRole: 'USER' | 'ADMIN'
+  senderRole: 'USER' | 'ADMIN' | 'SYSTEM'
   content: string
   contentType: string
   clientMsgId?: string | null
@@ -31,6 +31,8 @@ export interface SupportConversationView {
   nickname?: string
   status: 'OPEN' | 'CLOSED'
   assigneeId?: number | null
+  /** 接待客服的显示名，未接入时为空；「客服已接入」提示用它 */
+  assigneeName?: string | null
   unreadForUser: number
   unreadForAdmin: number
   lastMessageAt?: string | null
@@ -167,6 +169,20 @@ export async function claimSupportConversation(
     )
     return unwrap(data)
   } catch (error: unknown) {
+    return toError(error)
+  }
+}
+
+/** 后台：退出接待。会话仍进行中，之后可以再接入。 */
+export async function releaseSupportConversation(
+  conversationId: number
+): Promise<SupportConversationView> {
+  try {
+    const { data } = await http.post<ApiEnvelope<SupportConversationView>>(
+      `/v1/admin/support/conversations/${conversationId}/release`
+    )
+    return unwrap(data)
+  } catch (error) {
     return toError(error)
   }
 }

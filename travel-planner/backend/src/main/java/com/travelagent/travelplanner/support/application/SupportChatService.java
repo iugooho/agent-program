@@ -39,11 +39,17 @@ public class SupportChatService {
     private static final String ROLE_USER = "USER";
     private static final String ROLE_ADMIN = "ADMIN";
 
+    /** 系统提示的发送角色：不属于任何一侧，前端据此居中渲染。 */
+    private static final String ROLE_SYSTEM = "SYSTEM";
+
     /** 内容类型：纯文本。 */
     private static final String TYPE_TEXT = "TEXT";
 
     /** 内容类型：表情，{@code content} 里存表情 id。 */
     private static final String TYPE_STICKER = "STICKER";
+
+    /** 内容类型：系统提示（客服已接入 / 已退出），只由服务端生成，前端居中显示成一行小字。 */
+    private static final String TYPE_SYSTEM = "SYSTEM";
 
     /**
      * 表情 id 的形状：小写字母、数字和连字符。
@@ -54,17 +60,17 @@ public class SupportChatService {
     private static final Pattern STICKER_ID = Pattern.compile("^[a-z0-9-]{1,32}$");
 
     private final SupportMapper supportMapper;
-    private final SupportRealtimePublisher publisher;
+    private final SupportEventDispatcher dispatcher;
 
     /**
      * 构造服务。
      *
      * @param supportMapper 会话与消息读写
-     * @param publisher 实时推送
+     * @param dispatcher 事件分发：开了 MQ 就广播给各实例，否则进程内直推
      */
-    public SupportChatService(SupportMapper supportMapper, SupportRealtimePublisher publisher) {
+    public SupportChatService(SupportMapper supportMapper, SupportEventDispatcher dispatcher) {
         this.supportMapper = supportMapper;
-        this.publisher = publisher;
+        this.dispatcher = dispatcher;
     }
 
     /**
@@ -164,9 +170,7 @@ public class SupportChatService {
         SupportMessageView message = persist(targetId, userId, ROLE_USER, content, contentType, clientMsgId);
         supportMapper.touchConversation(targetId);
         supportMapper.incrementUnreadForAdmin(targetId);
-        publisher.pushToUser(userId, message);
-        publisher.pushMessageToAdmins(message);
-        publisher.pushToAdmins(SupportConversationView.from(supportMapper.findById(targetId)));
+        dispatcher.dispatch(SupportEvent.message(targetId, userId, null, null, message, snapshot(targetId)));
         return message;
     }
 
@@ -191,15 +195,21 @@ public class SupportChatService {
         if (!"OPEN".equals(conversation.status())) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "会话已结束，无法继续回复");
         }
-        if (conversation.assigneeId() == null) {
-            supportMapper.claim(conversationId, adminId);
+        // 未接入不能发消息：先点「接入对话」，才有发言权
+        Long assignee = conversation.assigneeId();
+        if (assignee == null) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "请先接入对话再回复用户");
+        }
+        if (assignee != adminId) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID,
+                    displayName(assignee) + " 已接入该会话，无法回复");
         }
         SupportMessageView message = persist(conversationId, adminId, ROLE_ADMIN, content, contentType, clientMsgId);
         supportMapper.touchConversation(conversationId);
         supportMapper.incrementUnreadForUser(conversationId);
-        publisher.pushToUser(conversation.userId(), message);
-        publisher.pushMessageToAdmins(message);
-        publisher.pushToAdmins(SupportConversationView.from(supportMapper.findById(conversationId)));
+        dispatcher.dispatch(SupportEvent.message(
+                conversationId, conversation.userId(), adminId, displayName(adminId),
+                message, snapshot(conversationId)));
         return message;
     }
 
@@ -224,7 +234,10 @@ public class SupportChatService {
     }
 
     /**
-     * 管理员接管会话。
+     * 管理员接入会话。
+     *
+     * <p>同一会话只允许一位客服接待：别人已经接入时直接拒绝，而不是把 assignee 改成本人——
+     * 后者会让用户侧看到"客服换了人"却收不到任何提示，对话记录也对不上责任人。</p>
      *
      * @param conversationId 会话
      * @param adminId 管理员
@@ -232,26 +245,114 @@ public class SupportChatService {
      */
     @Transactional(rollbackFor = Exception.class)
     public SupportConversationView claim(long conversationId, long adminId) {
-        requireConversation(conversationId);
-        supportMapper.claim(conversationId, adminId);
-        SupportConversationView view = SupportConversationView.from(supportMapper.findById(conversationId));
-        publisher.pushToAdmins(view);
+        SupportConversationRow conversation = requireConversation(conversationId);
+        if (!"OPEN".equals(conversation.status())) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "会话已结束，无法接入");
+        }
+        Long assignee = conversation.assigneeId();
+        if (assignee != null && assignee != adminId) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID,
+                    displayName(assignee) + " 已接入该会话，同一会话只允许一位客服接待");
+        }
+        if (assignee != null) {
+            // 本来就是自己在接待，重复点一次「接入」：不重复刷系统提示
+            return SupportConversationView.from(conversation);
+        }
+        if (supportMapper.claim(conversationId, adminId) == 0) {
+            // 并发下被别的管理员抢先：条件更新没命中
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "该会话刚被其他客服接入");
+        }
+        String adminName = displayName(adminId);
+        SupportMessageView notice = persistSystem(conversationId, adminId, adminName + " 已接入对话");
+        SupportConversationView view = snapshot(conversationId);
+        dispatcher.dispatch(SupportEvent.claimed(
+                conversationId, conversation.userId(), adminId, adminName, notice, view));
+        return view;
+    }
+
+    /**
+     * 退出接待：把会话放回「等待接入」，会话不结束。
+     *
+     * <p>和 {@link #close(long, long)} 的区别是语义：结束时这一段咨询就到此为止，
+     * 用户再发消息会另起一条新会话；退出只是这名客服暂时离开，会话还在进行中，
+     * 自己或别的客服都能再接入一次，所以接入 / 退出可以反复做。</p>
+     *
+     * @param conversationId 会话
+     * @param adminId 操作的管理员
+     * @return 更新后的会话摘要
+     */
+    @Transactional(rollbackFor = Exception.class)
+    public SupportConversationView release(long conversationId, long adminId) {
+        SupportConversationRow conversation = requireConversation(conversationId);
+        if (!"OPEN".equals(conversation.status())) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "会话已结束，无法退出");
+        }
+        Long assignee = conversation.assigneeId();
+        if (assignee == null) {
+            // 已经没人接待了（重复点了两次退出，或别人刚退出）：直接返回当前状态
+            return SupportConversationView.from(conversation);
+        }
+        if (assignee != adminId) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID,
+                    displayName(assignee) + " 正在接待该会话，只有本人可以退出");
+        }
+        if (supportMapper.release(conversationId, adminId) == 0) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "会话状态已变化，请刷新后重试");
+        }
+        String adminName = displayName(adminId);
+        SupportMessageView notice = persistSystem(conversationId, adminId, adminName + " 已退出对话，等待重新接入");
+        SupportConversationView view = snapshot(conversationId);
+        dispatcher.dispatch(SupportEvent.released(
+                conversationId, conversation.userId(), adminId, adminName, notice, view));
         return view;
     }
 
     /**
      * 结束会话。
      *
+     * <p>结束后会话进入 CLOSED，管理员不能再回复（发送处会拒绝），用户下次发消息时
+     * 由前端重新拉起一个新会话，状态回到「等待接入」。</p>
+     *
      * @param conversationId 会话
+     * @param adminId 操作的管理员
      * @return 更新后的会话摘要
      */
     @Transactional(rollbackFor = Exception.class)
-    public SupportConversationView close(long conversationId) {
-        requireConversation(conversationId);
-        supportMapper.close(conversationId);
-        SupportConversationView view = SupportConversationView.from(supportMapper.findById(conversationId));
-        publisher.pushToAdmins(view);
+    public SupportConversationView close(long conversationId, long adminId) {
+        SupportConversationRow conversation = requireConversation(conversationId);
+        if (!"OPEN".equals(conversation.status())) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "会话已经结束了");
+        }
+        Long assignee = conversation.assigneeId();
+        if (assignee != null && assignee != adminId) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID,
+                    displayName(assignee) + " 正在接待该会话，只有本人可以结束");
+        }
+        if (supportMapper.close(conversationId) == 0) {
+            throw new BusinessException(ErrorCode.PARAM_INVALID, "会话已经结束了");
+        }
+        String adminName = displayName(assignee == null ? adminId : assignee);
+        SupportMessageView notice = persistSystem(conversationId, adminId, adminName + " 已退出对话");
+        SupportConversationView view = snapshot(conversationId);
+        dispatcher.dispatch(SupportEvent.closed(
+                conversationId, conversation.userId(), adminId, adminName, notice, view));
         return view;
+    }
+
+    /** 会话摘要快照：事件里带的是提交那一刻的样子，消费端不用再查库。 */
+    private SupportConversationView snapshot(long conversationId) {
+        return SupportConversationView.from(supportMapper.findById(conversationId));
+    }
+
+    /** 管理员显示名：昵称为空时退回账号，再兜底成「客服」。 */
+    private String displayName(long userId) {
+        String name = supportMapper.findDisplayName(userId);
+        return name == null || name.isBlank() ? "客服" : name.trim();
+    }
+
+    /** 落一条系统提示（已接入 / 已退出）：计入消息流但不加未读。 */
+    private SupportMessageView persistSystem(long conversationId, long adminId, String text) {
+        return persist(conversationId, adminId, ROLE_SYSTEM, text, TYPE_SYSTEM, null);
     }
 
     /** 落库并处理幂等：同一个 clientMsgId 重复到达时直接返回原消息，不重复推。 */
@@ -311,6 +412,17 @@ public class SupportChatService {
 
     /** 未知类型一律按 TEXT：多存一个类型不吃亏，拒绝整条消息反而更难解释。 */
     private static String normalizeContentType(String raw) {
-        return raw != null && TYPE_STICKER.equalsIgnoreCase(raw.trim()) ? TYPE_STICKER : TYPE_TEXT;
+        if (raw == null) {
+            return TYPE_TEXT;
+        }
+        String trimmed = raw.trim();
+        if (TYPE_STICKER.equalsIgnoreCase(trimmed)) {
+            return TYPE_STICKER;
+        }
+        // SYSTEM 只由服务端生成，但重放/迁移数据里可能会带，原样保留
+        if (TYPE_SYSTEM.equalsIgnoreCase(trimmed)) {
+            return TYPE_SYSTEM;
+        }
+        return TYPE_TEXT;
     }
 }

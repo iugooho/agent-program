@@ -43,7 +43,7 @@ public class StatsAdminController {
      */
     @GetMapping("/overview")
     @Operation(summary = "大屏总览：当天核心指标与热门目的地")
-    @PreAuthorize("hasAuthority('admin.console.access')")
+    @PreAuthorize("hasAuthority('admin.dashboard.access')")
     public ApiResponse<StatsResponses.Overview> overview() {
         StatsService.StatsOverview overview = statsService.overview();
         StatsModels.Daily daily = overview.daily();
@@ -64,7 +64,7 @@ public class StatsAdminController {
      */
     @GetMapping("/trend")
     @Operation(summary = "大屏趋势：近 N 天核心指标折线")
-    @PreAuthorize("hasAuthority('admin.console.access')")
+    @PreAuthorize("hasAuthority('admin.dashboard.access')")
     public ApiResponse<StatsResponses.Trend> trend(
             @RequestParam(defaultValue = "7") int days) {
         int span = Math.max(1, Math.min(days, 90));
@@ -86,7 +86,7 @@ public class StatsAdminController {
      */
     @GetMapping("/top")
     @Operation(summary = "大屏榜单：热门目的地或导出格式 Top N（days=1 今天，days>1 近 N 天累计）")
-    @PreAuthorize("hasAuthority('admin.console.access')")
+    @PreAuthorize("hasAuthority('admin.dashboard.access')")
     public ApiResponse<List<StatsResponses.RankItem>> top(
             @RequestParam(defaultValue = "CITY") String dim,
             @RequestParam(defaultValue = "10") int limit,
@@ -106,7 +106,7 @@ public class StatsAdminController {
      */
     @GetMapping("/agent-perf")
     @Operation(summary = "大屏环节耗时：智能体各步骤执行次数与平均耗时")
-    @PreAuthorize("hasAuthority('admin.console.access')")
+    @PreAuthorize("hasAuthority('admin.dashboard.access')")
     public ApiResponse<List<StatsResponses.StepPerf>> agentPerf(
             @RequestParam(defaultValue = "10") int limit) {
         List<StatsResponses.StepPerf> items = statsService.stepPerf(limit).stream()
@@ -123,7 +123,7 @@ public class StatsAdminController {
      */
     @PostMapping("/aggregate")
     @Operation(summary = "手动触发某天聚合，用于答辩现场补数")
-    @PreAuthorize("hasAuthority('admin.console.access')")
+    @PreAuthorize("hasAuthority('admin.dashboard.access')")
     public ApiResponse<StatsResponses.Aggregate> aggregate(
             @RequestParam(required = false) String date) {
         LocalDate statDate = parseDate(date);

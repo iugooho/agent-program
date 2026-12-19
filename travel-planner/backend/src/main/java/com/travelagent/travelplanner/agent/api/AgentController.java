@@ -262,7 +262,8 @@ public class AgentController {
     public ApiResponse<AgentItineraryResponse> itinerary(
             @PathVariable @NotBlank @Size(max = 64) String tripId,
             @PathVariable @NotBlank @Size(max = 64) String runId) {
-        return ApiResponse.ok(agentRunService.itinerary(runId));
+        Long userId = currentUserId();
+        return ApiResponse.ok(agentRunService.itinerary(tripId, runId, userId == null ? 0L : userId));
     }
 
     /**

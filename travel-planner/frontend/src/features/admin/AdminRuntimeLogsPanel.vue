@@ -410,54 +410,56 @@ defineExpose({ load })
       没有匹配的运行事件。留空时间窗默认只看今天；Agent 与工具的每次调用都会落一条。
     </p>
 
-    <table v-else class="table">
-      <thead>
-        <tr>
-          <th>时间</th>
-          <th>来源</th>
-          <th>类型</th>
-          <th>状态</th>
-          <th>对象</th>
-          <th>runId / tripId</th>
-          <th>原因</th>
-          <th>耗时</th>
-          <th>操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="event in events" :key="event.id">
-          <td class="nowrap">{{ minuteText(event.createTime) }}</td>
-          <td>{{ sourceLabel(event.eventSource) }}</td>
-          <td>{{ typeLabel(event.eventType) }}</td>
-          <td>
-            <span class="badge" :class="`badge--${statusTone(event.status)}`">
-              {{ statusLabel(event.status) }}
-            </span>
-          </td>
-          <td>
-            <strong>{{ event.toolName || event.agentName || '—' }}</strong>
-            <span v-if="event.round !== null" class="sub">第 {{ event.round }} 轮</span>
-          </td>
-          <td class="mono ids">
-            <div>{{ event.runId || '—' }}</div>
-            <div class="muted">{{ event.tripId || '—' }}</div>
-          </td>
-          <td class="reason-cell">
-            <span v-if="event.reasonCode" class="reason-code">{{ event.reasonCode }}</span>
-            <span v-if="event.reasonText" class="reason-text" :title="event.reasonText">
-              {{ event.reasonText }}
-            </span>
-            <span v-else>—</span>
-          </td>
-          <td class="nowrap">
-            {{ event.durationMs !== null ? durationText(event.durationMs) : '—' }}
-          </td>
-          <td>
-            <button type="button" class="link" @click="openDetail(event)">详情</button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div v-else class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>时间</th>
+            <th>来源</th>
+            <th>类型</th>
+            <th>状态</th>
+            <th>对象</th>
+            <th>runId / tripId</th>
+            <th>原因</th>
+            <th>耗时</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="event in events" :key="event.id">
+            <td class="nowrap">{{ minuteText(event.createTime) }}</td>
+            <td>{{ sourceLabel(event.eventSource) }}</td>
+            <td>{{ typeLabel(event.eventType) }}</td>
+            <td>
+              <span class="badge" :class="`badge--${statusTone(event.status)}`">
+                {{ statusLabel(event.status) }}
+              </span>
+            </td>
+            <td>
+              <strong>{{ event.toolName || event.agentName || '—' }}</strong>
+              <span v-if="event.round !== null" class="sub">第 {{ event.round }} 轮</span>
+            </td>
+            <td class="mono ids">
+              <div>{{ event.runId || '—' }}</div>
+              <div class="muted">{{ event.tripId || '—' }}</div>
+            </td>
+            <td class="reason-cell">
+              <span v-if="event.reasonCode" class="reason-code">{{ event.reasonCode }}</span>
+              <span v-if="event.reasonText" class="reason-text" :title="event.reasonText">
+                {{ event.reasonText }}
+              </span>
+              <span v-else>—</span>
+            </td>
+            <td class="nowrap">
+              {{ event.durationMs !== null ? durationText(event.durationMs) : '—' }}
+            </td>
+            <td>
+              <button type="button" class="link" @click="openDetail(event)">详情</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
     <div class="pager">
       <span>共 {{ total }} 条，第 {{ page }} / {{ pageCount }} 页</span>
@@ -556,6 +558,7 @@ defineExpose({ load })
 <style scoped>
 .panel {
   display: grid;
+  min-width: 0;
   gap: 16px;
 }
 
@@ -731,6 +734,17 @@ button:disabled {
   font-size: 13px;
 }
 
+.table-scroll {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+}
+
+.table-scroll .table {
+  min-width: 1080px;
+}
+
 .table th,
 .table td {
   padding: 10px 12px;
@@ -793,11 +807,11 @@ button:disabled {
 .reason-text {
   display: block;
   margin-top: 2px;
-  overflow: hidden;
   color: #64748b;
   font-size: 12px;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: normal;
 }
 
 .badge {

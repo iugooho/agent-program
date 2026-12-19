@@ -1,6 +1,6 @@
 import { flushPromises, mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createMemoryHistory, createRouter } from 'vue-router'
 
 import { fetchProfile } from '@/api/portrait'
@@ -40,6 +40,7 @@ vi.mock('@/telemetry/track', () => ({
 
 const mockedUsers = vi.mocked(fetchPortraitUsers)
 const mockedDetail = vi.mocked(fetchPortraitDetail)
+const mounted: Array<ReturnType<typeof mount>> = []
 
 function user(overrides: Record<string, unknown> = {}) {
   return {
@@ -83,6 +84,7 @@ async function mountPage() {
   await router.push('/portrait')
   await router.isReady()
   const wrapper = mount(PortraitView, { global: { plugins: [router] } })
+  mounted.push(wrapper)
   await flushPromises()
   return wrapper
 }
@@ -116,6 +118,11 @@ describe('PortraitView（用户画像）', () => {
     const portrait = usePortraitStore()
     portrait.profile = null as never
     portrait.events = []
+  })
+
+  afterEach(() => {
+    while (mounted.length) mounted.pop()?.unmount()
+    vi.useRealTimers()
   })
 
   it('管理员进来先拉用户名单，并默认打开第一个人的画像', async () => {
@@ -191,5 +198,79 @@ describe('PortraitView（用户画像）', () => {
     expect(wrapper.find('.user-panel').exists()).toBe(false)
     expect(wrapper.text()).toContain('没有查看他人画像的权限')
     expect(wrapper.get('.hero-text').text()).toContain('西湖')
+  })
+
+  it('管理员页面每 10 秒静默更新名单与当前选中用户的画像', async () => {
+    signIn(['admin.user.read', 'user.profile.read'])
+    vi.useFakeTimers()
+    const wrapper = await mountPage()
+    expect(wrapper.get('.auto-refresh-note').text()).toContain('每 10 秒自动更新')
+
+    mockedUsers.mockClear()
+    mockedDetail.mockClear()
+    const updated = user({
+      totalEvents: 23,
+      lastEventAt: new Date().toISOString(),
+      tags: [{ name: '杭州西湖', targetType: 'ATTRACTION', score: 12, percent: 100 }]
+    })
+    mockedUsers.mockResolvedValue({ items: [updated], total: 1, page: 1, size: 8 })
+    mockedDetail.mockResolvedValue({
+      ...detailOf(updated),
+      generatedAt: new Date().toISOString()
+    })
+
+    await vi.advanceTimersByTimeAsync(10_000)
+    await flushPromises()
+
+    expect(mockedUsers).toHaveBeenCalledWith('', 1, 8)
+    expect(mockedDetail).toHaveBeenCalledWith(1)
+    expect(wrapper.get('.user-panel').text()).toContain('23 次行为')
+    expect(wrapper.get('.hero-text').text()).toContain('杭州西湖')
+    // 后台更新不切 loading，讲解时按钮不抖成“加载中…”。
+    expect(wrapper.get('.refresh').text()).toBe('立即刷新')
+  })
+
+  it('普通用户的自画像也会自动更新，静默轮询失败保留上次结果', async () => {
+    signIn(['user.profile.read'], 1)
+    vi.useFakeTimers()
+    vi.mocked(fetchProfile).mockResolvedValue({
+      ...emptyProfile,
+      totalEvents: 2,
+      lastEventAt: new Date().toISOString(),
+      generatedAt: new Date().toISOString(),
+      tags: [{ name: '成都火锅', targetType: 'KEYWORD', score: 3, percent: 100 }]
+    })
+    const wrapper = await mountPage()
+    expect(wrapper.get('.hero-text').text()).toContain('成都火锅')
+
+    vi.mocked(fetchProfile).mockRejectedValueOnce(new Error('network'))
+    await vi.advanceTimersByTimeAsync(10_000)
+    await flushPromises()
+    expect(wrapper.get('.hero-text').text()).toContain('成都火锅')
+    expect(wrapper.find('.alert').exists()).toBe(false)
+
+    vi.mocked(fetchProfile).mockResolvedValue({
+      ...emptyProfile,
+      totalEvents: 5,
+      lastEventAt: new Date().toISOString(),
+      generatedAt: new Date().toISOString(),
+      tags: [{ name: '杭州西湖', targetType: 'ATTRACTION', score: 9, percent: 100 }]
+    })
+    await vi.advanceTimersByTimeAsync(10_000)
+    await flushPromises()
+    expect(wrapper.get('.hero-text').text()).toContain('杭州西湖')
+    expect(wrapper.get('.refresh').text()).toBe('立即刷新')
+  })
+
+  it('离开页面后停止轮询', async () => {
+    signIn(['admin.user.read'])
+    vi.useFakeTimers()
+    const wrapper = await mountPage()
+    mockedUsers.mockClear()
+    wrapper.unmount()
+    mounted.pop()
+
+    await vi.advanceTimersByTimeAsync(30_000)
+    expect(mockedUsers).not.toHaveBeenCalled()
   })
 })

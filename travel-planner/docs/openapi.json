@@ -30,6 +30,9 @@
     "name" : "定时任务",
     "description" : "查看定时任务运行状态，必要时手动补跑一次"
   }, {
+    "name" : "RBAC 权限管理",
+    "description" : "分配用户角色、维护权限树与数据范围"
+  }, {
     "name" : "运行日志",
     "description" : "Agent、工具、外部数据源、降级、超时与失败的统一运行事件查询"
   }, {
@@ -57,6 +60,9 @@
     "name" : "统计大屏",
     "description" : "大屏统计查询"
   }, {
+    "name" : "日志管理",
+    "description" : "登录日志与前端错误日志查询"
+  }, {
     "name" : "统计大屏",
     "description" : "大屏读取与聚合触发"
   }, {
@@ -65,9 +71,6 @@
   }, {
     "name" : "旅行工具-溯源与审计",
     "description" : "行程数据来源证据、工具调用记录查询"
-  }, {
-    "name" : "RBAC 权限管理",
-    "description" : "超级管理员分配用户角色与角色权限"
   }, {
     "name" : "后台审计日志",
     "description" : "管理员全量操作留痕查询、统计与导出"
@@ -2220,6 +2223,35 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseCaptchaChallengeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/support/conversations/{id}/release" : {
+      "post" : {
+        "tags" : [ "客服工作台" ],
+        "summary" : "退出接待",
+        "description" : "把自己的接待权交回，会话仍是进行中，可再次接入；不会结束会话",
+        "operationId" : "release",
+        "parameters" : [ {
+          "name" : "id",
+          "in" : "path",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseSupportConversationView"
                 }
               }
             }
@@ -4496,6 +4528,47 @@
         }
       }
     },
+    "/api/v1/admin/suspicious-logins" : {
+      "get" : {
+        "tags" : [ "日志管理" ],
+        "summary" : "可疑登录来源",
+        "description" : "按 IP 聚合失败类登录事件，达到阈值即视为可疑",
+        "operationId" : "suspiciousLogins",
+        "parameters" : [ {
+          "name" : "hours",
+          "in" : "query",
+          "description" : "回看小时数",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "name" : "threshold",
+          "in" : "query",
+          "description" : "失败次数阈值",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 3
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseListSuspiciousIp"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/support/conversations" : {
       "get" : {
         "tags" : [ "客服工作台" ],
@@ -4686,7 +4759,7 @@
       "get" : {
         "tags" : [ "统计大屏" ],
         "summary" : "用户画像分组",
-        "description" : "按最近活跃程度分组，需要 admin.console.access 权限",
+        "description" : "按最近活跃程度分组，需要 admin.dashboard.access 权限",
         "operationId" : "segments",
         "responses" : {
           "200" : {
@@ -5361,6 +5434,99 @@
         }
       }
     },
+    "/api/v1/admin/login-logs" : {
+      "get" : {
+        "tags" : [ "日志管理" ],
+        "summary" : "查询登录日志",
+        "description" : "登录成功、登录失败、人机验证失败、改密、注销等账号安全事件",
+        "operationId" : "loginLogs",
+        "parameters" : [ {
+          "name" : "eventType",
+          "in" : "query",
+          "description" : "事件类型",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "keyword",
+          "in" : "query",
+          "description" : "账号 / IP / 描述关键字",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "description" : "起始时间",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "description" : "结束时间",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminPageResponseLoginLog"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/log-overview" : {
+      "get" : {
+        "tags" : [ "日志管理" ],
+        "summary" : "日志概览",
+        "description" : "四类日志总量与今日增量、近七天趋势、一小时内失败达阈值的可疑 IP",
+        "operationId" : "overview_3",
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseLogOverview"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/admin/knowledge/runs" : {
       "get" : {
         "tags" : [ "后台知识图谱" ],
@@ -5480,6 +5646,79 @@
               "*/*" : {
                 "schema" : {
                   "$ref" : "#/components/schemas/ApiResponseKgGraphPayload"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/admin/client-errors" : {
+      "get" : {
+        "tags" : [ "日志管理" ],
+        "summary" : "查询前端错误日志",
+        "description" : "浏览器运行时错误，正文已截断脱敏",
+        "operationId" : "clientErrors",
+        "parameters" : [ {
+          "name" : "kind",
+          "in" : "query",
+          "description" : "错误类型",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "keyword",
+          "in" : "query",
+          "description" : "摘要 / 路由 / 脚本地址关键字",
+          "required" : false,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "name" : "from",
+          "in" : "query",
+          "description" : "起始时间",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "to",
+          "in" : "query",
+          "description" : "结束时间",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }, {
+          "name" : "page",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 1
+          }
+        }, {
+          "name" : "size",
+          "in" : "query",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "default" : 20
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "description" : "OK",
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ApiResponseAdminPageResponseClientErrorLog"
                 }
               }
             }
@@ -5619,7 +5858,7 @@
         "tags" : [ "后台审计日志" ],
         "summary" : "审计概览统计",
         "description" : "按当前筛选条件汇总成功、4xx、5xx 与操作人数",
-        "operationId" : "overview_3",
+        "operationId" : "overview_4",
         "parameters" : [ {
           "name" : "actor",
           "in" : "query",
@@ -9289,6 +9528,9 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "assigneeName" : {
+            "type" : "string"
+          },
           "unreadForUser" : {
             "type" : "integer",
             "format" : "int32"
@@ -11566,6 +11808,48 @@
         },
         "required" : [ "code", "data", "message" ]
       },
+      "ApiResponseListSuspiciousIp" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SuspiciousIp"
+            }
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "SuspiciousIp" : {
+        "type" : "object",
+        "properties" : {
+          "clientIp" : {
+            "type" : "string"
+          },
+          "failureCount" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "firstTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "lastTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          },
+          "accounts" : {
+            "type" : "string"
+          }
+        }
+      },
       "ApiResponseSupportConversationPage" : {
         "type" : "object",
         "properties" : {
@@ -12811,6 +13095,140 @@
           }
         }
       },
+      "AdminPageResponseLoginLog" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/LoginLog"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "page", "size", "total" ]
+      },
+      "ApiResponseAdminPageResponseLoginLog" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminPageResponseLoginLog"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "LoginLog" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "userId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "eventType" : {
+            "type" : "string"
+          },
+          "description" : {
+            "type" : "string"
+          },
+          "clientIp" : {
+            "type" : "string"
+          },
+          "userAgent" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
+      },
+      "ApiResponseLogOverview" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/LogOverview"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "LogOverview" : {
+        "type" : "object",
+        "properties" : {
+          "audit" : {
+            "$ref" : "#/components/schemas/TableStat"
+          },
+          "login" : {
+            "$ref" : "#/components/schemas/TableStat"
+          },
+          "runtime" : {
+            "$ref" : "#/components/schemas/TableStat"
+          },
+          "error" : {
+            "$ref" : "#/components/schemas/TableStat"
+          },
+          "trend" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/TrendPoint"
+            }
+          },
+          "suspiciousIps" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/SuspiciousIp"
+            }
+          }
+        }
+      },
+      "TableStat" : {
+        "type" : "object",
+        "properties" : {
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "today" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "todayIssues" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }
+      },
       "ApiResponseListMapStringObject" : {
         "type" : "object",
         "properties" : {
@@ -12830,6 +13248,84 @@
           }
         },
         "required" : [ "code", "data", "message" ]
+      },
+      "AdminPageResponseClientErrorLog" : {
+        "type" : "object",
+        "properties" : {
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ClientErrorLog"
+            }
+          },
+          "total" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "page" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "size" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "items", "page", "size", "total" ]
+      },
+      "ApiResponseAdminPageResponseClientErrorLog" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "data" : {
+            "$ref" : "#/components/schemas/AdminPageResponseClientErrorLog"
+          }
+        },
+        "required" : [ "code", "data", "message" ]
+      },
+      "ClientErrorLog" : {
+        "type" : "object",
+        "properties" : {
+          "id" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "userId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "username" : {
+            "type" : "string"
+          },
+          "kind" : {
+            "type" : "string"
+          },
+          "message" : {
+            "type" : "string"
+          },
+          "source" : {
+            "type" : "string"
+          },
+          "route" : {
+            "type" : "string"
+          },
+          "stack" : {
+            "type" : "string"
+          },
+          "clientTime" : {
+            "type" : "string"
+          },
+          "createTime" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
+        }
       },
       "AdminAuditLogResponse" : {
         "type" : "object",

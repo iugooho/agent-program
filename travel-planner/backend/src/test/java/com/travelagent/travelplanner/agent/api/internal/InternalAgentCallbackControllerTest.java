@@ -1,5 +1,6 @@
 package com.travelagent.travelplanner.agent.api.internal;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.times;
@@ -8,11 +9,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.travelagent.travelplanner.agent.application.AgentRunCompletion;
 import com.travelagent.travelplanner.agent.application.AgentRunCompletionHandler;
 import com.travelagent.travelplanner.agent.application.AgentRunCompletionService;
 
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -31,8 +34,8 @@ import com.travelagent.travelplanner.support.WebMvcSecurityTestSupport;
 class InternalAgentCallbackControllerTest extends WebMvcSecurityTestSupport {
 
     private static final String BODY =
-            "{\"run_id\":\"run-1\",\"status\":\"completed\",\"itinerary\":{\"days\":[{\"day\":1}]},"
-                    + "\"error\":null,\"error_code\":0}";
+            "{\"run_id\":\"run-1\",\"trip_id\":\"trip-1\",\"status\":\"completed\","
+                    + "\"itinerary\":{\"days\":[{\"day\":1}]},\"error\":null,\"error_code\":0}";
 
     @Autowired
     private MockMvc mockMvc;
@@ -67,6 +70,21 @@ class InternalAgentCallbackControllerTest extends WebMvcSecurityTestSupport {
                 .andExpect(jsonPath("$.data.firstTime").value(false));
 
         verify(handler, times(1)).handle(any());
+    }
+
+    @Test
+    @DisplayName("trip_id 透传给落库实现，缺省时由落库方按 run 反查")
+    void passesTripIdThrough() throws Exception {
+        clearInvocations(handler);
+        mockMvc.perform(post("/internal/v1/agent/runs/run-4/complete")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(BODY.replace("run-1", "run-4")))
+                .andExpect(status().isOk());
+
+        ArgumentCaptor<AgentRunCompletion> captor = ArgumentCaptor.forClass(AgentRunCompletion.class);
+        verify(handler).handle(captor.capture());
+        assertThat(captor.getValue().tripId()).isEqualTo("trip-1");
+        assertThat(captor.getValue().runId()).isEqualTo("run-4");
     }
 
     @Test

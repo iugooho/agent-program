@@ -27,6 +27,7 @@ import com.travelagent.travelplanner.stats.application.StatsEventRecorder;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.invocation.InvocationOnMock;
+import org.springframework.core.task.TaskExecutor;
 
 /**
  * 事件帧到轨迹落库的分流：哪种帧该落哪张表，哪些帧根本不该落库。
@@ -46,10 +47,15 @@ class AgentRunEventServiceFrameTest {
 
     private final RuntimeEventService runtimeEventService = mock(RuntimeEventService.class);
 
+    private final AgentRunCompletionService completionService = mock(AgentRunCompletionService.class);
+
+    /** 落库线程池用同步实现：测试里不需要真并发，同步才好断言。 */
+    private final TaskExecutor persistExecutor = Runnable::run;
+
     private final AgentRunEventService service =
             new AgentRunEventService(
                     streamClient, traceService, new ObjectMapper(), sessionService, statsEventRecorder,
-                    runtimeEventService);
+                    runtimeEventService, completionService, persistExecutor);
 
     /** 上游流读完（SseSource 被关闭）的信号，用来替代固定 sleep。 */
     private final CountDownLatch streamClosed = new CountDownLatch(1);
@@ -126,6 +132,31 @@ class AgentRunEventServiceFrameTest {
 
         assertThat(awaitStream()).isTrue();
         verify(statsEventRecorder).recordTripGenerated(eq("西安"), anyInt(), isNull());
+    }
+
+    @Test
+    @DisplayName("run.end=completed 触发成稿落库，追问不触发")
+    void persistsItineraryOnlyOnCompleted() throws Exception {
+        mockStream("run-7", """
+                {"type":"itinerary","title":"厦门 3 日","days":3,"destination":"厦门","seq":1}
+                """, """
+                {"type":"run.end","status":"completed","seq":2}
+                """);
+        service.track("trip-7", "run-7");
+        assertThat(awaitStream()).isTrue();
+        verify(completionService).complete(argThat(completion ->
+                "run-7".equals(completion.runId()) && "trip-7".equals(completion.tripId())));
+    }
+
+    @Test
+    @DisplayName("clarify 收尾不落库，没有成稿可写")
+    void skipsPersistOnClarify() throws Exception {
+        mockStream("run-8", """
+                {"type":"run.end","status":"clarify","seq":1}
+                """);
+        service.track("trip-8", "run-8");
+        assertThat(awaitStream()).isTrue();
+        verify(completionService, after(200).never()).complete(any());
     }
 
     @Test

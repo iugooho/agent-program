@@ -101,8 +101,16 @@ function loadAmap(): Promise<AmapNamespace> {
     const existing = (window as unknown as { AMap?: AmapNamespace }).AMap
     if (existing) return existing
     const response = await http.get('/v1/map/config')
-    const key = (response.data as { key?: string } | undefined)?.key ?? ''
+    const config = (response.data ?? {}) as { key?: string; securityJsCode?: string }
+    const key = config.key ?? ''
     if (!key) throw new Error('服务端没有配置高德 key')
+    // 2021-12 之后申请的 key 必须配安全密钥：缺了脚本照样加载成功、标记也能画，
+    // 只是底图一片白（控制台报 INVALID_USER_SCODE），最难排查的那种"看起来没坏"
+    if (config.securityJsCode) {
+      ;(
+        window as unknown as { _AMapSecurityConfig?: { securityJsCode: string } }
+      )._AMapSecurityConfig = { securityJsCode: config.securityJsCode }
+    }
     await new Promise<void>((resolve, reject) => {
       const script = document.createElement('script')
       script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(key)}`

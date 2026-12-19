@@ -28,17 +28,28 @@ export const usePortraitStore = defineStore('portrait', () => {
     behaviors.value.reduce((max, item) => Math.max(max, item.count ?? 0), 1)
   )
 
-  async function load(): Promise<void> {
-    loading.value = true
+  /**
+   * 拉取画像与最近行为。
+   *
+   * @param silent 后台轮询不切加载态，临时失败保留上次成功数据，不闪错误条。
+   */
+  async function load(silent = false): Promise<void> {
+    if (!silent) {
+      loading.value = true
+    }
     try {
       const [snapshot, recent] = await Promise.all([fetchProfile(), fetchRecentEvents(20)])
       profile.value = snapshot
       events.value = recent
       error.value = ''
     } catch (reason: unknown) {
-      error.value = readableError(reason)
+      if (!silent) {
+        error.value = readableError(reason)
+      }
     } finally {
-      loading.value = false
+      if (!silent) {
+        loading.value = false
+      }
     }
   }
 

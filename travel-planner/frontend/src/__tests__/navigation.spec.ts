@@ -37,7 +37,7 @@ const USER_PERMISSIONS = [
   'chat.delete'
 ]
 
-/** 管理员的权限：再加后台入口与权限管理。 */
+/** 管理员的权限：再加后台入口、后台各功能细码与权限管理。 */
 const ADMIN_PERMISSIONS = [
   ...USER_PERMISSIONS,
   'catalog.system',
@@ -45,9 +45,16 @@ const ADMIN_PERMISSIONS = [
   'catalog.audit',
   'catalog.rbac',
   'admin.console.access',
+  'admin.dashboard.access',
+  'admin.prompt.read',
+  'admin.prompt.write',
+  'admin.productline.read',
+  'admin.productline.write',
+  'admin.support.access',
   'admin.user.read',
   'admin.audit.read',
   'admin.rbac.manage',
+  'runtime.log.read',
   'knowledge.node.read',
   'knowledge.node.write'
 ]
@@ -97,7 +104,7 @@ describe('导航按权限与身份隐藏', () => {
       '数据大屏',
       '运营配置',
       '在线客服',
-      '权限验证',
+      '企业后台',
       '权限分配',
       '智能体调试',
       '知识库'
@@ -122,6 +129,21 @@ describe('导航按权限与身份隐藏', () => {
     const codes = ADMIN_PERMISSIONS.filter((code) => code !== 'admin.rbac.manage')
     const labels = visibleNavigation(NAVIGATION_ITEMS, guardOf(codes)).map((item) => item.label)
     expect(labels).toContain('运营配置')
+    expect(labels).not.toContain('权限分配')
+  })
+
+  it('只给客服权限的后台账号只看到在线客服，看不到运营配置与数据大屏', () => {
+    // V43 拆分后的目标：客服角色不必顺带拿到话术发布与线路库编辑的能力
+    const codes = [
+      ...USER_PERMISSIONS,
+      'catalog.system',
+      'admin.console.access',
+      'admin.support.access'
+    ]
+    const labels = visibleNavigation(NAVIGATION_ITEMS, guardOf(codes)).map((item) => item.label)
+    expect(labels).toContain('在线客服')
+    expect(labels).not.toContain('运营配置')
+    expect(labels).not.toContain('数据大屏')
     expect(labels).not.toContain('权限分配')
   })
 })

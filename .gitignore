@@ -53,3 +53,8 @@ travel-planner/docker/elasticsearch/data/
 # canal-adapter 镜像里 docker cp 出来的适配器根目录（306MB，用 Dockerfile 现场重建）
 travel-planner/docker/canal-adapter/canal-adapter-root/
 travel-planner/docker/canal-adapter/*.log
+
+# 脚本/实验生成的缓存（体积大、可重算）
+travel-planner/agent_core/experiments/graphrag/route_cache.json
+travel-planner/agent_core/scripts/.kg_coords_cache.json
+travel-planner/agent_core/scripts/kg_coords_report.json

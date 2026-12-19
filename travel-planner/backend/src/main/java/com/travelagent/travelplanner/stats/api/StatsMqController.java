@@ -80,7 +80,7 @@ public class StatsMqController {
      */
     @GetMapping("/mq")
     @Operation(summary = "埋点队列状态：积压、消费者数、死信堆积与投递统计")
-    @PreAuthorize("hasAuthority('admin.console.access')")
+    @PreAuthorize("hasAuthority('admin.dashboard.access')")
     public ApiResponse<StatsResponses.MqStatus> mq() {
         StatsMqMetrics metrics = statsEventPublisher.metrics();
         long ready = 0;
@@ -121,7 +121,7 @@ public class StatsMqController {
      */
     @PostMapping("/mq/replay")
     @Operation(summary = "死信重放：把死信队列里的消息搬回主队列")
-    @PreAuthorize("hasAuthority('admin.console.access')")
+    @PreAuthorize("hasAuthority('admin.dashboard.access')")
     public ApiResponse<StatsResponses.Replay> replay(
             @RequestParam(defaultValue = "100") int limit) {
         RabbitTemplate template = rabbitTemplateProvider.getIfAvailable();

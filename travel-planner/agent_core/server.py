@@ -23,7 +23,7 @@ from pydantic import BaseModel, Field
 from sse_starlette.sse import EventSourceResponse
 
 from adapter import to_itinerary
-from app import agent_logs, kg_report, memory, run_store, scope_guard
+from app import agent_logs, java_callback, kg_report, memory, run_store, scope_guard
 from app.agents import clarify_agent
 from app.checkpoint import close_checkpointer, describe, get_checkpointer
 from app.config import settings as core_settings
@@ -337,6 +337,8 @@ def _finish(run: Run, state: dict[str, Any]) -> None:
                                     "total": total})
         # 成稿即"这次用到了哪些 POI"，回传给知识图谱做节点发光；异步，失败不影响出稿
         kg_report.report_hits(run.run_id, itinerary)
+        # 成稿同时推给 Java 落库：事件流断了、Java 重启了，这条通道照样存得下来
+        java_callback.notify_completion(run.run_id, run.trip_id, run.status, itinerary, run.error)
         _end(run, "completed")
         return
 

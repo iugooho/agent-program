@@ -94,45 +94,49 @@ defineExpose({ load })
     <p v-if="loading && jobs.length === 0" class="hint">正在读取任务清单…</p>
     <p v-else-if="jobs.length === 0" class="hint">容器里还没有任何 @Scheduled 任务。</p>
 
-    <table v-else class="table">
-      <thead>
-        <tr>
-          <th>任务</th>
-          <th>触发规则</th>
-          <th>上次状态</th>
-          <th>上次执行</th>
-          <th>下次执行</th>
-          <th>操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="job in jobs" :key="job.key">
-          <td>
-            <strong>{{ job.key }}</strong>
-            <div class="target">{{ job.target }}</div>
-            <div v-if="job.lastError" class="error" :title="job.lastError">{{ job.lastError }}</div>
-          </td>
-          <td class="mono">{{ job.trigger }}</td>
-          <td>
-            <span class="badge" :class="`badge--${statusTone(job.lastStatus)}`">
-              {{ statusLabel(job.lastStatus) }}
-            </span>
-          </td>
-          <td>{{ minuteText(job.lastFireTime) }}</td>
-          <td>{{ minuteText(job.nextFireTime) }}</td>
-          <td>
-            <button
-              type="button"
-              class="link job-run"
-              :disabled="runningKey !== ''"
-              @click="run(job)"
-            >
-              {{ runningKey === job.key ? '执行中…' : '执行一次' }}
-            </button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div v-else class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>任务</th>
+            <th>触发规则</th>
+            <th>上次状态</th>
+            <th>上次执行</th>
+            <th>下次执行</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="job in jobs" :key="job.key">
+            <td>
+              <strong>{{ job.key }}</strong>
+              <div class="target">{{ job.target }}</div>
+              <div v-if="job.lastError" class="error" :title="job.lastError">
+                {{ job.lastError }}
+              </div>
+            </td>
+            <td class="mono">{{ job.trigger }}</td>
+            <td>
+              <span class="badge" :class="`badge--${statusTone(job.lastStatus)}`">
+                {{ statusLabel(job.lastStatus) }}
+              </span>
+            </td>
+            <td>{{ minuteText(job.lastFireTime) }}</td>
+            <td>{{ minuteText(job.nextFireTime) }}</td>
+            <td>
+              <button
+                type="button"
+                class="link job-run"
+                :disabled="runningKey !== ''"
+                @click="run(job)"
+              >
+                {{ runningKey === job.key ? '执行中…' : '执行一次' }}
+              </button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
     <footer class="foot">
       手动执行走的还是 Spring 原本的调度线程池，任务本身不会跳过并发保护；
@@ -144,7 +148,15 @@ defineExpose({ load })
 <style scoped>
 .panel {
   display: grid;
+  min-width: 0;
   gap: 16px;
+}
+
+.table-scroll {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
 }
 
 .toolbar {
@@ -231,9 +243,35 @@ button:disabled {
 
 .table {
   width: 100%;
+  table-layout: fixed;
   border-collapse: collapse;
   background: #fff;
   font-size: 13px;
+}
+
+.table-scroll .table {
+  min-width: 900px;
+}
+
+.table th:nth-child(1) {
+  width: 26%;
+}
+
+.table th:nth-child(2) {
+  width: 19%;
+}
+
+.table th:nth-child(3) {
+  width: 10%;
+}
+
+.table th:nth-child(4),
+.table th:nth-child(5) {
+  width: 16%;
+}
+
+.table th:nth-child(6) {
+  width: 13%;
 }
 
 .table th,
@@ -254,13 +292,19 @@ button:disabled {
 
 .table td {
   color: #334155;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+}
+
+.table td:first-child strong {
+  overflow-wrap: anywhere;
 }
 
 .target {
   margin-top: 3px;
   color: #94a3b8;
   font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
 }
 
 .error {
@@ -308,6 +352,10 @@ button:disabled {
   background: #fff;
   color: #1d4ed8;
   cursor: pointer;
+}
+
+.job-run {
+  white-space: nowrap;
 }
 
 .link:disabled {

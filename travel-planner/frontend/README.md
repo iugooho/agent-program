@@ -31,9 +31,10 @@ IDEA 中选择共享配置 **`TripStar - 前端 (Vue)`**；联调整体选择 **
 | `/profile` | 个人中心：资料、旅行偏好、头像工作室、账号安全、通知/隐私/导出/注销 | `ProfileView`、`components/profile/*` |
 | `/dashboard` | 运营数据大屏：实时指标、地图、链路/队列/漏斗 | `DashboardView`、`EChartsPanel` |
 | `/admin` | 运营配置：提示词版本、线路库 | `AdminConfigView` |
-| `/admin/console` | 企业后台：用户、审核、行程、操作日志、运行日志、定时任务 | `AdminConsoleView` + `features/admin/*Panel` |
-| `/admin/support` | 在线客服后台 | `AdminSupportView` |
-| `/admin/access`、`/admin/rbac` | 权限验证、角色/权限/数据范围/成员授权 | `AdminAccessView`、`RbacAdminView` |
+| `/admin/console` | 企业后台：用户、审核、行程浏览、日志管理（概览/操作/登录/运行/错误/安全审计六子页）、定时任务 | `AdminConsoleView` + `features/admin/*Panel`；`?tab=logmanage&sub=runtime` 可深链 |
+| `/admin/support` | 在线客服后台：接入、退出接待、结束对话；实时连接三态与断线补增量 | `AdminSupportView` + `realtime/supportChat` |
+| `/admin/rbac` | 角色、权限矩阵、数据范围与成员授权；权限按菜单/操作细化 | `RbacAdminView` |
+| `/admin/access`、`/admin/logs` | 旧地址兼容跳转到企业后台；访问仍受 `admin.console.access` 守卫限制 | router redirect；旧独立权限验证页已收口 |
 | `/admin/agent-trace` | 智能体调试、运行回放 | `AgentTraceView` |
 | `/knowledge` | 知识图谱查询/编辑 | `KnowledgeView` + `components/knowledge/*` |
 | `/portrait`、`/admin/segments` | 用户画像、分群 | `PortraitView`、`UserSegmentsView` |
@@ -73,7 +74,7 @@ frontend/
     ├── data/                  chinaExplorer.ts（分区/景点/提示词）、avatarPresets.ts
     ├── features/
     │   ├── planner/           路由页、事件、知识/地图/POI 组件
-    │   └── admin/             企业后台六个业务面板
+    │   └── admin/             用户/审核/行程/日志管理/定时任务面板；日志含概览、错误、登录、安全审计
     ├── realtime/              SSE 解析、STOMP、统计实时帧、客服实时
     ├── router/                路由与权限守卫
     ├── stores/                auth/chat/planning/portrait Pinia
@@ -93,6 +94,7 @@ Dependencies：`vue`、`vue-router`、`pinia`、`axios`、`echarts`、`@stomp/st
 - 色彩：背景 `#031218/#04151b`、象牙 `#f8f1e3`、暖金 `#ffda9d/#e6a15c`、青绿 `#79e4d5`、珊瑚错误 `#ff9c9c`、灯板玻璃深青透明叠层。主行动暖金底深字，次行动青绿描边玻璃，危险操作酒红/珊瑚。
 - 字体：大标题宋体回退；正文 Aptos/Segoe UI/PingFang/Microsoft YaHei；英文小眉题宽字距仅做层级，不铺长段。
 - 页面根不得再留整片白底/白表格/白弹窗/白装饰圆；改到子组件、Teleport 浮层、placeholder、空/错/加载、selected/disabled 都要在浏览器核对。
+- 合入的日志管理六视图（`LogManagePanel` 及概览/登录/错误/审计面板）已纳入 `.console .manage` 夜航覆盖：概览卡、筛选框、错误/成功标签、可疑来源、趋势柱、明细预格式与分页均用深青玻璃；客服连接三态使用青绿/暖金/珊瑚。
 - 产品助手是 **小风**。界面文案不出现开发者角色或“恋恋”等口吻；参考 `../docs/persona-xiaofeng.md`。
 
 ### 开屏 `SplashIntro.vue`
@@ -108,6 +110,13 @@ Dependencies：`vue`、`vue-router`、`pinia`、`axios`、`echarts`、`@stomp/st
 ### 头像工作室 `AvatarPickerDialog.vue`
 
 个人中心点击头像或“更换头像”打开。8 个本地夜航头像；上传 JPG/PNG≤2MB、32～4096 尺寸，圆形取景拖动、滚轮/滑块缩放、重置/换图。输出 512 JPEG 后仍调用现有 `uploadAvatar`，由后端二次校验保存 512 PNG。头像预设数据与 `validateAvatarFile` 在 `src/data/avatarPresets.ts`，测试在 `AvatarPickerDialog.spec.ts`。
+
+### 用户行为采集与画像自动更新
+
+- `App.vue` 统一为已登录用户记录业务页面 `VIEW` 与 `DWELL`，登录/注册/403 不计；`telemetry/track.ts` 对游客不排队、退出后不提交，避免把匿名行为粘到下一账号。切页/隐藏/退出时结算停留并冲刷队列。
+- 首页搜索提交记录 `SEARCH/KEYWORD`；灵感示例、地图入口、地区标签记录 `CLICK/PAGE`；地图省份与景点卡、规划成稿地图点位记录 `CLICK` 到对应 `ATTRACTION/RESTAURANT/HOTEL`，并结算景点停留。
+- 地图资料卡（`ChinaExplorer.vue`）提供真实的本地收藏与分享链接复制：收藏 `FAVORITE`（仅新增时）、分享成功 `SHARE`，目标 id 统一 `explorer:<id>`；`/?section=map&poi=<id>` 可直达。`PlannerView` 每次提交需求/有效改稿记录 `CLICK/ITINERARY`，成稿复制、MD/TXT、PDF、PNG 继续记 `EXPORT/ITINERARY`。
+- `PortraitView.vue` 可见时每 10 秒静默更新，窗口聚焦/从隐藏切回立即拉取，隐藏与卸载暂停；后台失败保留上次成功数据。管理员保留当前选中的人与页码，详情请求带序号防止旧响应覆盖新选择；普通用户通过 `portrait.load(true)` 静默刷新。
 
 ## 动效与帧率约束
 
@@ -133,6 +142,6 @@ npm run test
 npm run build
 ```
 
-2026-12-18：**28 test files / 104 tests passed**。覆盖开屏自动关闭/点击加速/重播/滚动解锁、地图数据完整与 AI 上下文、头像预设校验/选择保存/已有头像默认状态、规划器与后台组件、认证/导航/SSE/埋点等。ESLint 当前 0 errors（保留 `MarkdownText` v-html 与 `KnowledgeView` 属性顺序两条既有 warning）；typecheck、Prettier、build 全通过。
+2026-12-19：**29 test files / 119 tests passed**。覆盖开屏自动关闭/点击加速/重播/滚动解锁、地图数据完整与 AI 上下文、首页行为到画像维度映射、游客隔离、字符串收藏 id、画像 10 秒静默更新/失败保留/卸载停止、头像预设校验/选择保存/已有头像默认状态、日志管理六面板/操作筛选/安全审计、客服退出接待与连接三态、规划器、认证/导航/SSE/埋点等。ESLint 当前 0 errors（保留 `MarkdownText` v-html 与 `KnowledgeView` 属性顺序两条既有 warning）；typecheck、Prettier、build 全通过。重生成后 `schema.ts` 已含日志管理新增 DTO。
 
 `npm run build` 会通过 `scripts/geo-slim.mjs` 抽稀 `dist/geo`；不要将抽稀产物回写 `public/geo`。新增页面/模块顺序：`api` 封装 → `views` 懒加载页 → router 权限 → 复用组件 → 必要时 Pinia → tests，并同步 README/规范与素材来源。

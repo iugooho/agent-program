@@ -165,6 +165,8 @@ app:
       api-key: ${AMAP_API_KEY:}
       # Web 端(JS API) key：浏览器加载高德动态地图用，与 Web 服务 key 平台不同、不可混用
       js-key: ${AMAP_JS_KEY:${AMAP_API_KEY:}}
+      # JS API 安全密钥：2021-12 之后申请的 key 必须配，缺了底图不出瓦片（标记还在，一片白底）
+      security-code: ${AMAP_SECURITY_CODE:}
   cors:
     # 前端独立部署时把正式域名加进来，多个用逗号分隔
     allowed-origins: ${APP_CORS_ALLOWED_ORIGINS:http://localhost:5173,http://127.0.0.1:5173,http://localhost:5174,http://127.0.0.1:5174}
@@ -201,6 +203,12 @@ app:
       topic: ${APP_STATS_KAFKA_TOPIC:travel-stats-events}
       client-id: ${APP_STATS_KAFKA_CLIENT_ID:travel-planner-backend}
       breaker-millis: ${APP_STATS_KAFKA_BREAKER_MILLIS:5000}
+  support:
+    mq:
+      # 客服会话事件（新消息 / 接入 / 退出）走 RabbitMQ 广播到各实例；
+      # 关闭时走进程内直推，单实例行为和以前一致
+      enabled: ${APP_SUPPORT_MQ_ENABLED:false}
+      exchange: ${APP_SUPPORT_MQ_EXCHANGE:support.events}
   ws:
     # 握手是否校验 JWT；联调第三方客户端时可以先关掉
     auth-enabled: ${APP_WS_AUTH_ENABLED:true}

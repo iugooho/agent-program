@@ -2,7 +2,11 @@ package com.travelagent.travelplanner.agent.application;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.travelagent.travelplanner.agent.api.dto.AgentItineraryResponse;
 import com.travelagent.travelplanner.agent.api.dto.AgentRunAcceptedResponse;
 import com.travelagent.travelplanner.agent.api.dto.AgentRunStatusResponse;
@@ -11,7 +15,12 @@ import com.travelagent.travelplanner.agent.api.dto.ResumeAgentRunRequest;
 import com.travelagent.travelplanner.agent.api.dto.ReworkItineraryRequest;
 import com.travelagent.travelplanner.agent.infrastructure.AgentGatewayClient;
 import com.travelagent.travelplanner.agent.infrastructure.AgentRunSnapshot;
+import com.travelagent.travelplanner.agent.infrastructure.persistence.PlanningSessionMapper;
+import com.travelagent.travelplanner.common.error.BusinessException;
+import com.travelagent.travelplanner.common.error.ErrorCode;
 
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
 /**
@@ -24,15 +33,27 @@ import org.springframework.stereotype.Service;
 @Service
 public class AgentRunService {
 
+    private static final Logger log = LoggerFactory.getLogger(AgentRunService.class);
+
     private final AgentGatewayClient gatewayClient;
+
+    private final PlanningSessionMapper planningSessionMapper;
+
+    private final ObjectMapper objectMapper;
 
     /**
      * 构造服务。
      *
      * @param gatewayClient 智能体服务客户端
+     * @param planningSessionMapper 会话 Mapper，用于 run 台账丢失时回查落库行程
+     * @param objectMapper JSON 解析器
      */
-    public AgentRunService(AgentGatewayClient gatewayClient) {
+    public AgentRunService(AgentGatewayClient gatewayClient,
+                           PlanningSessionMapper planningSessionMapper,
+                           ObjectMapper objectMapper) {
         this.gatewayClient = gatewayClient;
+        this.planningSessionMapper = planningSessionMapper;
+        this.objectMapper = objectMapper;
     }
 
     /**
@@ -113,11 +134,64 @@ public class AgentRunService {
      * <p>与 {@link #status} 分开的理由：状态接口被前端高频轮询，成稿可能几十 KB，
      * 混在一起会让每次轮询都搬一遍行程。</p>
      *
+     * <p>agent 的 run 台账是进程内的，服务一重启旧 run 就查不到了。这种情况下不再
+     * 直接回 404，而是按 tripId 回查 {@code itineraries} 里落库的成稿：数据本来就在，
+     * 让界面能打开历史行程，不依赖 agent 是否活着。</p>
+     *
+     * @param tripId 行程 ID，回查落库成稿时用
      * @param runId run 标识
+     * @param userId 当前用户 ID，限定只能取自己的行程
      * @return 成稿载荷
      */
-    public AgentItineraryResponse itinerary(String runId) {
-        return gatewayClient.getItinerary(runId).toResponse(runId);
+    public AgentItineraryResponse itinerary(String tripId, String runId, long userId) {
+        try {
+            AgentItineraryResponse response = gatewayClient.getItinerary(runId).toResponse(runId);
+            if (response.itinerary() != null) {
+                return response;
+            }
+            // agent 认得这个 run，但手上没有成稿（no_itinerary）：库里可能有更早定稿的版本
+            return storedItinerary(tripId, runId, userId).orElse(response);
+        } catch (BusinessException exception) {
+            ErrorCode code = exception.errorCode();
+            if (code != ErrorCode.RESOURCE_NOT_FOUND && code != ErrorCode.AGENT_SERVICE_UNREACHABLE) {
+                throw exception;
+            }
+            // run 不存在 / agent 不可达：退回库里那一版，查不到再按原样抛
+            return storedItinerary(tripId, runId, userId).orElseThrow(() -> exception);
+        }
+    }
+
+    /**
+     * 从业务库取最近一版落库的成稿。
+     *
+     * <p>runId 原样带回给前端：历史页拿它去拉轨迹、知识库命中时行为不变，
+     * 那几处本来就查不到东西，不该因为成稿兜底而多出一个莫名其妙的 ID。</p>
+     *
+     * @param tripId 行程 ID
+     * @param runId run 标识
+     * @param userId 当前用户 ID
+     * @return 成稿；库里没有或解析失败时为空
+     */
+    private Optional<AgentItineraryResponse> storedItinerary(String tripId, String runId, long userId) {
+        if (tripId == null || tripId.isBlank() || userId <= 0) {
+            return Optional.empty();
+        }
+        // 优先用 agent 原文：规划页的渲染结构就是 snake_case，改回 camelCase 会丢 days[].segments
+        String json = planningSessionMapper.findAgentPayload(userId, tripId);
+        if (json == null || json.isBlank()) {
+            json = planningSessionMapper.findLatestItineraryJson(userId, tripId);
+        }
+        if (json == null || json.isBlank()) {
+            return Optional.empty();
+        }
+        try {
+            JsonNode node = objectMapper.readTree(json);
+            // status 用 completed：前端据此判断成稿可用，链路已经结束才会落库
+            return Optional.of(new AgentItineraryResponse(runId, "completed", node, "", 0));
+        } catch (JsonProcessingException exception) {
+            log.warn("落库行程 JSON 解析失败 trip={}：{}", tripId, exception.getMessage());
+            return Optional.empty();
+        }
     }
 
     /**

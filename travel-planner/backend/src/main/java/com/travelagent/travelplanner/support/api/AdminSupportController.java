@@ -19,12 +19,13 @@ import org.springframework.web.bind.annotation.RestController;
 /**
  * 后台客服工作台接口。
  *
- * <p>权限沿用 {@code admin.console.access}，与其它后台页一致：能进运营后台的人本来就该处理用户咨询，
- * 单独再开一个 support.chat.admin 只会多一层配置负担，而且新权限点还要重新登录才会生效。</p>
+ * <p>权限用 {@code admin.support.access}（V43 从 admin.console.access 里拆出来）：
+ * 进后台仍要总闸 {@code admin.console.access}，但"只能处理咨询、看不到话术配置"的客服角色
+ * 现在只给这两个码就够，不必顺带拿到运营配置的读写能力。</p>
  */
 @RestController
 @RequestMapping("/api/v1/admin/support")
-@PreAuthorize("hasAuthority('admin.console.access')")
+@PreAuthorize("hasAuthority('admin.support.access')")
 @Tag(name = "客服工作台", description = "后台查看与处理用户咨询会话")
 public class AdminSupportController {
 
@@ -106,6 +107,18 @@ public class AdminSupportController {
     }
 
     /**
+     * 退出接待，会话保持进行中。
+     *
+     * @param id 会话主键
+     * @return 更新后的会话
+     */
+    @PostMapping("/conversations/{id}/release")
+    @Operation(summary = "退出接待", description = "把自己的接待权交回，会话仍是进行中，可再次接入；不会结束会话")
+    public ApiResponse<SupportConversationView> release(@PathVariable long id) {
+        return ApiResponse.ok(supportChatService.release(id, authenticatedUserProvider.require().id()));
+    }
+
+    /**
      * 结束会话。
      *
      * @param id 会话主键
@@ -114,6 +127,6 @@ public class AdminSupportController {
     @PostMapping("/conversations/{id}/close")
     @Operation(summary = "结束会话", description = "结束后用户再发消息需要重新发起咨询")
     public ApiResponse<SupportConversationView> close(@PathVariable long id) {
-        return ApiResponse.ok(supportChatService.close(id));
+        return ApiResponse.ok(supportChatService.close(id, authenticatedUserProvider.require().id()));
     }
 }

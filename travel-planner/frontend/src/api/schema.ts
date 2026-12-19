@@ -65,6 +65,20 @@ export interface AdminPageResponseAdminUserResponse {
   size: number
 }
 
+export interface AdminPageResponseClientErrorLog {
+  items: ClientErrorLog[]
+  total: number
+  page: number
+  size: number
+}
+
+export interface AdminPageResponseLoginLog {
+  items: LoginLog[]
+  total: number
+  page: number
+  size: number
+}
+
 export interface AdminPageResponsePortraitUserResponse {
   items: PortraitUserResponse[]
   total: number
@@ -222,6 +236,18 @@ export interface ApiResponseAdminPageResponseAdminUserResponse {
   code: number
   message: string
   data: AdminPageResponseAdminUserResponse
+}
+
+export interface ApiResponseAdminPageResponseClientErrorLog {
+  code: number
+  message: string
+  data: AdminPageResponseClientErrorLog
+}
+
+export interface ApiResponseAdminPageResponseLoginLog {
+  code: number
+  message: string
+  data: AdminPageResponseLoginLog
 }
 
 export interface ApiResponseAdminPageResponsePortraitUserResponse {
@@ -518,6 +544,12 @@ export interface ApiResponseListSupportMessageView {
   data: SupportMessageView[]
 }
 
+export interface ApiResponseListSuspiciousIp {
+  code: number
+  message: string
+  data: SuspiciousIp[]
+}
+
 export interface ApiResponseListTravelPlanSummaryResponse {
   code: number
   message: string
@@ -528,6 +560,12 @@ export interface ApiResponseListUserSessionResponse {
   code: number
   message: string
   data: UserSessionResponse[]
+}
+
+export interface ApiResponseLogOverview {
+  code: number
+  message: string
+  data: LogOverview
 }
 
 export interface ApiResponseManualRunResponse {
@@ -913,6 +951,19 @@ export interface CityFacet {
   count?: number
 }
 
+export interface ClientErrorLog {
+  id?: number
+  userId?: number
+  username?: string
+  kind?: string
+  message?: string
+  source?: string
+  route?: string
+  stack?: string
+  clientTime?: string
+  createTime?: string
+}
+
 export interface ClientErrorRequest {
   kind: string
   message: string
@@ -1270,6 +1321,26 @@ export interface KgNodeView {
   description?: string
   aliases?: string[]
   source?: string
+}
+
+export interface LogOverview {
+  audit?: TableStat
+  login?: TableStat
+  runtime?: TableStat
+  error?: TableStat
+  trend?: TrendPoint[]
+  suspiciousIps?: SuspiciousIp[]
+}
+
+export interface LoginLog {
+  id?: number
+  userId?: number
+  username?: string
+  eventType?: string
+  description?: string
+  clientIp?: string
+  userAgent?: string
+  createTime?: string
 }
 
 export interface LoginRequest {
@@ -1959,6 +2030,7 @@ export interface SupportConversationView {
   nickname?: string
   status?: string
   assigneeId?: number
+  assigneeName?: string
   unreadForUser?: number
   unreadForAdmin?: number
   lastMessageAt?: string
@@ -1975,6 +2047,20 @@ export interface SupportMessageView {
   contentType?: string
   clientMsgId?: string
   createTime?: string
+}
+
+export interface SuspiciousIp {
+  clientIp?: string
+  failureCount?: number
+  firstTime?: string
+  lastTime?: string
+  accounts?: string
+}
+
+export interface TableStat {
+  total?: number
+  today?: number
+  todayIssues?: number
 }
 
 export interface TagView {

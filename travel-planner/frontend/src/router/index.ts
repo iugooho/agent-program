@@ -32,13 +32,13 @@ const routes: RouteRecordRaw[] = [
     path: '/dashboard',
     name: 'dashboard',
     component: () => import('@/views/DashboardView.vue'),
-    meta: { requiresAuth: true, permission: 'admin.console.access' }
+    meta: { requiresAuth: true, permission: 'admin.dashboard.access' }
   },
   {
     path: '/admin',
     name: 'admin',
     component: () => import('@/views/AdminConfigView.vue'),
-    meta: { requiresAuth: true, permission: 'admin.console.access' }
+    meta: { requiresAuth: true, permission: 'admin.prompt.read' }
   },
   {
     path: '/admin/console',
@@ -50,13 +50,13 @@ const routes: RouteRecordRaw[] = [
     path: '/admin/support',
     name: 'admin-support',
     component: () => import('@/views/AdminSupportView.vue'),
-    meta: { requiresAuth: true, permission: 'admin.console.access', audience: 'admin' }
+    meta: { requiresAuth: true, permission: 'admin.support.access', audience: 'admin' }
   },
   {
     path: '/admin/segments',
     name: 'admin-segments',
     component: () => import('@/views/UserSegmentsView.vue'),
-    meta: { requiresAuth: true, permission: 'admin.console.access' }
+    meta: { requiresAuth: true, permission: 'admin.dashboard.access' }
   },
   {
     // 实时对话已并入行程规划：PlannerView 同时承担聊天与生成行程。
@@ -83,10 +83,10 @@ const routes: RouteRecordRaw[] = [
     meta: { requiresAuth: true, module: 'user', permission: 'user.profile.read', audience: 'admin' }
   },
   {
+    // 旧的「权限验证」落地页已下线：地址保留为跳转，历史链接与收藏直接落到企业后台。
+    // 权限没走丢——/admin/console 自己带 admin.console.access，守卫照旧拦。
     path: '/admin/access',
-    name: 'admin-access',
-    component: () => import('@/views/AdminAccessView.vue'),
-    meta: { requiresAuth: true, permission: 'admin.console.access' }
+    redirect: () => ({ name: 'admin-console' })
   },
   {
     path: '/admin/rbac',
@@ -98,14 +98,19 @@ const routes: RouteRecordRaw[] = [
     path: '/admin/agent-trace',
     name: 'admin-agent-trace',
     component: () => import('@/views/AgentTraceView.vue'),
-    meta: { requiresAuth: true, permission: 'admin.console.access' }
+    meta: { requiresAuth: true, permission: 'runtime.log.read' }
+  },
+  {
+    // 日志中心已下线；旧地址统一回到企业后台管理台，避免收藏夹里留死链。
+    path: '/admin/logs',
+    redirect: () => ({ name: 'admin-console' })
   },
   {
     // 知识图谱独立成页：与后台配置分开放，规划时也方便切过去查点
     path: '/knowledge',
     name: 'knowledge',
     component: () => import('@/views/KnowledgeView.vue'),
-    meta: { requiresAuth: true, permission: 'admin.console.access' }
+    meta: { requiresAuth: true, permission: 'knowledge.node.read' }
   },
   {
     // 旧检索图鉴已下线为首页「漫游中国」地图探索；保留地址兼容旧链接与收藏。

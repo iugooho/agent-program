@@ -224,45 +224,47 @@ defineExpose({ load })
       没有匹配的操作日志。后台每次写操作都会自动落一条。
     </p>
 
-    <table v-else class="table">
-      <thead>
-        <tr>
-          <th>时间</th>
-          <th>操作人</th>
-          <th>动作</th>
-          <th>请求</th>
-          <th>状态</th>
-          <th>目标</th>
-          <th>来源 IP</th>
-          <th>详情</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="log in logs" :key="log.id">
-          <td>{{ timeText(log.createTime) }}</td>
-          <td>
-            <strong>{{ log.actorName || '—' }}</strong>
-            <span v-if="log.actorRole" class="role">{{ log.actorRole }}</span>
-          </td>
-          <td>{{ log.action }}</td>
-          <td class="mono">{{ log.httpMethod }} {{ log.path }}</td>
-          <td>
-            <span class="code" :class="`code--${codeTone(log.statusCode)}`">
-              {{ log.statusCode ?? '—' }}
-            </span>
-          </td>
-          <td>
-            <span v-if="log.targetType">{{ log.targetType }} / {{ log.targetId || '—' }}</span>
-            <span v-else>—</span>
-            <div v-if="log.detail" class="detail" :title="log.detail">{{ log.detail }}</div>
-          </td>
-          <td class="mono">{{ log.clientIp || '—' }}</td>
-          <td>
-            <button type="button" class="link" @click="openDetail(log)">查看</button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div v-else class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>时间</th>
+            <th>操作人</th>
+            <th>动作</th>
+            <th>请求</th>
+            <th>状态</th>
+            <th>目标</th>
+            <th>来源 IP</th>
+            <th>详情</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="log in logs" :key="log.id">
+            <td>{{ timeText(log.createTime) }}</td>
+            <td>
+              <strong>{{ log.actorName || '—' }}</strong>
+              <span v-if="log.actorRole" class="role">{{ log.actorRole }}</span>
+            </td>
+            <td>{{ log.action }}</td>
+            <td class="mono">{{ log.httpMethod }} {{ log.path }}</td>
+            <td>
+              <span class="code" :class="`code--${codeTone(log.statusCode)}`">
+                {{ log.statusCode ?? '—' }}
+              </span>
+            </td>
+            <td>
+              <span v-if="log.targetType">{{ log.targetType }} / {{ log.targetId || '—' }}</span>
+              <span v-else>—</span>
+              <div v-if="log.detail" class="detail" :title="log.detail">{{ log.detail }}</div>
+            </td>
+            <td class="mono">{{ log.clientIp || '—' }}</td>
+            <td>
+              <button type="button" class="link" @click="openDetail(log)">查看</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
     <div class="pager">
       <span>共 {{ total }} 条，第 {{ page }} / {{ pageCount }} 页</span>
@@ -317,6 +319,7 @@ defineExpose({ load })
 <style scoped>
 .panel {
   display: grid;
+  min-width: 0;
   gap: 16px;
 }
 
@@ -432,6 +435,13 @@ button:disabled {
   border-collapse: collapse;
   background: #fff;
   font-size: 13px;
+}
+
+.table-scroll {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
 }
 
 .table th,

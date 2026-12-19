@@ -120,36 +120,38 @@ defineExpose({ load })
     <p v-if="loading" class="hint">正在加载行程…</p>
     <p v-else-if="trips.length === 0" class="hint">没有匹配的行程。</p>
 
-    <table v-else class="table">
-      <thead>
-        <tr>
-          <th>编号</th>
-          <th>所属账号</th>
-          <th>模式</th>
-          <th>报文字符数</th>
-          <th>创建时间</th>
-          <th>更新时间</th>
-          <th>操作</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr v-for="trip in trips" :key="trip.id">
-          <td>#{{ trip.id }}</td>
-          <td>
-            <strong>{{ trip.ownerName }}</strong>
-          </td>
-          <td>
-            <code>{{ trip.mode }}</code>
-          </td>
-          <td>{{ trip.payloadSize.toLocaleString() }}</td>
-          <td>{{ timeText(trip.createTime) }}</td>
-          <td>{{ timeText(trip.updateTime) }}</td>
-          <td>
-            <button type="button" class="link" @click="open(trip)">查看报文</button>
-          </td>
-        </tr>
-      </tbody>
-    </table>
+    <div v-else class="table-scroll">
+      <table class="table">
+        <thead>
+          <tr>
+            <th>编号</th>
+            <th>所属账号</th>
+            <th>模式</th>
+            <th>报文字符数</th>
+            <th>创建时间</th>
+            <th>更新时间</th>
+            <th>操作</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="trip in trips" :key="trip.id">
+            <td>#{{ trip.id }}</td>
+            <td>
+              <strong>{{ trip.ownerName }}</strong>
+            </td>
+            <td>
+              <code>{{ trip.mode }}</code>
+            </td>
+            <td>{{ trip.payloadSize.toLocaleString() }}</td>
+            <td>{{ timeText(trip.createTime) }}</td>
+            <td>{{ timeText(trip.updateTime) }}</td>
+            <td>
+              <button type="button" class="link" @click="open(trip)">查看报文</button>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
 
     <div class="pager">
       <span>共 {{ total }} 条行程，第 {{ page }} / {{ pageCount }} 页</span>
@@ -192,6 +194,7 @@ defineExpose({ load })
 <style scoped>
 .panel {
   display: grid;
+  min-width: 0;
   gap: 16px;
 }
 
@@ -262,6 +265,13 @@ defineExpose({ load })
   border-collapse: collapse;
   background: #fff;
   font-size: 14px;
+}
+
+.table-scroll {
+  width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
 }
 
 .table th,

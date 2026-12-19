@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, nextTick, ref } from 'vue'
 import {
   claimSupportConversation,
   closeSupportConversation,
+  releaseSupportConversation,
   fetchAdminSupportMessages,
   fetchSupportConversations,
   markAdminSupportRead,
@@ -11,7 +12,11 @@ import {
   type SupportMessageView
 } from '@/api/support'
 import { createSupportChatClient, type SupportChatClient } from '@/realtime/supportChat'
+import { getAccessToken } from '@/auth/tokenStorage'
 import { SUPPORT_STICKERS, previewOf, stickerLabel, stickerSrc } from '@/components/supportStickers'
+import { useAuthStore } from '@/stores/auth'
+
+const auth = useAuthStore()
 
 const PAGE_SIZE = 10
 
@@ -25,7 +30,8 @@ const listError = ref('')
 const selected = ref<SupportConversationView | null>(null)
 const messages = ref<SupportMessageView[]>([])
 const detailLoading = ref(false)
-const connected = ref(false)
+/** 实时连接三态：正在连 / 已连上 / 断了；断线时不能再显示“已连接”。 */
+const connection = ref<'connecting' | 'online' | 'offline'>('connecting')
 const sending = ref(false)
 const draft = ref('')
 const actionError = ref('')
@@ -37,8 +43,36 @@ let lastMessageId = 0
 let pendingMsgId: string | null = null
 
 const selectedId = computed(() => selected.value?.id ?? null)
+const connectionText = computed(() => {
+  if (connection.value === 'online') {
+    return '实时已连接'
+  }
+  return connection.value === 'connecting' ? '连接中…' : '实时未连接'
+})
 const totalPages = computed(() => Math.max(1, Math.ceil(total.value / PAGE_SIZE)))
 const selectedClosed = computed(() => selected.value?.status === 'CLOSED')
+/** 只有自己接入的会话才能发言：未接入 / 别人接入 / 已结束都锁输入框。 */
+const canReply = computed(
+  () =>
+    !!selected.value &&
+    selected.value.status === 'OPEN' &&
+    selected.value.assigneeId === (auth.user?.id ?? 0)
+)
+const replyLockedHint = computed(() => {
+  if (!selected.value) {
+    return ''
+  }
+  if (selectedClosed.value) {
+    return '会话已结束，无法继续回复。'
+  }
+  if (!selected.value.assigneeId) {
+    return '请先点击右上角「接入对话」，之后才能回复用户。'
+  }
+  if (!canReply.value) {
+    return `${selected.value.assigneeName || '其他客服'} 已接入该会话，你无法回复。`
+  }
+  return ''
+})
 
 async function loadList(reset = false): Promise<void> {
   if (reset) {
@@ -128,6 +162,12 @@ function connect(): void {
   if (client) {
     return
   }
+  // 没 token 时客户端是空壳，不会有任何状态回调，直接算未连接
+  if (!getAccessToken()) {
+    connection.value = 'offline'
+    return
+  }
+  connection.value = 'connecting'
   client = createSupportChatClient({
     admin: true,
     onMessage: (message) => {
@@ -140,7 +180,7 @@ function connect(): void {
     },
     onConversation: (view) => sortAndMerge(view),
     onStatus: (value) => {
-      connected.value = value
+      connection.value = value ? 'online' : 'offline'
     },
     onError: (message) => {
       actionError.value = message
@@ -158,7 +198,7 @@ function connect(): void {
  */
 async function dispatch(content: string, contentType: 'TEXT' | 'STICKER'): Promise<boolean> {
   const target = selected.value
-  if (!content || !target || sending.value || selectedClosed.value) {
+  if (!content || !target || sending.value || !canReply.value) {
     return false
   }
   if (contentType === 'TEXT' && content.length > 2000) {
@@ -226,6 +266,21 @@ async function claim(): Promise<void> {
   }
 }
 
+async function releaseConversation(): Promise<void> {
+  const target = selected.value
+  if (!target) {
+    return
+  }
+  actionError.value = ''
+  try {
+    const view = await releaseSupportConversation(target.id)
+    selected.value = view
+    sortAndMerge(view)
+  } catch (error) {
+    actionError.value = error instanceof Error ? error.message : '退出接待失败'
+  }
+}
+
 async function closeConversation(): Promise<void> {
   const target = selected.value
   if (!target) {
@@ -287,9 +342,7 @@ onBeforeUnmount(() => {
         <p class="sub">普通用户发来的咨询都在这里，实时到达。共 {{ total }} 条会话。</p>
       </div>
       <div class="head-actions">
-        <span class="conn" :class="{ on: connected }">{{
-          connected ? '实时已连接' : '连接中…'
-        }}</span>
+        <span class="conn" :class="connection">{{ connectionText }}</span>
         <select v-model="statusFilter" class="filter" @change="loadList(true)">
           <option value="OPEN">进行中</option>
           <option value="CLOSED">已结束</option>
@@ -330,7 +383,9 @@ onBeforeUnmount(() => {
               <span class="tag" :class="item.status === 'OPEN' ? 'open' : 'closed'">
                 {{ item.status === 'OPEN' ? '进行中' : '已结束' }}
               </span>
-              <span v-if="item.assigneeId" class="tag assignee">已接管</span>
+              <span v-if="item.assigneeId" class="tag assignee">
+                {{ item.assigneeName || '已接入' }}
+              </span>
             </div>
           </li>
         </ul>
@@ -366,16 +421,27 @@ onBeforeUnmount(() => {
               >
             </div>
             <div class="chat-actions">
-              <button v-if="!selected.assigneeId" class="ghost small" type="button" @click="claim">
-                接管会话
-              </button>
               <button
-                v-if="selected.status === 'OPEN'"
-                class="danger small"
+                v-if="selected.status === 'OPEN' && !selected.assigneeId"
+                class="ghost small"
                 type="button"
-                @click="closeConversation"
+                @click="claim"
               >
-                结束会话
+                接入对话
+              </button>
+              <span v-else-if="selected.assigneeId" class="chat-sub">
+                客服 {{ selected.assigneeName || '' }} 已接入
+              </span>
+              <button
+                v-if="canReply"
+                class="ghost small"
+                type="button"
+                @click="releaseConversation"
+              >
+                退出接待
+              </button>
+              <button v-if="canReply" class="danger small" type="button" @click="closeConversation">
+                结束对话
               </button>
             </div>
           </header>
@@ -383,27 +449,29 @@ onBeforeUnmount(() => {
           <div ref="listEl" class="msg-list">
             <p v-if="detailLoading" class="hint">加载中…</p>
             <p v-else-if="!messages.length" class="hint">用户还没发消息</p>
-            <div
-              v-for="message in messages"
-              :key="message.id"
-              class="msg-row"
-              :class="{ mine: message.senderRole === 'ADMIN' }"
-            >
-              <div class="bubble" :class="{ 'bubble-sticker': message.contentType === 'STICKER' }">
-                <img
-                  v-if="message.contentType === 'STICKER' && stickerSrc(message.content)"
-                  class="sticker"
-                  :src="stickerSrc(message.content) ?? ''"
-                  :alt="stickerLabel(message.content) ?? '表情'"
-                />
-                <p v-else class="bubble-text">{{ message.content }}</p>
-                <span class="bubble-time">{{ timeOf(message.createTime) }}</span>
+            <template v-for="message in messages" :key="message.id">
+              <!-- 接入 / 退出提示：居中一行小字 -->
+              <p v-if="message.senderRole === 'SYSTEM'" class="sys-notice">{{ message.content }}</p>
+              <div v-else class="msg-row" :class="{ mine: message.senderRole === 'ADMIN' }">
+                <div
+                  class="bubble"
+                  :class="{ 'bubble-sticker': message.contentType === 'STICKER' }"
+                >
+                  <img
+                    v-if="message.contentType === 'STICKER' && stickerSrc(message.content)"
+                    class="sticker"
+                    :src="stickerSrc(message.content) ?? ''"
+                    :alt="stickerLabel(message.content) ?? '表情'"
+                  />
+                  <p v-else class="bubble-text">{{ message.content }}</p>
+                  <span class="bubble-time">{{ timeOf(message.createTime) }}</span>
+                </div>
               </div>
-            </div>
+            </template>
             <p v-if="sending" class="hint">发送中…</p>
           </div>
 
-          <p v-if="selectedClosed" class="notice">会话已结束，无法继续回复。</p>
+          <p v-if="replyLockedHint" class="notice">{{ replyLockedHint }}</p>
           <p v-if="actionError" class="notice error">{{ actionError }}</p>
 
           <footer class="composer">
@@ -412,7 +480,7 @@ onBeforeUnmount(() => {
               type="button"
               :class="{ active: showStickers }"
               aria-label="表情"
-              :disabled="selectedClosed"
+              :disabled="!canReply"
               @click="showStickers = !showStickers"
             >
               ☺
@@ -422,14 +490,16 @@ onBeforeUnmount(() => {
               class="composer-input"
               rows="2"
               maxlength="2000"
-              :disabled="selectedClosed"
-              placeholder="回复用户，Enter 发送，Shift+Enter 换行"
+              :disabled="!canReply"
+              :placeholder="
+                canReply ? '回复用户，Enter 发送，Shift+Enter 换行' : '接入对话后才能回复'
+              "
               @keydown="onKeydown"
             />
             <button
               class="primary"
               type="button"
-              :disabled="selectedClosed || sending || !draft.trim()"
+              :disabled="!canReply || sending || !draft.trim()"
               @click="send"
             >
               发送
@@ -443,7 +513,7 @@ onBeforeUnmount(() => {
               class="sticker-item"
               type="button"
               :title="sticker.label"
-              :disabled="selectedClosed"
+              :disabled="!canReply"
               @click="sendSticker(sticker.id)"
             >
               <img class="sticker-thumb" :src="stickerSrc(sticker.id) ?? ''" :alt="sticker.label" />
@@ -493,8 +563,12 @@ onBeforeUnmount(() => {
   color: #94a3b8;
 }
 
-.conn.on {
+.conn.online {
   color: #16a34a;
+}
+
+.conn.offline {
+  color: #dc2626;
 }
 
 .filter {
@@ -843,6 +917,14 @@ onBeforeUnmount(() => {
 .hint {
   margin: 12px;
   font-size: 12px;
+  color: #94a3b8;
+  text-align: center;
+}
+
+/* 系统提示：XX 已接入对话 / XX 已退出对话 */
+.sys-notice {
+  margin: 10px 0;
+  font-size: 11px;
   color: #94a3b8;
   text-align: center;
 }

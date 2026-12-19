@@ -115,17 +115,17 @@ class DatabaseMigrationTest {
 
             try (ResultSet row = statement.executeQuery("SELECT COUNT(*) FROM sys_permission")) {
                 assertTrue(row.next());
-                assertEquals(38, row.getInt(1),
+                assertEquals(44, row.getInt(1),
                         "应初始化九个基础权限、八个权限目录、两个对话权限、八个旅行工具权限，"
                                 + "V25 的审核目录与三个后台权限点，V34 的四个动作权限，"
-                                + "以及 V36 的三个运行日志权限点");
+                                + "V36 的三个运行日志权限点，以及 V43 的六个后台细分权限点");
             }
 
             try (ResultSet row = statement.executeQuery(
                     "SELECT COUNT(*) FROM sys_permission WHERE built_in = TRUE")) {
                 assertTrue(row.next());
-                assertEquals(25, row.getInt(1),
-                        "V6/V7/V20/V25/V34/V36 应将基础权限、模块目录与运行日志权限标记为内置权限");
+                assertEquals(31, row.getInt(1),
+                        "V6/V7/V20/V25/V34/V36/V43 应将基础权限、模块目录、运行日志与后台细分权限标记为内置权限");
             }
 
             try (ResultSet row = statement.executeQuery("""
@@ -153,7 +153,7 @@ class DatabaseMigrationTest {
             try (ResultSet row = statement.executeQuery(
                     "SELECT COUNT(*) FROM sys_permission_dependency")) {
                 assertTrue(row.next());
-                assertEquals(7, row.getInt(1), "V8/V34 应初始化权限依赖");
+                assertEquals(15, row.getInt(1), "V8/V34/V43 应初始化权限依赖（V43 补齐后台细码的读写与总闸依赖）");
             }
 
             try (ResultSet row = statement.executeQuery(

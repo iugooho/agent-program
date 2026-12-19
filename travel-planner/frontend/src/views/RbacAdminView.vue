@@ -3628,9 +3628,8 @@ button:disabled {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-height: 535px;
   padding: 10px 8px;
-  overflow-y: auto;
+  overflow-y: visible;
   border: 1px solid #e4e8ee;
   border-radius: 10px;
   background: #fbfcfd;

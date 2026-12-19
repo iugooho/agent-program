@@ -113,8 +113,7 @@ public class SecurityConfig {
                                 writeSecurityError(response, ErrorCode.FORBIDDEN)))
                 .addFilterBefore(internalTokenFilter, UsernamePasswordAuthenticationFilter.class)
                 .addFilterBefore(jwtAuthenticationFilter, UsernamePasswordAuthenticationFilter.class)
-                .addFilterAfter(requestProtectionFilter, JwtAuthenticationFilter.class)
-                .addFilterAfter(new HttpAccessLogFilter(), RequestProtectionFilter.class);
+                .addFilterAfter(requestProtectionFilter, JwtAuthenticationFilter.class);
         return http.build();
     }
 
