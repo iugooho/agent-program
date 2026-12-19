@@ -60,10 +60,13 @@
 | `app.search.es.embedding-dims` | `384`（本地联调配 `512`） | 必须与索引 `embedding.dims` 一致 |
 | `app.search.es.semantic-min-score` | `0.20` | kNN 余弦下限 |
 
-`travel-planner/.env.local` 中已配置本地联调值：`APP_SEARCH_ES_ENABLED=true`、`APP_SEARCH_ES_URIS=http://127.0.0.1:9200`、`APP_SEARCH_ES_ATTRACTION_INDEX=travel_attractions_n5a`、`APP_SEARCH_EMBEDDING_DIMS=512`、`APP_SEARCH_EMBEDDING_ENDPOINT=http://127.0.0.1:8101/v1`、`APP_SEARCH_EMBEDDING_MODEL=BAAI/bge-small-zh-v1.5`。
+`travel-planner/.env.local`（本机文件，不入库）里可放本地联调值：`APP_SEARCH_ES_ENABLED=true`、`APP_SEARCH_ES_URIS=http://127.0.0.1:9200`、`APP_SEARCH_ES_ATTRACTION_INDEX=travel_attractions_n5a`、`APP_SEARCH_EMBEDDING_DIMS=512`、`APP_SEARCH_EMBEDDING_ENDPOINT=http://127.0.0.1:8101/v1`、`APP_SEARCH_EMBEDDING_MODEL=BAAI/bge-small-zh-v1.5`。新克隆的仓库没有 `.env.local`，默认 `app.search.es.enabled=false`，检索直接走 MySQL，不需要 ES / 向量服务；仓库内 `.run/backend-prod-mysql-jdk21.run.xml` 也不再强制打开 ES。
+
+ES 开启但实例没起 / 网络不通 / 集群不健康时，`SearchFacadeConfiguration` 给 ES 实现外包了一层 `ResilientSearchFacade`：健康探测（`/_cluster/health`，结果缓存 10s）判定 ES 不可用，自动把联想、关键词检索、纠错、城市下拉转给 MySQL 直连实现 `JdbcTravelSearchFacade`，语义检索降级为词典意图扩展，检索页不会因为 ES 没起而变成空结果。
 
 ## 6. 相关测试
 
 - `ElasticsearchSearchFacadeHttpTest`（11）：关键词/浏览/补全/`search_after` 深分页/语义 kNN 的 DSL 与响应解析。
+- `ResilientSearchFacadeTest`（4）：ES 不可用时转兜底、ES 健康时走 ES、探测结果缓存、探测抛异常按不可用处理。
 - `EmbeddingEncoderTest`（8）、`EmbeddingParityTest`：远程 embedding 与回退编码一致性。
 - `SearchControllerTest` 等接口测试：`/api/v1/search/{attractions,suggest,status,cities,correct}` 的权限与响应结构。

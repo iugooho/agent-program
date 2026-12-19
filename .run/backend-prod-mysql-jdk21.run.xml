@@ -20,12 +20,6 @@
               <entry key="APP_RATE_LIMIT_ENABLED" value="false" />
               <entry key="APP_SEARCH_5A_SCHEMA" value="sc_national_5a" />
               <entry key="APP_SEARCH_5A_TABLE" value="scenic_spot" />
-              <entry key="APP_SEARCH_ES_ENABLED" value="true" />
-              <entry key="APP_SEARCH_ES_URIS" value="http://localhost:9200" />
-              <entry key="APP_SEARCH_ES_ATTRACTION_INDEX" value="travel_attractions_n5a" />
-              <entry key="APP_SEARCH_EMBEDDING_DIMS" value="512" />
-              <entry key="APP_SEARCH_EMBEDDING_ENDPOINT" value="http://127.0.0.1:8101/v1" />
-              <entry key="APP_SEARCH_EMBEDDING_MODEL" value="BAAI/bge-small-zh-v1.5" />
               <entry key="APP_RABBITMQ_PORT" value="5672" />
               <entry key="APP_BOOTSTRAP_ADMIN_ENABLED" value="true" />
               <entry key="APP_BOOTSTRAP_ADMIN_USERNAME" value="admin" />
