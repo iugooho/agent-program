@@ -9,6 +9,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -30,8 +31,9 @@ public class EmailDeliveryConfiguration {
      */
     @Bean
     @ConditionalOnProperty(name = "app.auth.email.mode", havingValue = "local", matchIfMissing = true)
-    public EmailCodeSender localEmailCodeSender() {
-        return new LocalEmailCodeSender(Path.of("target", "local-email-outbox.log").toAbsolutePath());
+    public EmailCodeSender localEmailCodeSender(
+            @Value("${app.auth.email.local-outbox:target/local-email-outbox.log}") String outbox) {
+        return new LocalEmailCodeSender(Path.of(outbox).toAbsolutePath().normalize());
     }
 
     /**

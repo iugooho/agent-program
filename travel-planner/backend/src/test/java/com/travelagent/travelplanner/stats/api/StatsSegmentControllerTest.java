@@ -23,7 +23,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
-/** 用户画像分组接口集成测试：真实 SQL 跑在 H2 上，验证分组口径。 */
+/** 用户画像分组接口集成测试：真实 SQL 跑在 MySQL 8 上，验证分组口径。 */
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("local")

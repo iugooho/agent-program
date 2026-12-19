@@ -1,12 +1,47 @@
 :root {
+  --ts-ink-950: #020c10;
+  --ts-ink-900: #04151b;
+  --ts-ink-800: #07232a;
+  --ts-sea-500: #36cbbb;
+  --ts-gold-300: #ffe0a3;
+  --ts-gold-400: #f3bd7c;
+  --ts-ivory: #f8f1e3;
+  --ts-ease-out: cubic-bezier(0.22, 1, 0.36, 1);
   font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    'Microsoft YaHei',
+    'Aptos', 'Segoe UI Variable', 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', system-ui,
     sans-serif;
   color: #111827;
   background-color: #e9e3d8;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  scroll-behavior: smooth;
+  scrollbar-color: rgba(48, 142, 135, 0.66) rgba(4, 22, 28, 0.18);
+  scrollbar-width: thin;
+}
+
+html::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+html::-webkit-scrollbar-track {
+  background: rgba(4, 22, 28, 0.16);
+}
+
+html::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(58, 187, 173, 0.78), rgba(223, 169, 103, 0.7));
+  background-clip: padding-box;
 }
 
 body {
@@ -14,21 +49,109 @@ body {
   margin: 0;
   background-color: #e9e3d8;
   background-image:
-    linear-gradient(135deg, rgba(248, 250, 252, 0.58), rgba(248, 250, 252, 0.32) 46%, rgba(224, 242, 254, 0.24)),
+    linear-gradient(
+      135deg,
+      rgba(248, 250, 252, 0.58),
+      rgba(248, 250, 252, 0.32) 46%,
+      rgba(224, 242, 254, 0.24)
+    ),
     url('./world-travel-bg.jpg');
   background-position: center center;
   background-size: cover;
   background-repeat: no-repeat;
-  background-attachment: fixed;
+  transition: background-color 0.6s ease;
 }
 
-@media (max-width: 768px) {
-  body {
-    background-attachment: scroll;
-  }
+/* 首页、登录、注册使用统一的夜航电影感底色；后台工作台仍保留明亮高密度阅读区。 */
+html.ts-nocturne {
+  color: var(--ts-ivory);
+  background: var(--ts-ink-950);
+}
+
+html.ts-nocturne body {
+  color: var(--ts-ivory);
+  background-color: #031116;
+  background-image:
+    radial-gradient(72% 52% at 12% 0%, rgba(38, 141, 130, 0.24), transparent 66%),
+    radial-gradient(46% 42% at 92% 88%, rgba(231, 144, 84, 0.16), transparent 72%),
+    linear-gradient(125deg, rgba(2, 17, 23, 0.74), rgba(4, 25, 30, 0.5) 48%, rgba(6, 20, 24, 0.86)),
+    url('./world-travel-bg.jpg');
 }
 
 a {
   color: #2563eb;
   text-decoration: none;
+}
+
+html.ts-nocturne a {
+  color: #89e8dd;
+}
+
+::selection {
+  background: rgba(248, 195, 123, 0.36);
+  color: #fffaf0;
+}
+
+:focus-visible {
+  outline: 2px solid #ffdda6;
+  outline-offset: 3px;
+}
+
+button,
+a,
+input,
+textarea,
+select {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button {
+  font-family: inherit;
+}
+
+/* 路由转场：轻微失焦与位移，离开更快，避免等待感。 */
+.page-reveal-enter-active {
+  transition:
+    opacity 0.46s var(--ts-ease-out),
+    transform 0.46s var(--ts-ease-out);
+}
+
+.page-reveal-leave-active {
+  transition:
+    opacity 0.2s ease,
+    transform 0.2s ease;
+}
+
+.page-reveal-enter-from {
+  opacity: 0;
+  transform: translate3d(0, 8px, 0);
+}
+
+.page-reveal-leave-to {
+  opacity: 0;
+  transform: translate3d(0, -3px, 0);
+}
+
+@media (max-width: 768px) {
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+
+  .page-reveal-enter-from,
+  .page-reveal-leave-to {
+    opacity: 1;
+    transform: none;
+  }
 }

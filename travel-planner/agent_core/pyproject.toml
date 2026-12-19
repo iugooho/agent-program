@@ -10,7 +10,7 @@ dependencies = []
 [tool.ruff]
 line-length = 110
 target-version = "py312"
-# data/ 是运行时数据（含 json 与本地 sqlite），outputs/ 是产物，都不该被 lint 拖慢
+# data/ 是运行时数据（json），outputs/ 是产物，都不该被 lint 拖慢
 extend-exclude = ["data", "outputs", ".cache", ".venv"]
 
 [tool.ruff.lint]

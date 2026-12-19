@@ -12,7 +12,7 @@ import java.util.List;
  *
  * <p>距离计算一律用 MySQL 的 {@code ST_Distance_Sphere}，与 {@code GeoCalculator} 的球面公式
  * 口径一致，避免"库里筛一遍、内存再算一遍"出现两套结果。全文检索用 ngram 索引，
- * 按 {@code MATCH ... AGAINST} 走，不引 Elasticsearch。</p>
+ * 按 {@code MATCH ... AGAINST} 走 MySQL 精确全文检索。</p>
  */
 @Mapper
 public interface SpatialQueryMapper {

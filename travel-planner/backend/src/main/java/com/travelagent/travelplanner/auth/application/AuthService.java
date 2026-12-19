@@ -91,7 +91,7 @@ public class AuthService {
      * @param context 客户端信息
      * @return 令牌对
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AuthToken register(
             String username,
             String password,
@@ -146,7 +146,7 @@ public class AuthService {
      * @param context 客户端信息
      * @return 令牌对
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AuthToken loginWithPassword(
             String username,
             String password,
@@ -196,7 +196,7 @@ public class AuthService {
      * @param context 客户端信息
      * @return 令牌对
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AuthToken loginWithEmailCode(String email, String emailCode, ClientContext context) {
         requireText(email, "email");
         requireText(emailCode, "emailCode");
@@ -224,7 +224,7 @@ public class AuthService {
      * @param context 客户端信息
      * @return 新令牌对
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public AuthToken refresh(String refreshToken, ClientContext context) {
         requireText(refreshToken, "refreshToken");
         RefreshTokenClaims claims = tokenService.validateRefreshToken(refreshToken);

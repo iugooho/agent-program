@@ -88,7 +88,7 @@ public class TravelPlanService {
      * @param userId 当前用户主键
      * @param planId 计划主键
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(long userId, long planId) {
         SavedTravelPlan plan = requireVisible(userId, planId);
         repository.delete(planId);

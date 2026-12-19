@@ -11,7 +11,10 @@ from typing import Any
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+# 与 Java 后端、Vite 共用上一级 travel-planner/.env.local；显式进程环境变量优先。
+# 可选的 agent_core/.env 先加载，仅用于本目录单独调试时覆盖共享默认值。
 load_dotenv(BASE_DIR / ".env", override=False)
+load_dotenv(BASE_DIR.parent / ".env.local", override=False)
 
 
 def _path_from_env(name: str, default: Path) -> Path:
@@ -81,12 +84,6 @@ class Settings:
     cache_dir: Path = field(
         default_factory=lambda: _path_from_env("APP_AGENT_CACHE_DIR", BASE_DIR / ".cache")
     )
-    db_path: Path = field(
-        default_factory=lambda: _path_from_env(
-            "APP_AGENT_DB_PATH", BASE_DIR / "data" / "trip_planner.db"
-        )
-    )
-
     # 行业数据（可被 data 目录覆盖）
     styles: dict[str, Any] = field(default_factory=dict)
     provinces: dict[str, Any] = field(default_factory=dict)

@@ -85,6 +85,9 @@ def build() -> str:
     data_lines = [ln for ln in data_lines if ln.strip().lower() != "use sc_national_5a;"]
 
     parts = [HEADER]
+    # MySQL 官方镜像的 entrypoint 直接执行 .sql 时客户端默认字符集可能是 latin1；
+    # 5A 长中文名会按 latin1→utf8mb4 膨胀后超过 VARCHAR 长度。先固定连接字符集再灌数。
+    parts.append("SET NAMES utf8mb4;\n")
     parts.append("-- ===== 01-schema.sql：建库 + 建表 + 索引 =====\n")
     parts.append("\n".join(schema_lines))
     parts.append("\n\n-- ===== 02-data.sql：377 条 5A 景区 =====\n")

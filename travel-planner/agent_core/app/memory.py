@@ -8,8 +8,8 @@
 requirements，planner 与 adjust 都从 requirements 读，天然生效。
 
 为什么先不做向量检索：记忆条目少（一个人几十条）、种类固定、查询条件就是
-"这个用户 + 这个维度"，精确匹配比向量召回更准也更好解释。接口留了 `load()`，
-以后接 BGE-M3 + pgvector 只需换实现，不动调用方。
+"这个用户 + 这个维度"，精确匹配比向量召回更准也更好解释。记录统一落 MySQL
+的 tripstar_agent schema，库不可用时才退回进程内存。
 """
 
 from __future__ import annotations
@@ -19,21 +19,21 @@ import logging
 import re
 from typing import Any, Iterable
 
-from app.pg import execute, get_pool
+from app.mysql import execute, get_pool
 
 log = logging.getLogger(__name__)
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS user_memory (
-    user_id     TEXT NOT NULL,
-    kind        TEXT NOT NULL,
-    value       TEXT NOT NULL,
+    user_id     VARCHAR(191) NOT NULL,
+    kind        VARCHAR(64) NOT NULL,
+    value       VARCHAR(255) NOT NULL,
     weight      INTEGER NOT NULL DEFAULT 1,
-    source_thread TEXT DEFAULT '',
-    updated_at  TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (user_id, kind, value)
-);
-CREATE INDEX IF NOT EXISTS idx_user_memory_user ON user_memory(user_id, kind);
+    source_thread VARCHAR(191) DEFAULT '',
+    updated_at  DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+    PRIMARY KEY (user_id, kind, value),
+    KEY idx_user_memory_user (user_id, kind)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 """
 
 # 只有这些维度值得跨行程记住
@@ -58,11 +58,12 @@ def init() -> None:
         return
     with pool.connection() as conn:
         with conn.cursor() as cur:
-            cur.execute(SCHEMA)
+            cur.execute(SCHEMA.strip().rstrip(";"))
 
 
 def backend() -> str:
-    return "memory" if get_pool() is None else "postgres"
+    get_pool()
+    return "mysql"
 
 
 def health() -> dict[str, Any]:
@@ -91,10 +92,11 @@ def save(user_id: str, kind: str, value: str, thread_id: str = "", weight: int =
                 cur.execute(
                     """INSERT INTO user_memory (user_id, kind, value, weight, source_thread)
                        VALUES (%s, %s, %s, %s, %s)
-                       ON CONFLICT (user_id, kind, value) DO UPDATE SET
-                         weight = user_memory.weight + 1,
-                         source_thread = EXCLUDED.source_thread,
-                         updated_at = now()""",
+                       AS new
+                       ON DUPLICATE KEY UPDATE
+                         weight = user_memory.weight + new.weight,
+                         source_thread = new.source_thread,
+                         updated_at = CURRENT_TIMESTAMP(6)""",
                     (user_id, kind, value, max(1, weight), thread_id),
                 )
     except Exception as exc:  # noqa: BLE001 - 记忆写失败不影响本次行程

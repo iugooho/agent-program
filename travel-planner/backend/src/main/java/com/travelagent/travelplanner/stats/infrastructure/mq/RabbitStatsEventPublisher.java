@@ -6,6 +6,7 @@ import com.travelagent.travelplanner.stats.domain.StatsEventPublisher;
 import com.travelagent.travelplanner.stats.domain.StatsModels;
 import com.travelagent.travelplanner.stats.domain.StatsMqMetrics;
 import com.travelagent.travelplanner.stats.domain.StatsRepository;
+import com.travelagent.travelplanner.stats.infrastructure.stream.KafkaStatsStreamPublisher;
 import jakarta.annotation.PostConstruct;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -43,6 +44,7 @@ public class RabbitStatsEventPublisher implements StatsEventPublisher {
     private static final long PENDING_TIMEOUT_MILLIS = 300_000L;
 
     private final StatsRepository statsRepository;
+    private final KafkaStatsStreamPublisher streamPublisher;
     private final ObjectProvider<RabbitTemplate> rabbitTemplateProvider;
     private final ObjectMapper objectMapper;
     private final boolean mqEnabled;
@@ -65,6 +67,7 @@ public class RabbitStatsEventPublisher implements StatsEventPublisher {
      *
      * @param statsRepository 统计仓储
      * @param rabbitTemplateProvider RabbitMQ 模板，未引入依赖或未开启时为空
+     * @param streamPublisher Kafka 实时指标支路
      * @param objectMapper JSON 序列化工具
      * @param mqEnabled 是否启用消息队列
      * @param exchange 交换机
@@ -74,6 +77,7 @@ public class RabbitStatsEventPublisher implements StatsEventPublisher {
     public RabbitStatsEventPublisher(
             StatsRepository statsRepository,
             ObjectProvider<RabbitTemplate> rabbitTemplateProvider,
+            KafkaStatsStreamPublisher streamPublisher,
             ObjectMapper objectMapper,
             @Value("${app.stats.mq.enabled:false}") boolean mqEnabled,
             @Value("${app.stats.mq.exchange:stats.events}") String exchange,
@@ -81,6 +85,7 @@ public class RabbitStatsEventPublisher implements StatsEventPublisher {
             @Value("${app.stats.mq.breaker-millis:5000}") long breakerMillis) {
         this.statsRepository = statsRepository;
         this.rabbitTemplateProvider = rabbitTemplateProvider;
+        this.streamPublisher = streamPublisher;
         this.objectMapper = objectMapper;
         this.mqEnabled = mqEnabled;
         this.exchange = exchange;
@@ -127,6 +132,8 @@ public class RabbitStatsEventPublisher implements StatsEventPublisher {
 
     @Override
     public void publish(StatsModels.Event event) {
+        // Kafka 只负责实时指标支路；即使 RabbitMQ 关闭或熔断，流窗口仍可独立工作。
+        streamPublisher.publish(event);
         if (!mqEnabled) {
             insertLocal(event);
             return;

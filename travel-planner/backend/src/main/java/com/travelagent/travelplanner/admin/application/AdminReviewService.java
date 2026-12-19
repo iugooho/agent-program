@@ -74,7 +74,7 @@ public class AdminReviewService {
      * @param actor 提交人
      * @return 新建的记录
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ReviewRecord submit(
             String targetType, String targetId, String title, String summary, AuthenticatedUser actor) {
         String safeType = requireText(targetType, 50).toUpperCase();
@@ -105,7 +105,7 @@ public class AdminReviewService {
      * @param actor 审核人
      * @return 处理后的记录
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public ReviewRecord decide(long reviewId, String decision, String comment, AuthenticatedUser actor) {
         String safeDecision = trimToNull(decision) == null ? "" : decision.strip().toUpperCase();
         if (!DECISIONS.contains(safeDecision)) {

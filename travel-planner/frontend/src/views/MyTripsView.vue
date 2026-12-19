@@ -2,11 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
-import {
-  fetchItinerary,
-  fetchPlanningSessions,
-  type PlanningSession
-} from '@/features/planner/api'
+import { fetchItinerary, fetchPlanningSessions, type PlanningSession } from '@/features/planner/api'
 import type { Itinerary } from '@/features/planner/types'
 import TripItineraryDetail from '@/views/trip/TripItineraryDetail.vue'
 import plannerTravelBg from '@/assets/planner-travel-bg.png'
@@ -33,10 +29,7 @@ const filteredTrips = computed(() => {
   const word = keyword.value.trim().toLowerCase()
   if (!word) return generatedTrips.value
   return generatedTrips.value.filter((session) =>
-    [session.title, session.lastMessagePreview]
-      .join(' ')
-      .toLowerCase()
-      .includes(word)
+    [session.title, session.lastMessagePreview].join(' ').toLowerCase().includes(word)
   )
 })
 
@@ -144,9 +137,7 @@ function formatTime(value?: string | null): string {
 
     <p v-if="error" class="page-error" role="alert">{{ error }}</p>
 
-    <div v-if="loading && sessions.length === 0" class="initial-state">
-      正在整理你的行程…
-    </div>
+    <div v-if="loading && sessions.length === 0" class="initial-state">正在整理你的行程…</div>
 
     <div v-else-if="!error && generatedTrips.length === 0" class="initial-state empty">
       <div class="empty-art" aria-hidden="true">🧳</div>
@@ -371,8 +362,8 @@ button:disabled {
   border-radius: 26px;
   background: rgb(255 255 255 / 80%);
   box-shadow: 0 22px 60px rgb(15 23 42 / 12%);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(11px);
+  -webkit-backdrop-filter: blur(11px);
 }
 
 .sidebar-search {

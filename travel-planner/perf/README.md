@@ -55,10 +55,10 @@ npm --prefix frontend run build
 npx --yes @lhci/cli@0.14.0 autorun --config=perf/lighthouse/lighthouserc.json
 ```
 
-Windows 本机没有 Chrome 时把 `CHROME_PATH` 指到 Edge 也能跑：
+Windows 本机没有 Chrome 时可把 `CHROME_PATH` 指向本机 Edge 的安装位置（下面尖括号内容换成实际路径）：
 
 ```powershell
-$env:CHROME_PATH = "C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+$env:CHROME_PATH = "<本机浏览器可执行文件>"
 npx --yes @lhci/cli@0.14.0 autorun --config=perf/lighthouse/lighthouserc.json
 ```
 

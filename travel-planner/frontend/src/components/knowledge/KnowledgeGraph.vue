@@ -84,18 +84,18 @@ function nodeStyle(node: KgNode, lit: Set<string>, scale: number): Record<string
     itemStyle: {
       color: base,
       opacity: muted ? 0.32 : 1,
-      borderColor: isLit ? '#fff7ed' : isSelected ? '#0f172a' : 'rgba(255,255,255,0.75)',
+      borderColor: isLit ? '#fff7ed' : isSelected ? '#ffe0a3' : 'rgba(225,244,237,0.66)',
       borderWidth: isLit ? 2.4 : isSelected ? 2.4 : 1,
       shadowBlur: isLit ? 26 : isSelected ? 14 : 0,
-      shadowColor: isLit ? LIT_COLOR : 'rgba(15,23,42,0.35)'
+      shadowColor: isLit ? LIT_COLOR : 'rgba(0,10,14,0.55)'
     },
     label: {
       show: isLit || isSelected || node.degree >= 28,
-      color: muted ? '#cbd5e1' : '#0f172a',
+      color: muted ? '#86a9a3' : '#eef6ef',
       fontSize: 10,
       fontWeight: isLit ? 700 : 400,
       // 小图里标签一多就互相压，交给 ECharts 自己躲：躲不开的宁可不画
-      textBorderColor: 'rgba(255,255,255,0.9)',
+      textBorderColor: 'rgba(3,20,26,0.92)',
       textBorderWidth: 2
     }
   }
@@ -109,7 +109,7 @@ function edgeStyle(edge: KgEdge, lit: Set<string>, litNodes: Set<string>): Recor
   const muted = props.dim && litNodes.size > 0 && !glow
   return {
     lineStyle: {
-      color: glow ? LIT_COLOR : '#cbd5e1',
+      color: glow ? LIT_COLOR : '#7fa9a2',
       width: glow ? 3 : 1,
       opacity: muted ? 0.22 : glow ? 0.95 : 0.45,
       curveness: 0.12,
@@ -225,6 +225,9 @@ function fullOption(): echarts.EChartsCoreOption {
     tooltip: {
       trigger: 'item',
       confine: true,
+      backgroundColor: 'rgba(4, 22, 28, 0.96)',
+      borderColor: 'rgba(255, 222, 168, 0.28)',
+      textStyle: { color: '#f4f1e4', fontSize: 12 },
       formatter: (params: { dataType?: string; data?: Record<string, unknown> }) => {
         if (params.dataType === 'edge') {
           const data = params.data ?? {}
@@ -244,7 +247,7 @@ function fullOption(): echarts.EChartsCoreOption {
             top: 6,
             itemWidth: 10,
             itemHeight: 10,
-            textStyle: { fontSize: 11, color: '#475569' }
+            textStyle: { fontSize: 11, color: '#b8d3cc' }
           }
         ]
       : [],

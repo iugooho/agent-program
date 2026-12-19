@@ -46,22 +46,27 @@ public class StatsEventConsumer {
     /**
      * 消费一批统计事件。
      *
-     * <p>参数直接用原始 {@link Message} 而不是 String：消息不一定都带 contentType
-     * （比如从管理台或别的工具手工投递的），让 Spring 去做类型转换会因为转换不出来
-     * 把消息退回死信队列，表现就是"重放成功了但数据没进库"。自己读字节最稳。</p>
+     * <p>批量容器可能按 contentType 把每条消息交给监听方法成 String、byte[] 或原始 Message；
+     * 方法签名为 {@code List<?>} 并逐项归一，避免把默认转换后的 String 强转成 Message。
+     * 自己读字节/文本最稳，缺 contentType 的手工投递也能正常落库。</p>
      *
      * @param messages 消息列表，容器按 batch-size / receive-timeout 攒批
      */
     @RabbitListener(
             queues = "${app.stats.mq.queue:stats.events.queue}",
             containerFactory = "statsBatchListenerFactory")
-    public void onEvents(List<Message> messages) {
+    public void onEvents(List<?> messages) {
         if (messages == null || messages.isEmpty()) {
             return;
         }
         List<StatsModels.Event> events = new ArrayList<>(messages.size());
-        for (Message message : messages) {
-            String payload = new String(message.getBody(), StandardCharsets.UTF_8);
+        for (Object item : messages) {
+            String payload = payloadOf(item);
+            if (payload == null) {
+                dropped.incrementAndGet();
+                log.warn("统计事件消息类型不支持，已丢弃：{}", item == null ? "null" : item.getClass().getName());
+                continue;
+            }
             try {
                 events.add(objectMapper.readValue(payload, StatsModels.Event.class));
             } catch (JsonProcessingException exception) {
@@ -75,6 +80,19 @@ public class StatsEventConsumer {
         }
         statsRepository.insertEvents(events);
         consumed.addAndGet(events.size());
+    }
+
+    private static String payloadOf(Object item) {
+        if (item instanceof Message message) {
+            return new String(message.getBody(), StandardCharsets.UTF_8);
+        }
+        if (item instanceof String text) {
+            return text;
+        }
+        if (item instanceof byte[] bytes) {
+            return new String(bytes, StandardCharsets.UTF_8);
+        }
+        return null;
     }
 
     /**

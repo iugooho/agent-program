@@ -3,8 +3,7 @@ package com.travelagent.travelplanner.support.infrastructure.persistence;
 /**
  * 新建会话用的插入参数。
  *
- * @param id 主键，插入后由 MyBatis 回填
- * @param userId 用户主键
+ * <p>id 为主键，插入后由 MyBatis 回填；userId 为用户主键。
  */
 public class SupportConversationInsert {
 

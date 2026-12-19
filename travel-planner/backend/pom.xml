@@ -83,6 +83,11 @@
       <artifactId>spring-boot-starter-amqp</artifactId>
       <scope>compile</scope>
     </dependency>
+    <!-- 统计事件同时写入 Kafka，由 Flink 实时聚合并落入 MySQL 流指标表。 -->
+    <dependency>
+      <groupId>org.apache.kafka</groupId>
+      <artifactId>kafka-clients</artifactId>
+    </dependency>
     <dependency>
       <groupId>com.baomidou</groupId>
       <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
@@ -97,18 +102,6 @@
     <dependency>
       <groupId>com.mysql</groupId>
       <artifactId>mysql-connector-j</artifactId>
-      <scope>runtime</scope>
-    </dependency>
-    <!-- 知识图谱在独立的 PG 库（tripstar_kg），业务库仍是 MySQL；驱动版本与 spring-boot 3.5 对齐 -->
-    <dependency>
-      <groupId>org.postgresql</groupId>
-      <artifactId>postgresql</artifactId>
-      <version>42.7.11</version>
-      <scope>runtime</scope>
-    </dependency>
-    <dependency>
-      <groupId>com.h2database</groupId>
-      <artifactId>h2</artifactId>
       <scope>runtime</scope>
     </dependency>
     <dependency>

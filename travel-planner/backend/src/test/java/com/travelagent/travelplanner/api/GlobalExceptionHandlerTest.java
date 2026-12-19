@@ -74,6 +74,24 @@ class GlobalExceptionHandlerTest extends WebMvcSecurityTestSupport {
     }
 
     @Test
+    @DisplayName("查询参数类型错误返回 1000 而不是 500")
+    void typeMismatchReturnsParamInvalid() throws Exception {
+        mockMvc.perform(get("/probe/typed").param("page", "abc"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ErrorCode.PARAM_INVALID.code()))
+                .andExpect(jsonPath("$.message").value("参数 page 类型不正确"));
+    }
+
+    @Test
+    @DisplayName("缺少必需查询参数返回 1000 并指出参数名")
+    void missingParameterReturnsParamInvalid() throws Exception {
+        mockMvc.perform(get("/probe/required-param"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.code").value(ErrorCode.PARAM_INVALID.code()))
+                .andExpect(jsonPath("$.message").value("缺少必需参数：keyword"));
+    }
+
+    @Test
     @DisplayName("请求方法不支持返回 1003")
     void wrongMethodReturnsMethodNotAllowed() throws Exception {
         mockMvc.perform(post("/probe/business"))

@@ -10,6 +10,7 @@
 -- 内容 = 建库建表 + 377 条 5A 景区数据 + 应用账号授权。
 -- 容器首次初始化（数据目录为空）时自动执行；已有数据卷不会重跑。
 
+SET NAMES utf8mb4;
 -- ===== 01-schema.sql：建库 + 建表 + 索引 =====
 CREATE DATABASE IF NOT EXISTS sc_national_5a
   DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci;

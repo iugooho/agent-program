@@ -31,9 +31,7 @@ const budgetRows = computed(() => {
 })
 
 function humanize(key: string): string {
-  return key
-    .replace(/[_-]+/g, ' ')
-    .replace(/\b\w/g, (letter) => letter.toUpperCase())
+  return key.replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase())
 }
 
 function money(value?: number | null): string {
@@ -104,7 +102,10 @@ function segmentTime(segment: ItinerarySegment): string {
           </header>
 
           <ul class="segments">
-            <li v-for="(segment, index) in day.segments ?? []" :key="`${segment.name ?? 'item'}-${index}`">
+            <li
+              v-for="(segment, index) in day.segments ?? []"
+              :key="`${segment.name ?? 'item'}-${index}`"
+            >
               <div class="segment-time">{{ segmentTime(segment) || '自由安排' }}</div>
               <div class="segment-body">
                 <div class="segment-title-row">
@@ -143,8 +144,8 @@ function segmentTime(segment: ItinerarySegment): string {
   border-radius: 26px;
   background: rgb(255 255 255 / 86%);
   box-shadow: 0 24px 70px rgb(15 23 42 / 12%);
-  backdrop-filter: blur(18px);
-  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(11px);
+  -webkit-backdrop-filter: blur(11px);
   overflow: hidden;
 }
 

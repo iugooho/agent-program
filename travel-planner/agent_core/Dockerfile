@@ -5,7 +5,10 @@ ENV PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1 \
     TZ=Asia/Shanghai
 
-RUN sed -i 's|deb.debian.org|mirrors.cloud.aliyuncs.com|g' /etc/apt/sources.list.d/debian.sources \
+# 默认走官方源；需要国内镜像时用 --build-arg 覆盖，不把某一家内网镜像写死。
+ARG APT_MIRROR=deb.debian.org
+ARG PIP_INDEX_URL=https://pypi.org/simple
+RUN sed -i "s|deb.debian.org|${APT_MIRROR}|g" /etc/apt/sources.list.d/debian.sources \
     && apt-get -o Acquire::ForceIPv4=true -o Acquire::Retries=3 update \
     && apt-get install -y --no-install-recommends ca-certificates fonts-noto-cjk tzdata \
     && rm -rf /var/lib/apt/lists/*
@@ -14,7 +17,7 @@ WORKDIR /app
 
 COPY requirements.txt ./
 RUN pip install --no-cache-dir \
-    --index-url https://mirrors.aliyun.com/pypi/simple/ \
+    --index-url "${PIP_INDEX_URL}" \
     -r requirements.txt
 
 COPY app ./app
@@ -22,7 +25,7 @@ COPY server.py main.py adapter.py events.py rework.py ./
 COPY data ./data
 
 RUN useradd --create-home --uid 10001 agent \
-    && mkdir -p /app/state /app/cache /app/outputs /app/logs/agent-core \
+    && mkdir -p /app/cache /app/outputs /app/logs/agent-core \
     && chown -R agent:agent /app
 USER agent
 

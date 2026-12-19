@@ -12,37 +12,92 @@ import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.ResultSet;
+import java.sql.SQLException;
 import java.sql.Statement;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 import org.flywaydb.core.Flyway;
 import org.flywaydb.core.api.FlywayException;
+import com.travelagent.travelplanner.config.LocalEnvironment;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 /**
- * 迁移脚本冒烟测试：在 H2 的 MySQL 兼容模式上完整执行 db/migration。
+ * 迁移脚本冒烟测试：在真实 MySQL 8 上完整执行通用迁移与 MySQL 专属迁移。
  *
- * <p>生产库是 MySQL 8，本地是 H2(MODE=MySQL)，两边执行同一份脚本。这个测试保证
- * 切库之后脚本仍然可执行，并且自增主键与时间默认值在两边语义一致。</p>
+ * <p>每个场景创建独立的临时 schema，结束后清理，不接触开发库或集成测试主库。</p>
  */
 class DatabaseMigrationTest {
 
-    private static final String USER = "sa";
-    private static final String PASSWORD = "";
+    private static final String USER;
+    private static final String PASSWORD;
+    private static final String[] LOCATIONS = {"classpath:db/migration", "classpath:db/migration-mysql"};
+    private static final List<String> CREATED = new ArrayList<>();
     private static final Pattern MIGRATION_FILE = Pattern.compile("^V\\d+__.*\\.sql$");
 
+    static {
+        LocalEnvironment.load();
+        USER = envOrProperty("DB_USERNAME", "root");
+        PASSWORD = envOrProperty("DB_PASSWORD", "");
+    }
+
+    @AfterEach
+    void dropTemporarySchemas() throws SQLException {
+        for (String name : CREATED) {
+            try (Connection connection = DriverManager.getConnection(serverUrl(), USER, PASSWORD);
+                 Statement statement = connection.createStatement()) {
+                statement.execute("DROP DATABASE IF EXISTS `" + name + "`");
+            }
+        }
+        CREATED.clear();
+    }
+
+    private static String envOrProperty(String key, String fallback) {
+        String environment = System.getenv(key);
+        return environment != null ? environment : System.getProperty(key, fallback);
+    }
+
+    private static String serverUrl() {
+        String raw = envOrProperty("TEST_DB_URL", envOrProperty("DB_URL", "jdbc:mysql://127.0.0.1:3306/travel"));
+        Matcher matcher = Pattern.compile("^jdbc:mysql://([^/]+)/.*$").matcher(raw);
+        if (!matcher.matches()) {
+            throw new IllegalStateException("无法从数据库连接串解析 MySQL 主机");
+        }
+        return "jdbc:mysql://" + matcher.group(1)
+                + "/?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Shanghai";
+    }
+
+    private static String freshDatabase(String name) throws SQLException {
+        if (!Pattern.matches("[a-z][a-z0-9_]*_test", name)) {
+            throw new IllegalArgumentException("临时测试 schema 名称必须以 _test 结尾");
+        }
+        try (Connection connection = DriverManager.getConnection(serverUrl(), USER, PASSWORD);
+             Statement statement = connection.createStatement()) {
+            statement.execute("DROP DATABASE IF EXISTS `" + name + "`");
+            statement.execute("CREATE DATABASE `" + name
+                    + "` DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_ai_ci");
+        }
+        CREATED.add(name);
+        return "jdbc:mysql://" + serverUrl().replaceFirst("^jdbc:mysql://([^/]+)/.*$", "$1") + "/" + name
+                + "?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai"
+                + "&useSSL=false&allowPublicKeyRetrieval=true&rewriteBatchedStatements=true";
+    }
+
     @Test
-    @DisplayName("Flyway 在 H2(MySQL 模式) 上完整执行迁移脚本")
+    @DisplayName("Flyway 在真实 MySQL 8 上完整执行迁移脚本")
     void migrationsApplyCleanly() throws Exception {
-        String url = "jdbc:h2:mem:migration_test;MODE=MySQL;DB_CLOSE_DELAY=-1";
+        String url = freshDatabase("migration_test");
         Flyway.configure()
                 .dataSource(url, USER, PASSWORD)
-                .locations("classpath:db/migration")
+                .locations(LOCATIONS)
                 .load()
                 .migrate();
 
@@ -133,7 +188,7 @@ class DatabaseMigrationTest {
             try (ResultSet row = statement.executeQuery("""
                     SELECT COUNT(*)
                     FROM information_schema.tables
-                    WHERE LOWER(table_schema) = 'public'
+                    WHERE table_schema = DATABASE()
                       AND LOWER(table_name) = 'travel_plan'
                     """)) {
                 assertTrue(row.next());
@@ -143,7 +198,7 @@ class DatabaseMigrationTest {
             try (ResultSet row = statement.executeQuery("""
                     SELECT COUNT(*)
                     FROM information_schema.tables
-                    WHERE LOWER(table_schema) = 'public'
+                    WHERE table_schema = DATABASE()
                       AND LOWER(table_name) = 'trip_requests'
                     """)) {
                 assertTrue(row.next());
@@ -153,7 +208,7 @@ class DatabaseMigrationTest {
             try (ResultSet row = statement.executeQuery("""
                     SELECT COUNT(*)
                     FROM information_schema.columns
-                    WHERE LOWER(table_schema) = 'public'
+                    WHERE table_schema = DATABASE()
                       AND LOWER(table_name) = 'trip_requests'
                       AND LOWER(column_name) IN ('conversation_id', 'request_json', 'parsed_at')
                     """)) {
@@ -164,7 +219,7 @@ class DatabaseMigrationTest {
             try (ResultSet row = statement.executeQuery("""
                     SELECT COUNT(*)
                     FROM information_schema.tables
-                    WHERE LOWER(table_schema) = 'public'
+                    WHERE table_schema = DATABASE()
                       AND LOWER(table_name) IN (
                           'user_events', 'user_interest_features', 'user_profiles'
                       )
@@ -176,7 +231,7 @@ class DatabaseMigrationTest {
             try (ResultSet row = statement.executeQuery("""
                     SELECT COUNT(*)
                     FROM information_schema.columns
-                    WHERE LOWER(table_schema) = 'public'
+                    WHERE table_schema = DATABASE()
                       AND LOWER(table_name) = 'user_interest_features'
                       AND LOWER(column_name) IN (
                           'click_count', 'like_count', 'favorite_count', 'share_count',
@@ -199,7 +254,7 @@ class DatabaseMigrationTest {
             try (ResultSet row = statement.executeQuery("""
                     SELECT COUNT(*)
                     FROM information_schema.columns
-                    WHERE LOWER(table_schema) = 'public'
+                    WHERE table_schema = DATABASE()
                       AND LOWER(table_name) = 'users'
                       AND LOWER(column_name) = 'role'
                     """)) {
@@ -210,7 +265,7 @@ class DatabaseMigrationTest {
             try (ResultSet row = statement.executeQuery("""
                     SELECT COUNT(*)
                     FROM information_schema.columns
-                    WHERE LOWER(table_schema) = 'public'
+                    WHERE table_schema = DATABASE()
                       AND LOWER(table_name) = 'tool_calls'
                       AND LOWER(column_name) = 'request_id'
                     """)) {
@@ -222,7 +277,7 @@ class DatabaseMigrationTest {
             try (ResultSet row = statement.executeQuery("""
                     SELECT COUNT(*)
                     FROM information_schema.tables
-                    WHERE LOWER(table_schema) = 'public'
+                    WHERE table_schema = DATABASE()
                       AND LOWER(table_name) = 'runtime_events'
                     """)) {
                 assertTrue(row.next());
@@ -232,7 +287,7 @@ class DatabaseMigrationTest {
             try (ResultSet row = statement.executeQuery("""
                     SELECT COUNT(*)
                     FROM information_schema.columns
-                    WHERE LOWER(table_schema) = 'public'
+                    WHERE table_schema = DATABASE()
                       AND LOWER(table_name) = 'agent_traces'
                       AND LOWER(column_name) IN (
                           'event_id', 'seq', 'attempt', 'request_id', 'reason_code', 'error_code'
@@ -245,7 +300,7 @@ class DatabaseMigrationTest {
             try (ResultSet row = statement.executeQuery("""
                     SELECT COUNT(*)
                     FROM information_schema.columns
-                    WHERE LOWER(table_schema) = 'public'
+                    WHERE table_schema = DATABASE()
                       AND LOWER(table_name) = 'stats_event'
                       AND LOWER(column_name) IN (
                           'reason_code', 'reason_text', 'error_code', 'event_source',
@@ -258,8 +313,8 @@ class DatabaseMigrationTest {
 
             try (ResultSet row = statement.executeQuery("""
                     SELECT COUNT(*)
-                    FROM information_schema.indexes
-                    WHERE LOWER(index_schema) = 'public'
+                    FROM information_schema.statistics
+                    WHERE index_schema = DATABASE()
                       AND LOWER(table_name) = 'agent_traces'
                       AND LOWER(index_name) = 'uk_trace_run_agent'
                     """)) {
@@ -269,8 +324,8 @@ class DatabaseMigrationTest {
 
             try (ResultSet row = statement.executeQuery("""
                     SELECT COUNT(*)
-                    FROM information_schema.indexes
-                    WHERE LOWER(index_schema) = 'public'
+                    FROM information_schema.statistics
+                    WHERE index_schema = DATABASE()
                       AND LOWER(table_name) = 'agent_traces'
                       AND LOWER(index_name) = 'uk_trace_event_id'
                     """)) {
@@ -351,10 +406,10 @@ class DatabaseMigrationTest {
     @Test
     @DisplayName("已有旧用户时拒绝生成不可信的登录凭据")
     void migrationRejectsLegacyUsersWithoutAccountData() throws Exception {
-        String url = "jdbc:h2:mem:migration_guard_test;MODE=MySQL;DB_CLOSE_DELAY=-1";
+        String url = freshDatabase("migration_guard_test");
         Flyway.configure()
                 .dataSource(url, USER, PASSWORD)
-                .locations("classpath:db/migration")
+                .locations(LOCATIONS)
                 .target("1")
                 .load()
                 .migrate();
@@ -366,7 +421,7 @@ class DatabaseMigrationTest {
 
         Flyway v2 = Flyway.configure()
                 .dataSource(url, USER, PASSWORD)
-                .locations("classpath:db/migration")
+                .locations(LOCATIONS)
                 .target("2")
                 .load();
         assertThrows(FlywayException.class, v2::migrate, "存在旧用户时必须阻止自动迁移");
@@ -375,10 +430,10 @@ class DatabaseMigrationTest {
     @Test
     @DisplayName("V3 将已有管理员迁移到最小 RBAC 并保留超级管理员入口")
     void rbacMigrationBootstrapsExistingAdmin() throws Exception {
-        String url = "jdbc:h2:mem:migration_rbac_admin_test;MODE=MySQL;DB_CLOSE_DELAY=-1";
+        String url = freshDatabase("migration_rbac_admin_test");
         Flyway.configure()
                 .dataSource(url, USER, PASSWORD)
-                .locations("classpath:db/migration")
+                .locations(LOCATIONS)
                 .target("2")
                 .load()
                 .migrate();
@@ -394,7 +449,7 @@ class DatabaseMigrationTest {
 
         Flyway.configure()
                 .dataSource(url, USER, PASSWORD)
-                .locations("classpath:db/migration")
+                .locations(LOCATIONS)
                 .load()
                 .migrate();
 
@@ -416,10 +471,10 @@ class DatabaseMigrationTest {
     @Test
     @DisplayName("V9 将升级前的已有用户归入总部")
     void departmentMigrationAssignsExistingUsersToHeadquarters() throws Exception {
-        String url = "jdbc:h2:mem:migration_department_test;MODE=MySQL;DB_CLOSE_DELAY=-1";
+        String url = freshDatabase("migration_department_test");
         Flyway.configure()
                 .dataSource(url, USER, PASSWORD)
-                .locations("classpath:db/migration")
+                .locations(LOCATIONS)
                 .target("8")
                 .load()
                 .migrate();
@@ -435,7 +490,7 @@ class DatabaseMigrationTest {
 
         Flyway.configure()
                 .dataSource(url, USER, PASSWORD)
-                .locations("classpath:db/migration")
+                .locations(LOCATIONS)
                 .load()
                 .migrate();
 

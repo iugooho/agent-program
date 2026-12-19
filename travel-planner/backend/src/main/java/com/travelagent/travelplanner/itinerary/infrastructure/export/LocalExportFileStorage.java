@@ -28,10 +28,10 @@ public class LocalExportFileStorage implements ExportFileStorage {
     /**
      * 创建本地存储。
      *
-     * @param rootDirectory 存储根目录，默认写入系统临时目录
+     * @param rootDirectory 存储根目录，默认写入后端工作目录内的 uploads/exports
      */
     public LocalExportFileStorage(
-            @Value("${app.export.storage-dir:${java.io.tmpdir}/travel-planner-exports}") String rootDirectory) {
+            @Value("${app.export.storage-dir:uploads/exports}") String rootDirectory) {
         this.root = Paths.get(rootDirectory).toAbsolutePath().normalize();
     }
 

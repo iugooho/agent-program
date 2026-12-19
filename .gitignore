@@ -16,7 +16,9 @@ dist/
 
 # IDE
 .idea/
-.run/
+# JetBrains 共享运行配置入库；个人本地运行状态仍然忽略。
+.run/*
+!.run/*.run.xml
 *.iml
 *.ipr
 *.iws
@@ -27,7 +29,11 @@ dist/
 
 # 本地配置与密钥
 .env
+.env.local
 *.env.local
+
+# 启动器运行产物：日志、PID、依赖同步标记、本地服务数据
+.runtime/
 
 # 日志与临时文件
 *.log

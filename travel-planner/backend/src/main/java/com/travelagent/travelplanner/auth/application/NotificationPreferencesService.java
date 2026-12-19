@@ -49,7 +49,7 @@ public class NotificationPreferencesService {
      * @param request 更新请求
      * @return 保存后的通知偏好
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public NotificationPreferences update(long userId, NotificationPreferencesRequest request) {
         requireUser(userId);
         return preferencesRepository.save(new NotificationPreferences(

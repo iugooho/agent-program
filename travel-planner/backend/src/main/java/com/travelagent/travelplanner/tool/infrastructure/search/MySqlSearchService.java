@@ -16,7 +16,7 @@ import java.util.List;
  *
  * <p>为什么用 ngram：中文没有空格分词，默认分词器会把整句当一个词，
  * 建表时已用 {@code WITH PARSER ngram} 建索引，所以这里可以直接
- * {@code MATCH ... AGAINST}。检索失败（索引缺失、方言差异）一律降级为空结果并记警告，
+ * {@code MATCH ... AGAINST}。检索失败（索引缺失、连接异常）一律降级为空结果并记警告，
  * 不把存储层的异常抛给工具调用方。</p>
  */
 @Service

@@ -47,7 +47,7 @@ public class AccountDeletionService {
      * @param verificationCode 当前邮箱验证码
      * @param context 客户端信息
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void delete(long userId, String verificationCode, ClientContext context) {
         UserAccount user = userRepository.findById(userId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.UNAUTHENTICATED));

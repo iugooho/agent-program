@@ -600,7 +600,6 @@ def materialize(
     assignment: dict[str, Any],
     day_plan: list[dict[str, Any]],
 ) -> dict[str, Any]:
-    style = _style(req)
     prof = _profile(req)
     people = int(req.get("people") or 2)
     pace = req.get("pace") or "适中"

@@ -111,7 +111,7 @@ public class PromptConfigService {
      * @param command 发布内容
      * @return 新版本视图
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public PromptConfigView publish(String configKey, PromptPublishCommand command) {
         if (configKey == null || configKey.isBlank() || configKey.length() > MAX_KEY_LEN) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "configKey 非法");

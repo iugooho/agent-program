@@ -60,7 +60,7 @@ public class UserEventService {
      * @param commands 事件命令
      * @return 接收条数
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public int record(long userId, List<UserEventCommand> commands) {
         validate(commands);
         int todayCount = repository.countEventsSince(userId, LocalDate.now().atStartOfDay());

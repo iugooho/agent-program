@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 
-/** 业务库 JdbcTemplate 主 Bean，避免知识图谱 JdbcTemplate 抢占默认注入。 */
+/** 业务库 JdbcTemplate，也是知识图谱使用的唯一 JdbcTemplate。 */
 @Configuration
 public class JdbcTemplateConfig {
 

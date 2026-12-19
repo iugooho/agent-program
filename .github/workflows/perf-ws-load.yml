@@ -27,6 +27,18 @@ jobs:
 
     # 登录接口依赖 Redis 会话：没有它会直接 500，压测连第一步都过不去
     services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: perf-test
+          MYSQL_DATABASE: travel
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -pperf-test --silent"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 30
       redis:
         image: redis:7
         ports:
@@ -52,8 +64,11 @@ jobs:
         with:
           node-version: '22'
 
-      # H2 本地库，不依赖 MySQL；RabbitMQ 没起时项目的埋点是降级直写，功能不受影响
       - name: 启动后端
+        env:
+          DB_USERNAME: root
+          DB_PASSWORD: perf-test
+          APP_JWT_SECRET: perf-only-jwt-secret-at-least-32-bytes-long
         run: |
           nohup mvn -q -B -f backend/pom.xml spring-boot:run > backend-perf.log 2>&1 &
           for i in $(seq 1 60); do

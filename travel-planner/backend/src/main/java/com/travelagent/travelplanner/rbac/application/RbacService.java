@@ -117,7 +117,7 @@ public class RbacService {
      * @param operator 操作人
      * @return 部门
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public RbacDepartmentResponse createDepartment(
             DepartmentCreateRequest request,
             RbacOperator operator) {
@@ -181,7 +181,7 @@ public class RbacService {
      * @param operator 操作人
      * @return 部门
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public RbacDepartmentResponse updateDepartment(
             long departmentId,
             DepartmentUpdateRequest request,
@@ -224,7 +224,7 @@ public class RbacService {
      * @param departmentId 部门主键
      * @param operator 操作人
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteDepartment(long departmentId, RbacOperator operator) {
         RbacSnapshot snapshot = repository.loadSnapshot();
         RbacDepartment department = requireDepartment(snapshot, departmentId);
@@ -249,7 +249,7 @@ public class RbacService {
      * @param userIds 用户主键
      * @param operator 操作人
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void updateDepartmentMembers(
             long departmentId,
             List<Long> userIds,
@@ -297,7 +297,7 @@ public class RbacService {
      * @param request 数据范围请求
      * @param operator 操作人
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void updateRoleDataScope(
             long roleId,
             RoleDataScopeRequest request,
@@ -343,7 +343,7 @@ public class RbacService {
      * @param departmentIds 部门主键
      * @param operator 操作人
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void updateUserDepartments(
             long userId,
             List<Long> departmentIds,
@@ -378,7 +378,7 @@ public class RbacService {
      * @param request 创建请求
      * @return 创建的权限点
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public RbacPermissionResponse createPermission(
             PermissionCreateRequest request,
             RbacOperator operator) {
@@ -427,7 +427,7 @@ public class RbacService {
      *
      * @param permissionId 权限主键
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deletePermission(long permissionId, RbacOperator operator) {
         RbacPermission permission = repository.findPermissionById(permissionId)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "权限不存在"));
@@ -455,7 +455,7 @@ public class RbacService {
      * @param request 创建请求
      * @return 创建的角色
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public RbacRoleResponse createRole(RoleCreateRequest request, RbacOperator operator) {
         String code = request.code().strip().toUpperCase(Locale.ROOT);
         if (repository.findRoleByCode(code).isPresent()) {
@@ -496,7 +496,7 @@ public class RbacService {
      * @param operator 操作人
      * @return 新角色
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public RbacRoleResponse copyRole(
             long sourceRoleId,
             RoleCopyRequest request,
@@ -570,7 +570,7 @@ public class RbacService {
      * @param request 更新请求
      * @return 更新后的角色
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public RbacRoleResponse updateRole(
             long roleId,
             RoleUpdateRequest request,
@@ -607,7 +607,7 @@ public class RbacService {
      * @param status ACTIVE 或 DISABLED
      * @return 更新后的角色
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public RbacRoleResponse updateRoleStatus(
             long roleId,
             String status,
@@ -634,7 +634,7 @@ public class RbacService {
      *
      * @param roleId 角色主键
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteRole(long roleId, RbacOperator operator) {
         RbacRole role = requireMutableRole(roleId);
         Map<String, Object> before = roleSnapshot(
@@ -658,7 +658,7 @@ public class RbacService {
      * @param roleId 角色主键
      * @param permissionIds 权限主键
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void updateRolePermissions(
             long roleId,
             List<Long> permissionIds,
@@ -698,7 +698,7 @@ public class RbacService {
      * @param operator 操作人
      * @return 更新后的角色
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public RbacRoleResponse applyPermissionPackage(
             long roleId,
             String packageCode,
@@ -725,7 +725,7 @@ public class RbacService {
      * @param userId 用户主键
      * @param roleIds 角色主键
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void updateUserRoles(
             long userId,
             List<Long> roleIds,

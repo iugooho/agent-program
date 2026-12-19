@@ -1,0 +1,8 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="TripStar - 启动整套" type="CompoundRunConfigurationType" factoryName="Compound Run Configuration">
+    <toRun name="TripStar - 后端 (Java)" type="SpringBootApplicationConfigurationType" />
+    <toRun name="TripStar - 前端 (Vue)" type="js.build_tools.npm" />
+    <toRun name="TripStar - 智能体 (Python)" type="PythonConfigurationType" />
+    <method v="2" />
+  </configuration>
+</component>

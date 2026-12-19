@@ -28,7 +28,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 统一运行事件接口集成测试：真实 H2 跑 V36 建表与 Mapper 动态 SQL，
+ * 统一运行事件接口集成测试：真实 MySQL 跑 V36 建表与 Mapper 动态 SQL，
  * 覆盖权限、写入幂等、分页筛选、分组聚合、最近运行、时间线与详情。
  */
 @SpringBootTest(properties = "app.auth.rate-limit.enabled=false")

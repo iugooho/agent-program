@@ -2,13 +2,10 @@
 --
 -- 检索只读，所以这里只给 SELECT。应用自己的 travel 库权限另行授予。
 --
--- 为什么不用裸 GRANT：MySQL 8 取消了「GRANT 时隐式建用户」，账号不存在会报
+-- MySQL 8 取消了「GRANT 时隐式建用户」，账号不存在会报
 --   ERROR 1410 (42000): You are not allowed to create a user with GRANT
--- 而 init-5a-db.ps1 是 $ErrorActionPreference = "Stop"，一报错就整段中断。
---
--- 为什么也不用 CREATE USER IF NOT EXISTS：本脚本由 init-5a-db.ps1 调用时，
--- 调用方已经把密码通过 -replace 填进来，重复 CREATE 会覆盖用户已有密码。
--- 所以改成「账号已存在就授权，不存在就跳过」，把建账号交给调用方决定。
+-- 因此下面先查 mysql.user：账号已存在只补授权，不存在才创建，避免覆盖已有密码。
+-- 执行前把 @app_pass 的占位符替换为本机密码，且不要把真实密码提交到仓库。
 
 SET @app_user := 'travel';
 SET @app_pass := 'CHANGE_ME_TRAVEL_PASSWORD';

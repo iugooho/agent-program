@@ -8,7 +8,7 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 
-/** 为本地 H2 数据库创建可直接登录的演示账号。 */
+/** 为本地 MySQL 空白库创建可直接登录的演示账号。 */
 @Component
 @Profile("local")
 public class LocalUserInitializer implements ApplicationRunner {

@@ -17,13 +17,12 @@ import com.travelagent.travelplanner.knowledge.api.KgHitReport;
 import com.travelagent.travelplanner.knowledge.api.KgNodeUpsertRequest;
 import com.travelagent.travelplanner.knowledge.api.KgNodeView;
 
-import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * 知识图谱读写：图数据在 PG 库 {@code tripstar_kg}，走独立的 JdbcTemplate。
+ * 知识图谱读写：图数据与业务库同属一个 MySQL 8 实例，表位于 {@code travel} schema。
  *
  * <p>节点与边的业务键（{@code node_key} / {@code edge_key}）是唯一对外标识：
  * GraphRAG 导入的批次、管理员手工补的点、智能体回传的命中，都靠它对齐，
@@ -45,7 +44,7 @@ public class KnowledgeGraphService {
      * @param objectMapper JSON 工具
      */
     public KnowledgeGraphService(
-            @Qualifier("kgJdbcTemplate") JdbcTemplate jdbc, ObjectMapper objectMapper) {
+            JdbcTemplate jdbc, ObjectMapper objectMapper) {
         this.jdbc = jdbc;
         this.objectMapper = objectMapper;
     }
@@ -66,9 +65,9 @@ public class KnowledgeGraphService {
         List<KgNodeView> nodes = jdbc.query(
                 """
                 SELECT node_key, name, type, province, city, district, lat, lng, degree, description,
-                       aliases::text AS aliases, source
+                       CAST(aliases AS CHAR) AS aliases, source
                 FROM kg_node
-                WHERE ? = '' OR name ILIKE ? OR node_key ILIKE ?
+                WHERE ? = '' OR name LIKE ? OR node_key LIKE ?
                 ORDER BY degree DESC, name
                 LIMIT ?
                 """,
@@ -166,10 +165,10 @@ public class KnowledgeGraphService {
                 """
                 SELECT node_key, name, type, province, city, district, lat, lng, degree, description
                 FROM kg_node
-                WHERE (? = '' OR name ILIKE ? OR node_key ILIKE ?)
+                WHERE (? = '' OR name LIKE ? OR node_key LIKE ?)
                   AND (? = '' OR type = ?)
-                  AND (? = '' OR province ILIKE ?)
-                  AND (? = '' OR city ILIKE ?)
+                  AND (? = '' OR province LIKE ?)
+                  AND (? = '' OR city LIKE ?)
                 ORDER BY degree DESC, name
                 LIMIT ?
                 """,
@@ -210,7 +209,7 @@ public class KnowledgeGraphService {
                 : keys.stream().filter(this::hasText).map(String::trim).distinct().toList();
         if (seeds.isEmpty() && hasText(q)) {
             seeds = jdbc.queryForList(
-                    "SELECT node_key FROM kg_node WHERE name ILIKE ? ORDER BY degree DESC LIMIT 3",
+                    "SELECT node_key FROM kg_node WHERE name LIKE ? ORDER BY degree DESC LIMIT 3",
                     String.class,
                     "%" + q.trim() + "%");
         }
@@ -325,7 +324,7 @@ public class KnowledgeGraphService {
                     SELECT e.source_key AS node_key FROM kg_edge e WHERE e.target_key IN (SELECT node_key FROM seed)
                 )
                 SELECT n.node_key, n.name, n.type, n.province, n.city, n.district, n.lat, n.lng, n.degree,
-                       n.description, n.aliases::text AS aliases, n.source
+                       n.description, CAST(n.aliases AS CHAR) AS aliases, n.source
                 FROM kg_node n
                 WHERE n.node_key IN (SELECT node_key FROM seed) OR n.node_key IN (SELECT node_key FROM neighbour)
                 ORDER BY (n.node_key IN (SELECT node_key FROM seed)) DESC, n.degree DESC, n.name
@@ -408,9 +407,9 @@ public class KnowledgeGraphService {
         List<KgNodeView> rows = jdbc.query(
                 """
                 SELECT node_key, name, type, province, city, district, lat, lng, degree, description,
-                       aliases::text AS aliases, source
+                       CAST(aliases AS CHAR) AS aliases, source
                 FROM kg_node
-                WHERE (? = '' OR name ILIKE ?) AND (? = '' OR type = ?)
+                WHERE (? = '' OR name LIKE ?) AND (? = '' OR type = ?)
                 ORDER BY degree DESC, name
                 LIMIT ? OFFSET ?
                 """,
@@ -435,7 +434,7 @@ public class KnowledgeGraphService {
                 offset);
 
         Long total = jdbc.queryForObject(
-                "SELECT count(*) FROM kg_node WHERE (? = '' OR name ILIKE ?) AND (? = '' OR type = ?)",
+                "SELECT count(*) FROM kg_node WHERE (? = '' OR name LIKE ?) AND (? = '' OR type = ?)",
                 Long.class,
                 keyword,
                 like,
@@ -455,7 +454,7 @@ public class KnowledgeGraphService {
      * @param req 节点内容
      * @return 新节点
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public KgNodeView createNode(KgNodeUpsertRequest req) {
         String key = hasText(req.nodeKey()) ? req.nodeKey().trim() : "ent:" + req.name().trim();
         Integer exists = jdbc.queryForObject("SELECT count(*) FROM kg_node WHERE node_key = ?", Integer.class, key);
@@ -465,7 +464,7 @@ public class KnowledgeGraphService {
         jdbc.update(
                 """
                 INSERT INTO kg_node (node_key, name, type, province, city, district, lat, lng, description, aliases, source)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?::jsonb, 'manual')
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'manual')
                 """,
                 key,
                 req.name().trim(),
@@ -487,14 +486,14 @@ public class KnowledgeGraphService {
      * @param req 新内容
      * @return 修改后的节点
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public KgNodeView updateNode(String nodeKey, KgNodeUpsertRequest req) {
         int updated = jdbc.update(
                 """
                 UPDATE kg_node
                 SET name = ?, type = COALESCE(?, type), province = COALESCE(?, province),
                     city = ?, district = ?, lat = ?, lng = ?,
-                    description = ?, aliases = ?::jsonb, source = 'manual', updated_at = now()
+                    description = ?, aliases = ?, source = 'manual', updated_at = NOW()
                 WHERE node_key = ?
                 """,
                 req.name().trim(),
@@ -518,7 +517,7 @@ public class KnowledgeGraphService {
      *
      * @param nodeKey 节点键
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteNode(String nodeKey) {
         jdbc.update("DELETE FROM kg_edge WHERE source_key = ? OR target_key = ?", nodeKey, nodeKey);
         int deleted = jdbc.update("DELETE FROM kg_node WHERE node_key = ?", nodeKey);
@@ -578,7 +577,7 @@ public class KnowledgeGraphService {
      * @param req 边内容
      * @return 新边
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public KgEdgeView createEdge(KgEdgeUpsertRequest req) {
         requireNode(req.sourceKey());
         requireNode(req.targetKey());
@@ -614,13 +613,13 @@ public class KnowledgeGraphService {
      * @param req 新内容
      * @return 修改后的边
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public KgEdgeView updateEdge(String edgeKey, KgEdgeUpsertRequest req) {
         int updated = jdbc.update(
                 """
                 UPDATE kg_edge
                 SET relation = COALESCE(?, relation), weight = COALESCE(?, weight), km = ?,
-                    description = ?, source = 'manual', updated_at = now()
+                    description = ?, source = 'manual', updated_at = NOW()
                 WHERE edge_key = ?
                 """,
                 hasText(req.relation()) ? req.relation().trim() : null,
@@ -639,7 +638,7 @@ public class KnowledgeGraphService {
      *
      * @param edgeKey 边键
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void deleteEdge(String edgeKey) {
         KgEdgeView edge = requireEdge(edgeKey);
         jdbc.update("DELETE FROM kg_edge WHERE edge_key = ?", edgeKey);
@@ -653,7 +652,7 @@ public class KnowledgeGraphService {
      * @param report 命中内容
      * @return 实际写入条数
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public Map<String, Object> recordHits(KgHitReport report) {
         if (report == null || !hasText(report.runId())) {
             throw new BusinessException(ErrorCode.PARAM_INVALID, "缺少 runId");
@@ -836,7 +835,7 @@ public class KnowledgeGraphService {
         List<KgNodeView> rows = jdbc.query(
                 """
                 SELECT node_key, name, type, province, city, district, lat, lng, degree, description,
-                       aliases::text AS aliases, source
+                       CAST(aliases AS CHAR) AS aliases, source
                 FROM kg_node WHERE node_key = ?
                 """,
                 (rs, i) -> new KgNodeView(
@@ -910,7 +909,7 @@ public class KnowledgeGraphService {
         }
     }
 
-    /** 别名列表 → jsonb 入参；空列表也写 {@code []} 而不是 NULL，读侧解析更省事。 */
+    /** 别名列表 → JSON 文本入参；空列表也写 {@code []} 而不是 NULL，读侧解析更省事。 */
     private String aliasesJson(List<String> aliases) {
         List<String> cleaned = aliases == null ? List.of()
                 : aliases.stream().filter(this::hasText).map(String::trim).distinct().toList();

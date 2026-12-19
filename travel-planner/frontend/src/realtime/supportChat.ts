@@ -26,8 +26,7 @@ export function supportUserTopic(userId: number): string {
  * 这里按字段形状区分，避免为了好看再包一层协议。
  */
 type SupportPushFrame =
-  | (Partial<SupportMessageView> & Partial<SupportConversationView> & { error?: string })
-  | null
+  (Partial<SupportMessageView> & Partial<SupportConversationView> & { error?: string }) | null
 
 export interface SupportChatHandlers {
   /** 收到一条新消息 */

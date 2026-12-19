@@ -517,8 +517,7 @@ defineExpose({ reload: () => render(), failure })
   position: relative;
   border: 1px solid rgba(186, 230, 253, 0.72);
   border-radius: 16px;
-  background:
-    linear-gradient(180deg, rgba(240, 249, 255, 0.78), rgba(255, 255, 255, 0.42));
+  background: linear-gradient(180deg, rgba(240, 249, 255, 0.78), rgba(255, 255, 255, 0.42));
   overflow: hidden;
 }
 

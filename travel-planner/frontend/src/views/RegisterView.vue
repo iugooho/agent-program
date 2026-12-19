@@ -341,4 +341,186 @@ input:focus {
   color: #1d4ed8;
   font-weight: 600;
 }
+
+/* 夜航主题：注册卡片延续登录页的深海磨砂与暖金行动焦点。 */
+.register-shell {
+  position: relative;
+  min-height: calc(100vh - 78px);
+  padding: clamp(30px, 6vh, 68px) 20px;
+  isolation: isolate;
+}
+
+.register-shell::before {
+  position: absolute;
+  z-index: -1;
+  width: min(70vw, 680px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(
+    circle,
+    rgb(59 201 183 / 16%),
+    rgb(245 179 112 / 7%) 45%,
+    transparent 68%
+  );
+  content: '';
+}
+
+.register-card {
+  position: relative;
+  width: min(100%, 490px);
+  padding: clamp(28px, 4vw, 42px);
+  overflow: hidden;
+  border: 1px solid rgb(255 228 185 / 20%);
+  border-radius: 30px;
+  background: linear-gradient(145deg, rgb(12 42 48 / 78%), rgb(4 21 28 / 64%));
+  box-shadow:
+    0 44px 110px -32px rgb(0 0 0 / 86%),
+    0 0 70px -30px rgb(81 218 202 / 30%),
+    inset 0 1px 0 rgb(255 244 222 / 18%);
+  -webkit-backdrop-filter: blur(18px) saturate(125%);
+  backdrop-filter: blur(18px) saturate(125%);
+  animation: auth-card-in 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.register-card::before {
+  position: absolute;
+  top: 0;
+  right: 14%;
+  left: 14%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(255 224 172 / 78%), transparent);
+  content: '';
+}
+
+.brand h1 {
+  color: #fbf3e3;
+  font-family: 'STZhongsong', 'Noto Serif SC', 'Songti SC', serif;
+  font-size: 33px;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-shadow: 0 8px 28px rgb(0 0 0 / 36%);
+}
+
+.brand p:not(.eyebrow) {
+  color: rgb(218 235 227 / 61%);
+  font-size: 13px;
+}
+
+.eyebrow {
+  color: #ffda9f;
+  font-size: 10px;
+  letter-spacing: 0.24em;
+}
+
+.captcha-label,
+label {
+  color: rgb(224 238 229 / 78%);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.send-hint,
+.hint {
+  color: rgb(211 228 220 / 46%);
+}
+
+input {
+  padding: 13px 15px;
+  border: 1px solid rgb(158 212 201 / 17%);
+  border-radius: 13px;
+  background: rgb(1 14 20 / 48%);
+  color: #fff6e6;
+  caret-color: #ffd39a;
+  transition:
+    border-color 0.28s ease,
+    box-shadow 0.28s ease,
+    background 0.28s ease;
+}
+
+input::placeholder {
+  color: rgb(203 223 216 / 32%);
+}
+
+input:focus {
+  border-color: rgb(255 210 146 / 56%);
+  background: rgb(2 18 24 / 68%);
+  box-shadow:
+    0 0 0 4px rgb(255 205 137 / 9%),
+    0 14px 32px -22px rgb(255 185 105 / 65%);
+}
+
+.code-row button {
+  border: 1px solid rgb(119 229 212 / 20%);
+  border-radius: 13px;
+  background: rgb(70 196 179 / 12%);
+  color: #8de9dd;
+  font-weight: 600;
+  transition:
+    border-color 0.25s ease,
+    background 0.25s ease;
+}
+
+.code-row button:hover:not(:disabled) {
+  border-color: rgb(119 229 212 / 42%);
+  background: rgb(70 196 179 / 19%);
+}
+
+.submit {
+  border: 1px solid rgb(255 247 226 / 48%);
+  border-radius: 13px;
+  padding: 14px;
+  background: linear-gradient(125deg, #ffe5b7, #f6c380 52%, #e8a35f);
+  color: #082128;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  box-shadow:
+    0 15px 32px -15px rgb(245 173 101 / 84%),
+    inset 0 1px 0 rgb(255 255 255 / 55%);
+  transition:
+    transform 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.28s ease,
+    filter 0.28s ease;
+}
+
+.submit:hover:not(:disabled) {
+  filter: brightness(1.045);
+  box-shadow:
+    0 20px 38px -15px rgb(245 173 101 / 94%),
+    inset 0 1px 0 rgb(255 255 255 / 65%);
+  transform: translateY(-2px);
+}
+
+.message.error {
+  border: 1px solid rgb(255 133 146 / 18%);
+  background: rgb(173 49 69 / 17%);
+  color: #ffb4bd;
+}
+
+.message.success {
+  border: 1px solid rgb(111 229 193 / 18%);
+  background: rgb(39 160 129 / 15%);
+  color: #8fe9cf;
+}
+
+.hint a {
+  color: #ffdb9f;
+  font-weight: 600;
+}
+
+@keyframes auth-card-in {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.988);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .register-card {
+    animation: none;
+  }
+}
 </style>

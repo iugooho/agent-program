@@ -71,7 +71,7 @@ public class PlanningSessionService {
      * @param firstMessage 首条消息，用来起标题
      * @return 会话主键
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public long ensureConversation(long userId, String threadId, String tripId, String firstMessage) {
         String thread = threadId == null ? "" : threadId.strip();
         PlanningSessionRow existing = thread.isEmpty()

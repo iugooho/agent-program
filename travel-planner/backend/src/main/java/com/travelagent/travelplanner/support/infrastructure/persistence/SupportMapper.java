@@ -70,7 +70,7 @@ public interface SupportMapper {
     /**
      * 新建一条进行中会话。
      *
-     * @param userId 用户主键
+     * @param insert 插入参数，其中 userId 为用户主键
      * @return 影响行数
      */
     @Insert("""

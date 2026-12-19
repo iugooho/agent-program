@@ -55,7 +55,7 @@ public class AccountSecurityService {
      * @param token 新令牌
      * @param context 客户端信息
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void openSession(AuthToken token, ClientContext context) {
         sessionRepository.create(new AuthSession(
                 token.sessionId(),
@@ -130,7 +130,7 @@ public class AccountSecurityService {
      * @param sessionId 目标会话
      * @param context 客户端信息
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void revokeSession(long userId, String sessionId, ClientContext context) {
         if (sessionRepository.revoke(userId, sessionId) == 0) {
             throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND, "登录会话不存在");
@@ -150,7 +150,7 @@ public class AccountSecurityService {
      * @param sessionId 当前会话
      * @param context 客户端信息
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void logout(long userId, String sessionId, ClientContext context) {
         sessionRepository.revoke(userId, sessionId);
         revocationStore.revoke(sessionId, tokenService.refreshTokenLifetime());
@@ -193,7 +193,7 @@ public class AccountSecurityService {
      * @param description 描述
      * @param context 客户端信息
      */
-    @Transactional(propagation = Propagation.REQUIRES_NEW)
+    @Transactional(rollbackFor = Exception.class, propagation = Propagation.REQUIRES_NEW)
     public void recordFailureEvent(
             long userId,
             SecurityEventType type,

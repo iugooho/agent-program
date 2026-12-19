@@ -23,7 +23,7 @@ import java.util.Map;
 /**
  * 基于独立库 {@code sc_national_5a} 的检索实现。
  *
- * <p>取代 Elasticsearch：全部检索走 MySQL 8 的 ngram 全文索引 + 拼音首字母字段，
+ * <p>统一检索：全部走 MySQL 8 的 ngram 全文索引 + 拼音首字母字段，
  * 数据源固定为「全国 5A 级旅游景区库」。所有方法在数据库异常时返回空集合，
  * 不向调用方抛异常（与 D 组「工具永不抛异常」的约束一致）。</p>
  *

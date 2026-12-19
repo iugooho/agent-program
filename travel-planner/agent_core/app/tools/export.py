@@ -5,8 +5,10 @@ PDF 与长图都由同一份 Markdown 渲染，保证各格式内容一致。
 
 from __future__ import annotations
 
+import os
 import re
 from datetime import datetime
+from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
@@ -17,6 +19,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
 from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.cidfonts import UnicodeCIDFont
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
@@ -24,45 +27,66 @@ from app.config import settings
 from app.utils.text import strip_markdown
 
 # ------------------------------------------------------------------ 字体
-FONT_CANDIDATES = [
-    Path("C:/Windows/Fonts/simhei.ttf"),
-    Path("C:/Windows/Fonts/Deng.ttf"),
-    Path("C:/Windows/Fonts/msyh.ttc"),
-    Path("/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc"),
-    Path("/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc"),
-    Path("/System/Library/Fonts/PingFang.ttc"),
-]
+# 只写字体名，由 Pillow 按当前操作系统查找字体目录；不绑定盘符或机器路径。
+# 需要指定私有字体时设置 APP_AGENT_FONT_FILE。
+FONT_NAMES = (
+    "simhei.ttf",
+    "Deng.ttf",
+    "msyh.ttc",
+    "simsun.ttc",
+    "wqy-zenhei.ttc",
+    "NotoSansCJK-Regular.ttc",
+    "PingFang.ttc",
+)
+CID_FONT_NAME = "STSong-Light"
 
 _pdf_font_name: str | None = None
+
+
+@lru_cache(maxsize=1)
+def _discover_font_file() -> Path | None:
+    configured = os.getenv("APP_AGENT_FONT_FILE", "").strip()
+    if configured and Path(configured).is_file():
+        return Path(configured)
+    for name in FONT_NAMES:
+        try:
+            font = ImageFont.truetype(name, size=12)
+        except OSError:
+            continue
+        resolved = getattr(font, "path", None)
+        if resolved and Path(resolved).is_file():
+            return Path(resolved)
+    return None
 
 
 def _register_pdf_font() -> str:
     global _pdf_font_name
     if _pdf_font_name:
         return _pdf_font_name
-    for path in FONT_CANDIDATES:
-        if not path.exists():
-            continue
+    path = _discover_font_file()
+    if path:
         try:
             kwargs = {"subfontIndex": 0} if path.suffix.lower() == ".ttc" else {}
             pdfmetrics.registerFont(TTFont("CJKFont", str(path), **kwargs))
             _pdf_font_name = "CJKFont"
             return _pdf_font_name
         except Exception:
-            continue
-    _pdf_font_name = "Helvetica"
+            pass
+    # ReportLab 内置的中文 CID 字体：无系统 TTF 时仍能输出可选中文字的 PDF。
+    pdfmetrics.registerFont(UnicodeCIDFont(CID_FONT_NAME))
+    _pdf_font_name = CID_FONT_NAME
     return _pdf_font_name
 
 
-def _pil_font(size: int) -> ImageFont.FreeTypeFont:
-    for path in FONT_CANDIDATES:
-        if path.exists():
-            try:
-                if path.suffix.lower() == ".ttc":
-                    return ImageFont.truetype(str(path), size=size, index=0)
-                return ImageFont.truetype(str(path), size=size)
-            except Exception:
-                continue
+def _pil_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
+    path = _discover_font_file()
+    if path:
+        try:
+            if path.suffix.lower() == ".ttc":
+                return ImageFont.truetype(str(path), size=size, index=0)
+            return ImageFont.truetype(str(path), size=size)
+        except OSError:
+            pass
     return ImageFont.load_default(size=size)
 
 

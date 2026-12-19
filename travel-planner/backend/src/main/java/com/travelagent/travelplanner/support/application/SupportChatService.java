@@ -81,7 +81,7 @@ public class SupportChatService {
      * @param userId 当前用户
      * @return 会话摘要
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SupportConversationView openForUser(long userId) {
         SupportConversationRow existing = supportMapper.findOpenByUser(userId);
         long conversationId;
@@ -147,7 +147,7 @@ public class SupportChatService {
      * @param clientMsgId 幂等键，可为空
      * @return 落库后的消息
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SupportMessageView sendFromUser(
             long userId,
             Long conversationId,
@@ -184,7 +184,7 @@ public class SupportChatService {
      * @param clientMsgId 幂等键，可为空
      * @return 落库后的消息
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SupportMessageView sendFromAdmin(
             long adminId,
             long conversationId,
@@ -243,7 +243,7 @@ public class SupportChatService {
      * @param adminId 管理员
      * @return 更新后的会话摘要
      */
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public SupportConversationView claim(long conversationId, long adminId) {
         SupportConversationRow conversation = requireConversation(conversationId);
         if (!"OPEN".equals(conversation.status())) {

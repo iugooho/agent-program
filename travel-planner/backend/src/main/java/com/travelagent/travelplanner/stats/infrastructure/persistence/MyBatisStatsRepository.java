@@ -81,7 +81,7 @@ public class MyBatisStatsRepository implements StatsRepository {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void replaceDaily(StatsModels.Daily daily) {
         statsMapper.deleteDaily(daily.statDate());
         statsMapper.insertDaily(daily.statDate(), daily.uv(), daily.newUserCnt(), daily.conversationCnt(),
@@ -90,7 +90,7 @@ public class MyBatisStatsRepository implements StatsRepository {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void replaceRank(LocalDate date, String dimType, List<StatsModels.RankItem> items) {
         statsMapper.deleteRank(date, dimType);
         for (StatsModels.RankItem item : items) {
@@ -99,7 +99,7 @@ public class MyBatisStatsRepository implements StatsRepository {
     }
 
     @Override
-    @Transactional
+    @Transactional(rollbackFor = Exception.class)
     public void replaceStepPerf(LocalDate date, List<StatsModels.StepPerf> items) {
         statsMapper.deleteRank(date, StatsModels.DIM_STEP);
         for (StatsModels.StepPerf item : items) {

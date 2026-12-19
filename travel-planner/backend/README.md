@@ -5,17 +5,19 @@
 
 ## 快速开始
 
+在 IDEA 中选择共享运行配置 `TripStar - 后端 (Java)` 即可直接启动；启动类会读取 `travel-planner/.env.local`。完整联调选择 `TripStar - 启动整套`，其中同时包含前端和智能体。
+
+只调试后端时，本目录自带 Maven Wrapper（Maven 3.9.16），先确保 `JAVA_HOME` 指向 JDK 21+：
+
 ```bash
-mvn compile             # 编译
-mvn test                # 单元测试 + MockMvc 集成测试
-mvn spring-boot:run    # 启动服务
-mvn -Pquality verify    # 代码规范检查（Checkstyle）
+./mvnw.cmd -B -DskipTests compile     # 编译（Linux/macOS 用 ./mvnw）
+./mvnw.cmd -B test                    # 单元测试 + MockMvc 集成测试
+./mvnw.cmd -B -Pquality verify        # 测试 + Checkstyle + 打包
 ```
 
-健康检查接口：GET /api/v1/health（默认端口 8080）。
+健康检查接口：`GET /api/v1/health`（默认由 `.env.local` 的 `SERVER_PORT=18080` 指定）。应用启动时自动读取上一级 `.env.local`，本地与生产都连接 MySQL 8；JWT、演示账号与数据库凭据均来自该文件；模板见 [`.env.local.example`](../.env.local.example)。
 
-本地启动前需要配置 JWT 密钥；启用 Redis 时还需要配置 Redis 连接。完整环境变量见
-上一级目录的 [`.env.example`](../.env.example) 和 [README](../README.md)。
+完整环境变量见上一级目录的 [`.env.example`](../.env.example) 和 [README](../README.md)。
 
 当前认证与账号模块包括：
 
@@ -38,7 +40,7 @@ mvn -Pquality verify    # 代码规范检查（Checkstyle）
 .
 ├── pom.xml                    # 依赖与构建配置（编码 / JDK 版本 / 插件）
 ├── config/checkstyle.xml      # 团队统一的 Java 代码校验规则
-├── scripts/                   # 常用命令封装
+├── mvnw / mvnw.cmd            # Maven Wrapper
 └── src
     ├── main/java/com/travelagent/travelplanner/
     │   ├── TravelPlannerApplication.java  # Spring Boot 应用入口
@@ -65,7 +67,15 @@ mvn -Pquality verify    # 代码规范检查（Checkstyle）
 
 ## 依赖
 
-当前已引入：spring-boot-starter-web, spring-boot-starter-security, spring-boot-starter-validation, spring-boot-starter-actuator, mybatis-plus-spring-boot3-starter, flyway-core, mysql-connector-j, h2, springdoc-openapi-starter-webmvc-ui, spring-boot-starter-websocket, spring-ai-starter-model-deepseek, spring-boot-starter-test, logback-classic, flyway-mysql, mybatis-plus-jsqlparser
+当前已引入：spring-boot-starter-web, spring-boot-starter-security, spring-boot-starter-validation, spring-boot-starter-actuator, mybatis-plus-spring-boot3-starter, flyway-core, mysql-connector-j, springdoc-openapi-starter-webmvc-ui, spring-boot-starter-websocket, spring-ai-starter-model-deepseek, spring-boot-starter-amqp, kafka-clients, spring-boot-starter-test, logback-classic, flyway-mysql, mybatis-plus-jsqlparser。H2、PostgreSQL、Elasticsearch 驱动已移除。
+
+## 数据库与测试
+
+- 本地 `application-local.yml` 与生产 `application-prod.yml` 都用 MySQL 8；Flyway 自动执行 `db/migration` 与 `db/migration-mysql`，含 V40 知识图谱/种子和 V41 流窗口指标表。
+- 自动化测试也跑真实 MySQL：`spring.factories` 注册 `MySqlTestDatabaseInitializer`，每个测试 JVM 首次加载上下文前重建 `travel_test`；`DatabaseMigrationTest` 的独立临时 schema 在用例后删除。测试连接从 `.env.local` 或 `DB_USERNAME`/`DB_PASSWORD`/`TEST_DB_URL` 读取。CI 需提供 MySQL 8 服务。
+- 写事务统一声明 `@Transactional(rollbackFor = Exception.class)`，只读查询声明 `readOnly = true`；业务异常与运行时异常都回滚，外部调用/通知只在事务提交后执行。`TransactionRollbackIntegrationTest` 在真实 MySQL 上验证先写后失败不会留下半成品。
+- 统计埋点主路径：RabbitMQ 开关 `APP_STATS_MQ_ENABLED=true` 时经队列落库，`false`/broker故障时直接落 MySQL；`APP_STATS_STREAM_ENABLED=true` 时 `KafkaStatsStreamPublisher` 独立发 Kafka，由同级 `streaming/` Flink 作业写 `stats_stream_window`。两条支路职责不同，Kafka 失败不影响 Rabbit 主埋点。
+- 知识图谱 `kg_*` 与业务共用主数据源和事务，不再有独立 PG 数据源；搜索只用 MySQL。
 
 - Spring Boot 官方依赖的版本由 `spring-boot-dependencies`（BOM 3.5.16）统一管理，dependency 里不写版本号。
 - 第三方依赖（MyBatis-Plus、SpringDoc、Druid）的版本集中写在 `<properties>` 里，不要在 dependency 中重复写。
@@ -74,7 +84,7 @@ mvn -Pquality verify    # 代码规范检查（Checkstyle）
 
 - 源码与资源文件统一 UTF-8、LF 换行（见 `.editorconfig`）。
 - 编译目标 JDK 21，编译参数固定带 `-parameters -Xlint:all`。
-- `mvn -Pquality verify` 按 `config/checkstyle.xml` 检查代码，在 `verify` 阶段执行。
+- `./mvnw.cmd -B -Pquality verify` 按 `config/checkstyle.xml` 检查代码，在 `verify` 阶段执行。
 - 接口一律返回统一响应结构 `ApiResponse`（code / message / data），参数校验、异常处理、日志脱敏在接口层完成。
 - 分页接口统一使用 `PageResult`（page / size / total / items）。
 - 失败一律带业务错误码：抛 `BusinessException`（`common/error`）或让 `@Valid` 失败，
@@ -89,8 +99,8 @@ mvn -Pquality verify    # 代码规范检查（Checkstyle）
 上一级目录的 `docs/openapi.json`，前端再从该文件生成 TypeScript 类型。
 
 ```bash
-mvn test                          # 校验：后端实际输出与 ../docs/openapi.json 是否一致
-mvn test -Dopenapi.write=true     # 更新：把最新结构写回 ../docs/openapi.json
+./mvnw.cmd -B test                          # 校验：后端实际输出与 ../docs/openapi.json 是否一致
+./mvnw.cmd -B test -Dopenapi.write=true     # 更新：把最新结构写回 ../docs/openapi.json
 ```
 
 改了 Controller 或 DTO 之后必须走一次 `-Dopenapi.write=true` 并把 `../docs/openapi.json` 一起提交，

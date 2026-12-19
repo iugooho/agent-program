@@ -10,7 +10,7 @@ import org.apache.ibatis.annotations.Select;
 /**
  * 用户画像分组的读取 Mapper。
  *
- * <p>分组口径放在一条 SQL 里做，是为了让 H2 与 MySQL 走同一套语义：
+ * <p>分组口径放在一条 SQL 里做，是为了让本地与 CI 的 MySQL 走同一套语义：
  * 外层按用户聚合出「最近活跃时间 + 事件数」，内层再按窗口切成四档。
  * 只读 {@code stats_event}，不碰业务表，统计口径与埋点完全一致。</p>
  */

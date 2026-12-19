@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
@@ -66,6 +67,28 @@ class ErrorProbeController {
     @GetMapping("/boom")
     public ApiResponse<Void> boom() {
         throw new IllegalStateException("boom");
+    }
+
+    /**
+     * 查询参数类型转换探针。
+     *
+     * @param page 页码
+     * @return 永不返回，合法整型会被直接返回
+     */
+    @GetMapping("/typed")
+    public ApiResponse<Integer> typed(@RequestParam int page) {
+        return ApiResponse.ok(page);
+    }
+
+    /**
+     * 缺少必需查询参数探针。
+     *
+     * @param keyword 必需关键词
+     * @return 永不返回，提供参数时直接返回
+     */
+    @GetMapping("/required-param")
+    public ApiResponse<String> requiredParam(@RequestParam String keyword) {
+        return ApiResponse.ok(keyword);
     }
 
     /**

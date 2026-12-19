@@ -41,6 +41,11 @@ const errorText = ref('')
 
 let mountedAt = Date.now()
 
+function dismissError() {
+  errorText.value = ''
+  portrait.dismissError()
+}
+
 /* ---------------- 展示元信息 ---------------- */
 
 const TYPE_META: Record<string, { label: string; color: string; icon: string }> = {
@@ -82,19 +87,19 @@ function categoryType(category?: string): string {
 const viewingSelf = computed(() => !adminMode.value || selectedId.value === auth.user?.id)
 
 const currentTags = computed<TagView[]>(() =>
-  adminMode.value ? detail.value?.user.tags ?? [] : portrait.tags
+  adminMode.value ? (detail.value?.user.tags ?? []) : portrait.tags
 )
 const currentBehaviors = computed(() =>
-  adminMode.value ? detail.value?.behaviors ?? [] : portrait.behaviors
+  adminMode.value ? (detail.value?.behaviors ?? []) : portrait.behaviors
 )
 const currentEvents = computed<EventView[]>(() =>
-  adminMode.value ? detail.value?.events ?? [] : portrait.events
+  adminMode.value ? (detail.value?.events ?? []) : portrait.events
 )
 const currentTotal = computed(() =>
-  adminMode.value ? detail.value?.user.totalEvents ?? 0 : portrait.totalEvents
+  adminMode.value ? (detail.value?.user.totalEvents ?? 0) : portrait.totalEvents
 )
 const currentRecent = computed(() =>
-  adminMode.value ? detail.value?.user.recent7dEvents ?? 0 : portrait.recent7dEvents
+  adminMode.value ? (detail.value?.user.recent7dEvents ?? 0) : portrait.recent7dEvents
 )
 const currentLastEventAt = computed(() =>
   adminMode.value ? detail.value?.user.lastEventAt : portrait.profile?.lastEventAt
@@ -380,12 +385,15 @@ onBeforeUnmount(() => {
               全站用户的行为画像。点击、搜索、点赞、收藏、分享与停留时长实时累加成兴趣特征，
               旧行为按 14 天半衰期衰减。选左侧某个人，右侧就是他一个人的画像。
             </template>
-            <template v-else>
-              当前账号没有查看他人画像的权限，这里显示的是你自己的画像。
-            </template>
+            <template v-else> 当前账号没有查看他人画像的权限，这里显示的是你自己的画像。 </template>
           </p>
         </div>
-        <button type="button" class="refresh" :disabled="listLoading || detailLoading" @click="refresh">
+        <button
+          type="button"
+          class="refresh"
+          :disabled="listLoading || detailLoading"
+          @click="refresh"
+        >
           {{ listLoading || detailLoading ? '加载中…' : '刷新' }}
         </button>
       </div>
@@ -393,7 +401,7 @@ onBeforeUnmount(() => {
 
     <div v-if="errorText || portrait.error" class="alert" role="alert">
       <span>{{ errorText || portrait.error }}</span>
-      <button type="button" @click="errorText = ''; portrait.dismissError()">知道了</button>
+      <button type="button" @click="dismissError">知道了</button>
     </div>
 
     <div class="layout" :class="{ split: adminMode }">
@@ -430,13 +438,20 @@ onBeforeUnmount(() => {
                 </span>
               </span>
             </span>
-            <span class="user-dot" :style="{ background: metaOf(item.tags[0]?.targetType).color }" />
+            <span
+              class="user-dot"
+              :style="{ background: metaOf(item.tags[0]?.targetType).color }"
+            />
           </li>
         </ul>
         <p v-else-if="!listLoading" class="empty">没有匹配的用户。</p>
 
         <div v-if="totalUserPages > 1" class="user-pager">
-          <button type="button" :disabled="userPage <= 1 || listLoading" @click="goUserPage(userPage - 1)">
+          <button
+            type="button"
+            :disabled="userPage <= 1 || listLoading"
+            @click="goUserPage(userPage - 1)"
+          >
             上一页
           </button>
           <span>{{ userPage }} / {{ totalUserPages }}</span>
@@ -514,9 +529,7 @@ onBeforeUnmount(() => {
               <h2>兴趣排行</h2>
               <span class="hint">按衰减得分排序</span>
             </header>
-            <p v-if="currentTags.length === 0" class="empty">
-              还没有足够的行为数据。
-            </p>
+            <p v-if="currentTags.length === 0" class="empty">还没有足够的行为数据。</p>
             <ul v-else class="tag-list">
               <li
                 v-for="(tag, index) in currentTags"
@@ -540,7 +553,10 @@ onBeforeUnmount(() => {
                   <span class="tag-bar">
                     <span
                       class="tag-fill"
-                      :style="{ width: `${tagWidth(tag)}%`, background: metaOf(tag.targetType).color }"
+                      :style="{
+                        width: `${tagWidth(tag)}%`,
+                        background: metaOf(tag.targetType).color
+                      }"
                     />
                   </span>
                 </span>
@@ -704,7 +720,9 @@ h1 {
   background: #ffffff;
   cursor: pointer;
   font-size: 13px;
-  transition: border-color 0.15s ease, color 0.15s ease;
+  transition:
+    border-color 0.15s ease,
+    color 0.15s ease;
 }
 
 .refresh:hover:not(:disabled) {
@@ -784,7 +802,9 @@ h1 {
   border: 1px solid transparent;
   border-radius: 11px;
   cursor: pointer;
-  transition: background 0.15s ease, border-color 0.15s ease;
+  transition:
+    background 0.15s ease,
+    border-color 0.15s ease;
 }
 
 .user-list li:hover {

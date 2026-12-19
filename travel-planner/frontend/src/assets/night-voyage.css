@@ -1,0 +1,2448 @@
+/*
+ * TripStar 夜航主题 · 内部业务页
+ * 保留每个页面原有布局与业务语义，只统一材质、色彩、焦点与反馈。
+ * 选择器以 html.ts-nocturne 为根，在组件懒加载样式之后仍保持稳定的覆盖优先级。
+ */
+html.ts-nocturne body {
+  --nv-ink: #f8f1e3;
+  --nv-text: rgba(228, 239, 231, 0.82);
+  --nv-muted: rgba(214, 233, 225, 0.67);
+  --nv-faint: rgba(190, 215, 207, 0.4);
+  --nv-line: rgba(255, 229, 184, 0.14);
+  --nv-line-strong: rgba(255, 221, 166, 0.28);
+  --nv-gold: #ffda9d;
+  --nv-gold-deep: #e9aa68;
+  --nv-teal: #79e4d5;
+  --nv-panel: linear-gradient(148deg, rgba(11, 43, 49, 0.8), rgba(4, 23, 30, 0.66));
+  --nv-panel-soft: linear-gradient(145deg, rgba(12, 44, 49, 0.62), rgba(4, 23, 29, 0.44));
+  --nv-field: rgba(1, 15, 21, 0.56);
+  --nv-danger: #ff9c9c;
+  --nv-success: #84ebc8;
+  --nv-warning: #ffd08a;
+}
+
+/* ── 公共基底：消费者与运营页共享同一片夜航背景 ───────────────────── */
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .planner-page,
+    .my-trips-page,
+    .profile-page,
+    .admin,
+    .console,
+    .support-admin,
+    .trace-page,
+    .kg,
+    .segments-page,
+    .portrait-page,
+    .access-page,
+    .forbidden
+  ) {
+  color: var(--nv-ink) !important;
+  background: transparent !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .planner-page,
+    .my-trips-page,
+    .profile-page,
+    .admin,
+    .console,
+    .support-admin,
+    .trace-page,
+    .kg,
+    .segments-page,
+    .portrait-page,
+    .access-page,
+    .forbidden
+  )
+  :where(h1, h2, h3, h4, h5, h6, strong) {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .planner-page,
+    .my-trips-page,
+    .profile-page,
+    .admin,
+    .console,
+    .support-admin,
+    .trace-page,
+    .kg,
+    .segments-page,
+    .portrait-page,
+    .access-page,
+    .forbidden
+  )
+  :where(p, small, label, dt, time, figcaption) {
+  color: var(--nv-muted);
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .planner-page,
+    .my-trips-page,
+    .profile-page,
+    .admin,
+    .console,
+    .support-admin,
+    .trace-page,
+    .kg,
+    .segments-page,
+    .portrait-page,
+    .access-page,
+    .forbidden
+  )
+  :where(h1, h2, h3, h4) {
+  font-family: 'STZhongsong', 'Noto Serif SC', 'Songti SC', 'Microsoft YaHei', serif;
+  letter-spacing: 0.035em;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .planner-page,
+    .my-trips-page,
+    .profile-page,
+    .admin,
+    .console,
+    .support-admin,
+    .trace-page,
+    .kg,
+    .segments-page,
+    .portrait-page,
+    .access-page,
+    .forbidden
+  )
+  :where(.eyebrow, .section-kicker, .block-kicker) {
+  color: var(--nv-gold) !important;
+  letter-spacing: 0.18em;
+}
+
+/* 输入控件：深色井、青色边、暖金焦点，不改变原生校验与输入行为。 */
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .planner-page,
+    .my-trips-page,
+    .profile-page,
+    .admin,
+    .console,
+    .support-admin,
+    .trace-page,
+    .kg,
+    .segments-page,
+    .portrait-page,
+    .access-page
+  )
+  :where(input:not([type='checkbox']):not([type='radio']):not([type='range']), textarea, select) {
+  border-color: rgba(153, 216, 203, 0.2) !important;
+  background: var(--nv-field) !important;
+  color: var(--nv-ink) !important;
+  caret-color: var(--nv-gold);
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .planner-page,
+    .my-trips-page,
+    .profile-page,
+    .admin,
+    .console,
+    .support-admin,
+    .trace-page,
+    .kg,
+    .segments-page,
+    .portrait-page,
+    .access-page
+  )
+  :where(textarea, input)::placeholder {
+  color: rgba(201, 222, 214, 0.38) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .planner-page,
+    .my-trips-page,
+    .profile-page,
+    .admin,
+    .console,
+    .support-admin,
+    .trace-page,
+    .kg,
+    .segments-page,
+    .portrait-page,
+    .access-page
+  )
+  :where(textarea, input, select):focus {
+  border-color: rgba(255, 213, 149, 0.62) !important;
+  outline: none !important;
+  box-shadow:
+    0 0 0 3px rgba(255, 205, 137, 0.1),
+    0 12px 28px -22px rgba(255, 181, 99, 0.64) !important;
+}
+
+/* 通用玻璃容器。具体页面下面再做局部覆盖。 */
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .panel,
+    .surface,
+    .card,
+    .trace-card,
+    .recent,
+    .toolbar,
+    .account-row,
+    .result,
+    .segment,
+    .state-card,
+    .control-shell,
+    .conv-panel,
+    .chat-panel,
+    .user-panel,
+    .detail-shell
+  ) {
+  border-color: var(--nv-line) !important;
+  background: var(--nv-panel) !important;
+  box-shadow:
+    0 26px 60px -38px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 246, 229, 0.08) !important;
+  color: var(--nv-ink) !important;
+}
+
+/* 强调按钮统一为日落金；次按钮为青绿描边玻璃。 */
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .primary-button,
+    .send,
+    .to-console,
+    .btn:not(.btn--ghost):not(.btn--demo),
+    .refresh,
+    .recent__refresh,
+    .primary,
+    button.primary,
+    .edit-save
+  ) {
+  border: 1px solid rgba(255, 244, 220, 0.5) !important;
+  background: linear-gradient(125deg, #ffe4b5, #f5c17f 55%, #e6a15c) !important;
+  color: #072129 !important;
+  font-weight: 700;
+  box-shadow:
+    0 13px 28px -14px rgba(244, 165, 92, 0.82),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(.primary-button, .send, .to-console, .refresh, .primary, button.primary):disabled {
+  border-color: rgba(169, 202, 194, 0.12) !important;
+  background: rgba(155, 194, 184, 0.13) !important;
+  color: rgba(220, 235, 228, 0.4) !important;
+  box-shadow: none !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .secondary-button,
+    .ghost-button,
+    .danger-button,
+    .inline-action,
+    button.ghost,
+    .refresh,
+    .btn--ghost,
+    .edit-actions button,
+    .export-btn
+  ) {
+  border: 1px solid rgba(132, 218, 204, 0.22) !important;
+  background: rgba(68, 186, 170, 0.09) !important;
+  color: var(--nv-teal) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :where(.danger-button, .ghost.danger, .edit-actions .edit-del, .edit-del) {
+  border-color: rgba(255, 145, 146, 0.28) !important;
+  background: rgba(204, 67, 83, 0.13) !important;
+  color: var(--nv-danger) !important;
+}
+
+/* 状态色保持语义：成功青绿、警告暖金、错误珊瑚。 */
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .status-badge,
+    .tag,
+    .tag-pill,
+    .status-chip,
+    .locked-chip,
+    .builtin-chip,
+    .type-chip,
+    .risk-chip,
+    .user-tag,
+    .self-tag,
+    .trip-facts span
+  ) {
+  border-color: rgba(119, 226, 211, 0.24) !important;
+  background: rgba(69, 191, 174, 0.12) !important;
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne body .app-main :is(.tag.ok, .status-badge:not(.muted), .conn.on, .export-hint) {
+  color: var(--nv-success) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .message.error,
+    .feedback.error,
+    .page-error,
+    .sessions-error,
+    .alert,
+    .hint.error,
+    .dialog-error,
+    .dialog-error,
+    .field-error,
+    .captcha-error,
+    .detail-state.error,
+    .state-panel.error-state,
+    .forbidden span
+  ) {
+  border-color: rgba(255, 139, 145, 0.28) !important;
+  background: rgba(180, 47, 66, 0.15) !important;
+  color: var(--nv-danger) !important;
+}
+
+html.ts-nocturne body .app-main :is(.message.success, .feedback.success, .tag.ok, .notice.success) {
+  border-color: rgba(112, 232, 192, 0.25) !important;
+  background: rgba(39, 160, 129, 0.14) !important;
+  color: var(--nv-success) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .note.warn,
+    .reason,
+    .reason-code,
+    .unsaved-note,
+    .high-risk-note,
+    .trip-countdown,
+    .notice,
+    .origin-note,
+    .leg-empty,
+    .summary .abnormal
+  ) {
+  border-color: rgba(255, 202, 125, 0.24) !important;
+  background: rgba(221, 151, 79, 0.1) !important;
+  color: var(--nv-warning) !important;
+}
+
+/* ── 智能规划：保持三栏高密度，将纸张白玻璃换成夜航深海玻璃 ───────── */
+html.ts-nocturne body .app-main .planner-page {
+  color: var(--nv-ink);
+}
+
+html.ts-nocturne body .app-main .planner-shell {
+  border: 1px solid var(--nv-line) !important;
+  background: linear-gradient(150deg, rgba(9, 39, 45, 0.8), rgba(3, 22, 29, 0.64)) !important;
+  box-shadow:
+    0 36px 80px -38px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 rgba(255, 246, 228, 0.11) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(120%) !important;
+  backdrop-filter: blur(16px) saturate(120%) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell :is(.sessions, .chat, .kg) {
+  border-color: rgba(154, 217, 205, 0.1) !important;
+  background: linear-gradient(180deg, rgba(15, 48, 54, 0.5), rgba(4, 24, 31, 0.3)) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .planner-shell
+  :is(.sessions-head, .chat-head h1, .trip-head, .kg-panel__head) {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .eyebrow {
+  color: var(--nv-gold) !important;
+  font-family: 'Aptos', 'Segoe UI', sans-serif;
+  font-weight: 600;
+}
+
+html.ts-nocturne body .app-main .planner-shell .chat-head {
+  border-bottom-color: rgba(156, 218, 206, 0.1) !important;
+  background: linear-gradient(180deg, rgba(16, 53, 58, 0.5), rgba(8, 34, 41, 0.12)) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .session {
+  border-color: rgba(145, 208, 197, 0.08) !important;
+  background: rgba(8, 36, 43, 0.56) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.035) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .session:hover {
+  border-color: rgba(125, 224, 208, 0.3) !important;
+  background: rgba(15, 54, 59, 0.72) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .session--active {
+  border-color: rgba(255, 213, 148, 0.4) !important;
+  background: linear-gradient(135deg, rgba(35, 105, 100, 0.55), rgba(53, 91, 73, 0.3)) !important;
+  box-shadow:
+    inset 3px 0 0 var(--nv-gold),
+    0 10px 24px -16px rgba(0, 0, 0, 0.82) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .session strong {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .planner-shell
+  :is(.session span, .session-del, .hint, .step-detail, .step-ms, .muted) {
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell :is(.phase, .phase--idle) {
+  border-color: rgba(255, 213, 148, 0.25) !important;
+  background: rgba(255, 204, 132, 0.11) !important;
+  color: var(--nv-gold) !important;
+  box-shadow: none !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell :is(.phase--running, .phase--clarify) {
+  border-color: rgba(112, 228, 212, 0.3) !important;
+  background: rgba(62, 181, 167, 0.13) !important;
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell :is(.phase--completed, .phase--failed) {
+  background: rgba(255, 255, 255, 0.07) !important;
+  border-color: rgba(255, 224, 173, 0.18) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .chat-head .ghost {
+  border-color: rgba(124, 226, 209, 0.25) !important;
+  background: rgba(67, 187, 170, 0.1) !important;
+  color: var(--nv-teal) !important;
+  box-shadow: none !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .bubble {
+  border: 1px solid rgba(157, 217, 204, 0.13) !important;
+  background: linear-gradient(145deg, rgba(14, 49, 55, 0.86), rgba(6, 30, 37, 0.76)) !important;
+  color: var(--nv-text) !important;
+  box-shadow:
+    0 14px 32px -22px rgba(0, 0, 0, 0.82),
+    inset 0 1px 0 rgba(255, 250, 236, 0.065) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .msg--user .bubble {
+  border-color: rgba(137, 235, 218, 0.22) !important;
+  background: linear-gradient(135deg, rgba(30, 119, 117, 0.86), rgba(21, 91, 108, 0.8)) !important;
+  color: #f5fffa !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .planner-shell
+  :is(.msg .text, .msg .text p, .msg .text li, .narrative) {
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .planner-shell
+  :is(.msg--user .text, .msg--user .text p, .msg--user .text li) {
+  color: #f5fffa !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell :is(.progress, .frames, .timeline, .step) {
+  border-color: rgba(155, 218, 206, 0.12) !important;
+  background-color: rgba(2, 18, 24, 0.34) !important;
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .composer {
+  border-color: rgba(255, 226, 178, 0.17) !important;
+  background: linear-gradient(150deg, rgba(15, 49, 54, 0.8), rgba(4, 25, 31, 0.68)) !important;
+  box-shadow:
+    0 20px 44px -28px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 250, 236, 0.09) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  backdrop-filter: blur(14px) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .chip {
+  border-color: rgba(125, 224, 209, 0.19) !important;
+  background: rgba(64, 175, 163, 0.09) !important;
+  color: rgba(185, 237, 226, 0.82) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .chip:hover {
+  border-color: rgba(255, 217, 156, 0.45) !important;
+  background: rgba(255, 208, 140, 0.1) !important;
+  color: var(--nv-gold) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell textarea {
+  border-color: rgba(154, 213, 202, 0.19) !important;
+  background: rgba(1, 15, 21, 0.47) !important;
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .send {
+  color: #072129 !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .send:not(:disabled):hover {
+  background: linear-gradient(125deg, #ffedca, #f7ca89 55%, #eba867) !important;
+  box-shadow: 0 17px 30px -14px rgba(244, 165, 92, 0.9) !important;
+}
+
+/* 已生成行程嵌在对话气泡内，同样换成深色资料纸。 */
+html.ts-nocturne body .app-main .planner-shell .itinerary {
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .planner-shell
+  .itinerary
+  :is(
+    .metric,
+    .day,
+    .hotel-block li,
+    .transfer,
+    .data-note,
+    .edit-hotel,
+    .edit-add input,
+    .edit-add button,
+    .edit-actions button,
+    .export-btn,
+    .bar
+  ) {
+  border-color: rgba(148, 213, 201, 0.14) !important;
+  background: rgba(3, 24, 31, 0.46) !important;
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .planner-shell
+  .itinerary
+  :is(
+    .hotel-name,
+    .hotel-price,
+    .hotel-block h3,
+    .leg-no,
+    .budget-value,
+    .budget h3,
+    .tips h3,
+    .transfer strong
+  ) {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .planner-shell
+  .itinerary
+  :is(
+    .metric span,
+    .budget-scope,
+    .budget-name,
+    .hotel-note,
+    .hotel-why,
+    .edit-hint-inline,
+    .seg-time,
+    .seg-cost,
+    .seg-note,
+    .seg-place,
+    .day-cost,
+    .tips ul,
+    .transfer li,
+    .transfer-time,
+    .transfer-meta
+  ) {
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .planner-shell
+  .itinerary
+  :is(.day-no, .seg-type, .seg-slot, .transfer-mode, .hotel-city, .hotel-badge) {
+  border-color: rgba(123, 226, 210, 0.18) !important;
+  background: rgba(62, 185, 168, 0.14) !important;
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .itinerary :is(.bar span, .day-no) {
+  background: linear-gradient(90deg, #63dbc9, #ffd799) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .kg-panel__empty {
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .trip-map {
+  border-color: rgba(146, 213, 201, 0.14) !important;
+  background: linear-gradient(160deg, rgba(10, 43, 49, 0.82), rgba(2, 20, 27, 0.76)) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .trip-map__empty {
+  background-color: #06232b !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .trip-map__empty::before {
+  background: linear-gradient(180deg, rgba(5, 29, 36, 0.6), rgba(3, 20, 27, 0.88)) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .trip-map__hint,
+html.ts-nocturne
+  body
+  .app-main
+  .planner-shell
+  :is(.kg-legend, .kg-detail__meta, .kg-detail__desc, .kg-detail__rel-desc) {
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .planner-shell
+  :is(.kg-detail__name, .kg-detail__sub, .kg-detail__rel-name, .trip-head) {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell :is(.kg-detail__back, .kg-detail__rel) {
+  border-color: rgba(146, 213, 201, 0.15) !important;
+  background: rgba(4, 28, 35, 0.64) !important;
+  color: var(--nv-teal) !important;
+}
+
+/* ── 我的行程：深色列表、选中行程暖金发丝线、成稿资料纸 ───────────── */
+html.ts-nocturne body .app-main .my-trips-page .page-head h1 {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne body .app-main .my-trips-page .head-stat {
+  border-color: rgba(255, 223, 169, 0.2) !important;
+  background: var(--nv-panel) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 233, 0.08) !important;
+}
+
+html.ts-nocturne body .app-main .my-trips-page .head-stat strong {
+  color: var(--nv-gold) !important;
+}
+
+html.ts-nocturne body .app-main .my-trips-page .initial-state {
+  position: relative;
+  max-width: 760px;
+  padding: clamp(34px, 5vw, 52px) 28px !important;
+  overflow: hidden;
+  border: 1px solid rgba(255, 226, 177, 0.2) !important;
+  border-radius: 28px !important;
+  background:
+    radial-gradient(72% 90% at 50% 0%, rgba(53, 172, 157, 0.2), transparent 68%),
+    linear-gradient(148deg, rgba(12, 46, 52, 0.9), rgba(3, 23, 30, 0.82)) !important;
+  color: var(--nv-muted) !important;
+  box-shadow:
+    0 34px 74px -38px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 246, 228, 0.11) !important;
+  -webkit-backdrop-filter: blur(14px) saturate(120%);
+  backdrop-filter: blur(14px) saturate(120%);
+}
+
+html.ts-nocturne body .app-main .my-trips-page .initial-state::before {
+  position: absolute;
+  top: 0;
+  right: 20%;
+  left: 20%;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgba(255, 221, 163, 0.68), transparent);
+  content: '';
+}
+
+html.ts-nocturne body .app-main .my-trips-page .initial-state .empty-art {
+  display: grid;
+  width: 78px;
+  height: 78px;
+  margin: 0 auto 4px;
+  place-items: center;
+  border: 1px solid rgba(255, 222, 168, 0.28);
+  border-radius: 24px;
+  background: linear-gradient(145deg, rgba(255, 212, 145, 0.15), rgba(78, 191, 174, 0.1));
+  box-shadow:
+    0 16px 32px -18px rgba(0, 0, 0, 0.86),
+    inset 0 1px 0 rgba(255, 248, 232, 0.15);
+  font-size: 38px;
+  line-height: 1;
+}
+
+html.ts-nocturne body .app-main .my-trips-page .initial-state h2 {
+  margin: 17px 0 9px !important;
+  color: var(--nv-ink) !important;
+  font-family: 'STZhongsong', 'Noto Serif SC', 'Songti SC', sans-serif;
+  font-size: clamp(23px, 2.4vw, 30px);
+  font-weight: 500;
+  letter-spacing: 0.055em;
+}
+
+html.ts-nocturne body .app-main .my-trips-page .initial-state p {
+  margin: 0 auto 23px !important;
+  color: var(--nv-muted) !important;
+  font-size: 13px;
+  line-height: 1.85 !important;
+}
+
+html.ts-nocturne body .app-main .my-trips-page .initial-state button.primary {
+  min-height: 46px;
+  padding: 10px 24px;
+  border-radius: 14px;
+  font-size: 14px;
+  letter-spacing: 0.04em;
+}
+
+html.ts-nocturne body .app-main .my-trips-page .trip-sidebar {
+  border-color: var(--nv-line) !important;
+  background: var(--nv-panel) !important;
+  box-shadow:
+    0 34px 68px -38px rgba(0, 0, 0, 0.92),
+    inset 0 1px 0 rgba(255, 246, 229, 0.09) !important;
+}
+
+html.ts-nocturne body .app-main .my-trips-page .sidebar-search {
+  border-color: rgba(151, 216, 203, 0.17) !important;
+  background: rgba(1, 15, 21, 0.52) !important;
+}
+
+html.ts-nocturne body .app-main .my-trips-page .sidebar-search input {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne body .app-main .my-trips-page .search-icon,
+html.ts-nocturne body .app-main .my-trips-page .item-open {
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne body .app-main .my-trips-page .trip-item {
+  border-color: rgba(148, 211, 200, 0.07) !important;
+  background: rgba(5, 29, 36, 0.38) !important;
+  color: var(--nv-ink) !important;
+  box-shadow: none !important;
+}
+
+html.ts-nocturne body .app-main .my-trips-page .trip-item:hover:not(:disabled) {
+  border-color: rgba(117, 227, 210, 0.3) !important;
+  background: rgba(15, 53, 59, 0.7) !important;
+}
+
+html.ts-nocturne body .app-main .my-trips-page .trip-item.active {
+  border-color: rgba(255, 214, 148, 0.4) !important;
+  background: linear-gradient(135deg, rgba(31, 104, 98, 0.58), rgba(5, 30, 37, 0.68)) !important;
+  box-shadow:
+    inset 3px 0 0 var(--nv-gold),
+    0 14px 28px -20px rgba(0, 0, 0, 0.9) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .my-trips-page
+  :is(.item-title, .detail-shell h2, .detail-shell h3, .detail-shell h4, .detail-shell strong) {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .my-trips-page
+  :is(
+    .item-preview,
+    .item-footer,
+    .item-top time,
+    .list-meta,
+    .list-empty,
+    .detail-state,
+    .detail-state p,
+    .narrative,
+    .doc-hero p,
+    .day-head p,
+    .segment-note,
+    .segment-address,
+    .tips ul,
+    .notes p
+  ) {
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne body .app-main .my-trips-page .detail-column {
+  border-radius: 28px;
+}
+
+html.ts-nocturne body .app-main .my-trips-page .detail-shell {
+  border: 1px solid var(--nv-line) !important;
+  border-radius: 28px !important;
+  background: linear-gradient(148deg, rgba(11, 43, 49, 0.8), rgba(4, 23, 30, 0.66)) !important;
+  -webkit-backdrop-filter: blur(14px) !important;
+  backdrop-filter: blur(14px) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .my-trips-page
+  .detail-shell
+  :is(.budget-item, .day-block, .tips, .notes, .hero-meta span) {
+  border-color: rgba(146, 213, 201, 0.14) !important;
+  background: rgba(3, 24, 31, 0.44) !important;
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .my-trips-page
+  .detail-shell
+  :is(.budget-item strong, .day-cost, .day-number, .segment-time, .eyebrow, .hero-meta .cost) {
+  color: var(--nv-gold) !important;
+}
+
+html.ts-nocturne body .app-main .my-trips-page .detail-shell :is(.day-number, .hero-meta .cost) {
+  background: rgba(255, 208, 140, 0.13) !important;
+}
+
+html.ts-nocturne body .app-main .my-trips-page .detail-shell .day-head {
+  background: linear-gradient(135deg, rgba(34, 101, 96, 0.32), rgba(5, 27, 34, 0.14)) !important;
+}
+
+html.ts-nocturne body .app-main .my-trips-page .detail-shell .segment-cost {
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne body .app-main .my-trips-page .detail-shell :is(.state-icon, .spinner) {
+  border-color: rgba(122, 228, 211, 0.28) !important;
+  background: rgba(69, 191, 174, 0.12) !important;
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne body .app-main .my-trips-page .detail-state.error,
+html.ts-nocturne body .app-main .my-trips-page .detail-state.error h3,
+html.ts-nocturne body .app-main .my-trips-page .detail-state.error p {
+  color: var(--nv-danger) !important;
+}
+
+/* ── 个人中心与子面板：象牙文字、暖金主行动、深色表单 ─────────────── */
+html.ts-nocturne body .app-main .profile-page {
+  --ink: var(--nv-ink);
+  --text: var(--nv-text);
+  --muted: var(--nv-muted);
+  --line: var(--nv-line);
+  --soft: rgba(11, 42, 49, 0.54);
+  --primary: var(--nv-gold);
+  --primary-dark: #ffebc8;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .profile-page
+  :is(
+    .identity-band,
+    .metric-band,
+    .surface,
+    .security-panel,
+    .notification-panel,
+    .state-panel,
+    .data-row
+  ) {
+  border: 1px solid var(--nv-line) !important;
+  border-radius: 22px !important;
+  background: var(--nv-panel) !important;
+  box-shadow:
+    0 28px 60px -40px rgba(0, 0, 0, 0.9),
+    inset 0 1px 0 rgba(255, 246, 229, 0.08) !important;
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne body .app-main .profile-page :is(.surface, .security-panel, .notification-panel) {
+  padding: clamp(18px, 2vw, 27px) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .profile-page
+  :is(
+    .identity-bio,
+    .identity-email,
+    .identity-meta,
+    .details-list dd,
+    .details-list dt,
+    .trip-list span,
+    .trip-list time,
+    .field-hint
+  ) {
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .profile-page
+  :is(
+    .identity-heading h1,
+    .surface-header h2,
+    .panel-header h2,
+    .trip-list strong,
+    .details-list dd,
+    .next-trip-block h3
+  ) {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne body .app-main .profile-page :is(.next-trip-block, .identity-band) {
+  border-color: rgba(255, 215, 148, 0.18) !important;
+  background: linear-gradient(145deg, rgba(51, 76, 56, 0.38), rgba(5, 27, 34, 0.55)) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .profile-page
+  :is(.profile-tabs, .surface-header, .details-list > div + div, .trip-list li + li) {
+  border-color: rgba(148, 213, 201, 0.12) !important;
+}
+
+html.ts-nocturne body .app-main .profile-page .profile-tabs button {
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne body .app-main .profile-page .profile-tabs button.active,
+html.ts-nocturne body .app-main .profile-page .profile-tabs button:hover {
+  border-bottom-color: var(--nv-gold) !important;
+  color: var(--nv-gold) !important;
+}
+
+html.ts-nocturne body .app-main .profile-page :is(.tag-list span, .tag-pill) {
+  border: 1px solid rgba(121, 228, 212, 0.18) !important;
+  background: rgba(68, 190, 173, 0.11) !important;
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .profile-page
+  :is(.surface, .security-panel, .notification-panel)
+  :is(p, small, span) {
+  color: var(--nv-muted);
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .profile-page
+  :is(.surface, .security-panel, .notification-panel)
+  :is(h2, h3, h4, strong) {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .profile-page
+  :is(.choice-chip, .tag-editor, .verification-card, .avatar-editor, .data-row, .empty-state) {
+  border-color: rgba(148, 213, 201, 0.15) !important;
+  background: rgba(3, 25, 32, 0.48) !important;
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .profile-page
+  :is(.choice-chip.selected, .choice-chip:has(input:checked)) {
+  border-color: rgba(255, 213, 147, 0.42) !important;
+  background: rgba(255, 208, 140, 0.12) !important;
+  color: var(--nv-gold) !important;
+}
+
+html.ts-nocturne body .app-main .profile-page .primary-link,
+html.ts-nocturne body .app-main .profile-page .primary-button {
+  border-color: rgba(255, 242, 214, 0.48) !important;
+  background: linear-gradient(125deg, #ffe4b5, #f5c17f 55%, #e6a15c) !important;
+  color: #072129 !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .profile-page
+  :is(.secondary-button, .inline-action, .inline-action:not(:disabled)) {
+  border-color: rgba(127, 224, 208, 0.24) !important;
+  background: rgba(67, 186, 170, 0.1) !important;
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne body .app-main .profile-page :is(.switch-list label > span, .switch-list strong) {
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne body .app-main .profile-page .switch-list input {
+  background: rgba(158, 196, 188, 0.24) !important;
+}
+
+html.ts-nocturne body .app-main .profile-page .switch-list input:checked {
+  background: var(--nv-teal) !important;
+}
+
+/* ── 弹窗与悬浮客服：覆盖到 Teleport 到 body 的独立浮层 ───────────── */
+html.ts-nocturne body :is(.dialog-overlay, .modal-overlay, .dialog-backdrop) {
+  background: rgba(1, 10, 15, 0.72) !important;
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+}
+
+html.ts-nocturne body :is(.dialog, .role-dialog, .modal-card) {
+  border: 1px solid var(--nv-line-strong) !important;
+  background: linear-gradient(148deg, rgba(12, 44, 50, 0.98), rgba(3, 22, 29, 0.98)) !important;
+  color: var(--nv-ink) !important;
+  box-shadow:
+    0 40px 100px -28px rgba(0, 0, 0, 0.94),
+    inset 0 1px 0 rgba(255, 244, 222, 0.13) !important;
+}
+
+html.ts-nocturne body :is(.dialog, .role-dialog) :is(h2, h3, h4, strong, label) {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne body :is(.dialog, .role-dialog) :is(p, small, span) {
+  color: var(--nv-muted);
+}
+
+html.ts-nocturne body :is(.dialog, .role-dialog) :is(.dialog-header p, .panel-header p) {
+  color: var(--nv-gold) !important;
+}
+
+html.ts-nocturne
+  body
+  :is(.dialog, .role-dialog)
+  :is(
+    .dialog-actions,
+    .security-notice,
+    .avatar-editor,
+    .verification-card,
+    .verification-heading button,
+    .dialog-header button
+  ) {
+  border-color: rgba(148, 213, 201, 0.15) !important;
+  background: rgba(3, 24, 31, 0.56) !important;
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne body :is(.dialog, .role-dialog) .primary-button {
+  border-color: rgba(255, 242, 214, 0.48) !important;
+  background: linear-gradient(125deg, #ffe4b5, #f5c17f 55%, #e6a15c) !important;
+  color: #072129 !important;
+}
+
+html.ts-nocturne body .support-panel {
+  border: 1px solid var(--nv-line-strong) !important;
+  background: var(--nv-panel) !important;
+  box-shadow: 0 32px 80px -28px rgba(0, 0, 0, 0.92) !important;
+}
+
+html.ts-nocturne body .support-panel .msg-list {
+  background: rgba(3, 22, 29, 0.58) !important;
+}
+
+html.ts-nocturne body .support-panel .bubble {
+  border: 1px solid rgba(148, 213, 201, 0.13) !important;
+  background: rgba(14, 48, 55, 0.94) !important;
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne body .support-panel .msg-row.mine .bubble {
+  border-color: rgba(124, 228, 211, 0.24) !important;
+  background: linear-gradient(135deg, #1f8580, #196273) !important;
+  color: #f5fffa !important;
+}
+
+html.ts-nocturne body .support-bubble {
+  background: linear-gradient(135deg, #ffe1ad, #e9ad6c) !important;
+  color: #072129 !important;
+  box-shadow: 0 16px 36px -14px rgba(255, 174, 93, 0.78) !important;
+}
+
+/* ── 运营后台：延续夜航材质，同时保持表格、表单与权限矩阵的高密度 ───── */
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .admin,
+    .console,
+    .support-admin,
+    .trace-page,
+    .kg,
+    .segments-page,
+    .portrait-page,
+    .access-page,
+    .forbidden
+  )
+  :where(span, li, td, th, dt, dd) {
+  color: inherit;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .admin,
+    .console,
+    .support-admin,
+    .trace-page,
+    .kg,
+    .segments-page,
+    .portrait-page,
+    .access-page,
+    .forbidden
+  )
+  :where(button) {
+  border-color: rgba(140, 216, 202, 0.2) !important;
+  background: rgba(24, 70, 73, 0.48) !important;
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .admin,
+    .console,
+    .support-admin,
+    .trace-page,
+    .kg,
+    .segments-page,
+    .portrait-page,
+    .access-page
+  )
+  :where(button):hover:not(:disabled) {
+  border-color: rgba(255, 218, 158, 0.38) !important;
+  color: var(--nv-gold) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .admin,
+    .console,
+    .support-admin,
+    .trace-page,
+    .kg,
+    .segments-page,
+    .portrait-page,
+    .access-page
+  )
+  :where(.tab, .tabs button) {
+  border-color: rgba(141, 214, 202, 0.16) !important;
+  background: rgba(8, 38, 44, 0.55) !important;
+  color: var(--nv-muted) !important;
+  box-shadow: none !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(.admin, .console, .kg, .portrait-page, .support-admin)
+  :where(.tab--on, .tabs button.on, .tab:hover, .tabs button:hover) {
+  border-color: rgba(255, 215, 148, 0.38) !important;
+  background: linear-gradient(
+    135deg,
+    rgba(255, 208, 140, 0.18),
+    rgba(93, 205, 188, 0.12)
+  ) !important;
+  color: var(--nv-gold) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .admin,
+    .console,
+    .support-admin,
+    .trace-page,
+    .kg,
+    .segments-page,
+    .portrait-page,
+    .access-page,
+    .forbidden
+  )
+  :is(
+    .panel h2,
+    .intro h1,
+    .page-head h1,
+    .hero h1,
+    .admin-head h1,
+    .trace-card h3,
+    .badge,
+    .key,
+    .count,
+    .card h2,
+    .card h3,
+    .card h4,
+    .user-name,
+    .role-title,
+    .section-label,
+    .content-heading,
+    .group-title,
+    .segment__name
+  ) {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .admin,
+    .console,
+    .support-admin,
+    .trace-page,
+    .kg,
+    .segments-page,
+    .portrait-page,
+    .access-page,
+    .forbidden
+  )
+  :is(
+    .meta,
+    .muted,
+    .note,
+    .desc,
+    .hint,
+    .tip,
+    .tab-hint,
+    .sub,
+    .subtitle,
+    .admin-sub,
+    .role-card-meta,
+    .role-head-meta,
+    .member-profile-meta,
+    .compact-empty,
+    .empty,
+    .event-meta,
+    .event-type,
+    .day-label,
+    .legend-label,
+    .legend-count,
+    .user-meta,
+    .segment__foot
+  ) {
+  color: var(--nv-muted) !important;
+}
+
+/* 运营配置、权限验证、控制台：列表与详情表面 */
+html.ts-nocturne body .app-main :is(.admin, .console, .access-page) :is(.split, .stack, .panels) {
+  color: var(--nv-text);
+}
+
+html.ts-nocturne body .app-main :is(.admin, .trace-page, .kg) :is(.list li, .recent__item) {
+  border-color: rgba(146, 211, 199, 0.09) !important;
+  background: rgba(4, 28, 34, 0.42) !important;
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(.admin, .trace-page, .kg)
+  :is(.list li:hover, .recent__item:hover) {
+  border-color: rgba(113, 224, 208, 0.28) !important;
+  background: rgba(18, 62, 66, 0.66) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(.admin, .trace-page, .kg)
+  :is(.list li.on, .trace-card.selected, .recent__item.selected) {
+  border-color: rgba(255, 215, 148, 0.36) !important;
+  background: linear-gradient(135deg, rgba(35, 105, 99, 0.52), rgba(51, 82, 63, 0.3)) !important;
+  box-shadow: inset 3px 0 0 var(--nv-gold) !important;
+}
+
+html.ts-nocturne body .app-main .admin :is(textarea.editor, input, select, .editor) {
+  border-color: rgba(148, 215, 203, 0.18) !important;
+  background: rgba(1, 15, 21, 0.56) !important;
+  color: var(--nv-ink) !important;
+}
+
+/* 在线客服后台与前台气泡共享同一套深色对话玻璃。 */
+html.ts-nocturne
+  body
+  .app-main
+  .support-admin
+  :is(.filter, .conv-item, .bubble, .sticker-sheet, .sticker-item, .composer) {
+  border-color: rgba(148, 212, 201, 0.14) !important;
+  background: rgba(5, 30, 37, 0.58) !important;
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne body .app-main .support-admin :is(.conv-item:hover, .conv-item.active) {
+  border-color: rgba(255, 215, 148, 0.28) !important;
+  background: linear-gradient(135deg, rgba(31, 104, 98, 0.5), rgba(5, 30, 37, 0.58)) !important;
+}
+
+html.ts-nocturne body .app-main .support-admin .conv-item.active {
+  box-shadow: inset 3px 0 0 var(--nv-gold) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .support-admin
+  :is(.conv-name, .chat-title, .bubble-text, .sticker-item) {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .support-admin
+  :is(.conv-last, .conv-time, .chat-sub, .bubble-time, .empty) {
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne body .app-main .support-admin .msg-row.mine .bubble {
+  background: linear-gradient(135deg, #1f8580, #196273) !important;
+  color: #f5fffa !important;
+}
+
+/* 知识图谱、智能体调试、画像：深色画布与发光强调色。 */
+html.ts-nocturne
+  body
+  .app-main
+  :is(.kg, .trace-page, .portrait-page)
+  :is(.stage, .side, .timeline, .mini, .content, .event-list, .fav-item, .day-group) {
+  border-color: rgba(145, 213, 201, 0.11) !important;
+  background-color: rgba(3, 23, 30, 0.44) !important;
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(.kg, .trace-page, .portrait-page)
+  :is(.card, .recent, .trace-card, .query input, .search input, .field select) {
+  border-color: rgba(148, 212, 201, 0.14) !important;
+  background: var(--nv-panel-soft) !important;
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(.kg, .trace-page, .portrait-page)
+  :is(.neigh button, .types li, .user-list li, .seg, .behavior-bar, .role-chip) {
+  border-color: rgba(148, 212, 201, 0.14) !important;
+  background: rgba(9, 41, 47, 0.58) !important;
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(.kg, .trace-page, .portrait-page)
+  :is(.neigh button:hover, .user-list li:hover) {
+  border-color: rgba(121, 228, 212, 0.34) !important;
+  background: rgba(21, 71, 72, 0.72) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(.kg, .trace-page, .portrait-page)
+  :is(.user-list li.active, .recent__item.active) {
+  border-color: rgba(255, 215, 148, 0.35) !important;
+  background: rgba(255, 208, 140, 0.1) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  :is(.kg, .trace-page, .portrait-page)
+  :where(.tag, .chip, .user-tag, .self-tag, .badge, .reason-code) {
+  border: 1px solid rgba(121, 228, 212, 0.18) !important;
+  background-color: rgba(68, 188, 171, 0.12) !important;
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne body .app-main :is(.trace-page, .portrait-page) .query button {
+  background: linear-gradient(125deg, #ffe4b5, #f5c17f 55%, #e6a15c) !important;
+  color: #072129 !important;
+}
+
+html.ts-nocturne body .app-main .portrait-page :is(.avatar, .avatar-lg) {
+  background: linear-gradient(145deg, #258c83, #114e5c) !important;
+  color: #f5fffa !important;
+}
+
+/* 用户分群：青绿进度与暖金标题。 */
+html.ts-nocturne body .app-main .segments-page :is(.toolbar__total strong, .segment__share) {
+  color: var(--nv-gold) !important;
+}
+
+html.ts-nocturne body .app-main .segments-page :is(.segment__bar, .hint) {
+  border-color: rgba(148, 212, 201, 0.13) !important;
+  background: rgba(4, 27, 34, 0.52) !important;
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne body .app-main .segments-page .segment__bar i {
+  background: linear-gradient(90deg, #38b9a8, #ffe0a0) !important;
+}
+
+html.ts-nocturne body .app-main .segments-page .toolbar button {
+  background: linear-gradient(125deg, #ffe4b5, #f5c17f 55%, #e6a15c) !important;
+  color: #072129 !important;
+}
+
+/* 无权限页也变成同一片夜空中的玻璃卡。 */
+html.ts-nocturne body .app-main .forbidden {
+  border-color: var(--nv-line) !important;
+  border-radius: 26px !important;
+  background: var(--nv-panel) !important;
+  box-shadow: 0 30px 70px -38px rgba(0, 0, 0, 0.9) !important;
+  color: var(--nv-ink);
+}
+
+/* RBAC 权限工作台：只统一颜色与材质，保留复杂表格和矩阵布局。 */
+html.ts-nocturne body .app-main .access-page {
+  --ink: var(--nv-ink);
+  --text: var(--nv-text);
+  --muted: var(--nv-muted);
+  --line: var(--nv-line);
+  --soft: rgba(9, 39, 46, 0.56);
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .access-page
+  :is(
+    .page-hero,
+    .control-shell,
+    .surface,
+    .role-card,
+    .user-row,
+    .metric-card,
+    .state-card,
+    .audit-panel,
+    .data-scope-panel,
+    .effective-panel,
+    .audit-row
+  ) {
+  border-color: var(--nv-line) !important;
+  background: var(--nv-panel-soft) !important;
+  color: var(--nv-text) !important;
+  box-shadow:
+    0 18px 44px -30px rgba(0, 0, 0, 0.88),
+    inset 0 1px 0 rgba(255, 246, 228, 0.05) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .access-page
+  :is(
+    .section-nav,
+    .module-nav,
+    .permission-scroll,
+    .change-preview,
+    .member-profile,
+    .role-assignment
+  ) {
+  border-color: var(--nv-line) !important;
+  background: var(--nv-panel) !important;
+  color: var(--nv-text) !important;
+  box-shadow: 0 24px 54px -36px rgba(0, 0, 0, 0.9) !important;
+}
+
+html.ts-nocturne body .app-main .access-page .metric-card::after {
+  background: radial-gradient(
+    circle at 35% 35%,
+    rgba(115, 227, 211, 0.22),
+    rgba(115, 227, 211, 0.03) 70%
+  ) !important;
+}
+
+html.ts-nocturne body .app-main .access-page .metric-card.accent::after {
+  background: radial-gradient(
+    circle at 35% 35%,
+    rgba(255, 211, 144, 0.3),
+    rgba(255, 211, 144, 0.04) 70%
+  ) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .access-page
+  :is(.nav-icon, .role-avatar, .member-avatar, .avatar, .device-mark) {
+  background: linear-gradient(145deg, rgba(44, 151, 139, 0.42), rgba(10, 61, 70, 0.68)) !important;
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne body .app-main .access-page .nav-item.active .nav-icon {
+  background: linear-gradient(145deg, #ffe2ad, #e6a765) !important;
+  color: #072129 !important;
+}
+
+html.ts-nocturne body .app-main .access-page :is(.nav-note, .system-status) {
+  border-color: rgba(255, 210, 142, 0.22) !important;
+  background: rgba(255, 203, 130, 0.09) !important;
+  box-shadow: none !important;
+}
+
+html.ts-nocturne body .app-main .access-page .nav-note :is(strong, p) {
+  color: var(--nv-gold) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .access-page
+  :is(.nav-item small, .nav-caption, .role-card > p, .role-title code, .member-copy code) {
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne body .app-main .access-page :is(.package-bar, .change-preview) {
+  border-color: rgba(148, 212, 201, 0.14) !important;
+  background: rgba(4, 27, 34, 0.62) !important;
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne body .app-main .access-page :is(.package-chip, .change-chip) {
+  border: 1px solid rgba(125, 222, 206, 0.22) !important;
+  background: rgba(66, 183, 167, 0.12) !important;
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne body .app-main .access-page .package-chip b {
+  background: rgba(125, 222, 206, 0.16) !important;
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne body .app-main .access-page :is(.change-chip.added) {
+  background: rgba(63, 178, 140, 0.16) !important;
+  color: var(--nv-success) !important;
+}
+
+html.ts-nocturne body .app-main .access-page :is(.change-chip.removed) {
+  background: rgba(199, 65, 80, 0.17) !important;
+  color: var(--nv-danger) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .access-page
+  :is(.change-preview strong, .change-preview > div:first-child span) {
+  color: var(--nv-gold) !important;
+}
+
+html.ts-nocturne body .app-main .access-page :is(.permission-group, .group-head, .permission-item) {
+  border-color: rgba(148, 212, 201, 0.11) !important;
+  background: rgba(4, 28, 35, 0.55) !important;
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne body .app-main .access-page .group-head {
+  background: linear-gradient(105deg, rgba(18, 63, 68, 0.88), rgba(8, 40, 48, 0.72)) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .access-page
+  :is(.group-title strong, .permission-copy strong, .save-bar strong) {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .access-page
+  :is(
+    .group-title small,
+    .group-toggle,
+    .permission-copy small,
+    .permission-copy code,
+    .save-bar span
+  ) {
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .access-page
+  :is(.permission-item.catalog, .permission-item.inactive, .permission-item.disabled) {
+  background: rgba(8, 37, 44, 0.62) !important;
+}
+
+html.ts-nocturne body .app-main .access-page :is(.permission-item.checked, .permission-item:hover) {
+  background: linear-gradient(115deg, rgba(34, 113, 105, 0.46), rgba(7, 34, 42, 0.62)) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .access-page
+  :is(.save-bar, .lifecycle-bar, .scope-current, .role-assignment, .audit-head) {
+  border-color: rgba(148, 212, 201, 0.13) !important;
+  background: rgba(4, 28, 35, 0.72) !important;
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne body .app-main .access-page :is(.page-hero, .control-shell) {
+  border: 1px solid var(--nv-line) !important;
+  border-radius: 26px !important;
+  background: var(--nv-panel) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .access-page
+  :is(
+    .metric-card strong,
+    .member-total strong,
+    .effective-total strong,
+    .coverage-track,
+    .audit-heading,
+    .role-card-meta,
+    .member-copy strong,
+    .selected-role-copy h2,
+    .member-profile h2
+  ) {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne body .app-main .access-page .metric-card.accent strong,
+html.ts-nocturne body .app-main .access-page .member-total strong {
+  color: var(--nv-gold) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .access-page
+  :is(.nav-item, .role-card, .user-row, .role-option, .package-chip, .audit-row) {
+  border-color: rgba(148, 212, 201, 0.11) !important;
+  background: rgba(4, 29, 36, 0.44) !important;
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .access-page
+  :is(.nav-item:hover, .role-card:hover, .user-row:hover, .role-option:hover) {
+  border-color: rgba(118, 226, 210, 0.28) !important;
+  background: rgba(17, 63, 67, 0.62) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .access-page
+  :is(
+    .nav-item.active,
+    .role-card.active,
+    .user-row.active,
+    .role-card.selected,
+    .user-row.selected,
+    .role-option.selected,
+    .package-chip.active
+  ) {
+  border-color: rgba(255, 215, 148, 0.36) !important;
+  background: linear-gradient(135deg, rgba(32, 106, 99, 0.48), rgba(52, 71, 56, 0.26)) !important;
+  color: var(--nv-gold) !important;
+  box-shadow: inset 3px 0 0 var(--nv-gold) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .access-page
+  :is(
+    .permission-item,
+    .permission-group,
+    .effective-role,
+    .role-option,
+    .package-chip,
+    .change-chip,
+    .scope-department,
+    .department-option,
+    .department-member,
+    .severity-bar,
+    .save-bar,
+    .lifecycle-bar,
+    .scope-current,
+    .search-box
+  ) {
+  border-color: rgba(149, 212, 201, 0.13) !important;
+  background-color: rgba(3, 25, 32, 0.5) !important;
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .access-page
+  :is(.module-nav-item, .permission-delete, .ghost-button) {
+  border-color: rgba(148, 212, 201, 0.14) !important;
+  background: rgba(20, 62, 68, 0.46) !important;
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .access-page
+  :is(.nav-item.active .nav-icon, .role-card.active .role-title, .audit-action, .coverage-value) {
+  color: var(--nv-gold) !important;
+}
+
+html.ts-nocturne body .app-main .access-page :is(.code-preview, pre, code) {
+  border-color: rgba(145, 212, 200, 0.14) !important;
+  background: rgba(1, 14, 20, 0.68) !important;
+  color: #b8f1e5 !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .access-page
+  :is(.dialog-header, .dialog-footer, .audit-head, .member-profile) {
+  border-color: rgba(148, 212, 201, 0.12) !important;
+}
+
+html.ts-nocturne body .app-main .access-page .secondary-button,
+html.ts-nocturne body .app-main .access-page .ghost-button {
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne body .app-main .access-page .primary-button {
+  background: linear-gradient(125deg, #ffe4b5, #f5c17f 55%, #e6a15c) !important;
+  color: #072129 !important;
+}
+
+/* 数据大屏原本就是深色，只把配色从科技蓝收拢进夜航青绿与日落金。 */
+html.ts-nocturne body .app-main .screen {
+  background:
+    radial-gradient(110% 68% at 50% -8%, rgba(32, 158, 146, 0.3), transparent 62%),
+    radial-gradient(78% 54% at 4% 100%, rgba(37, 122, 121, 0.24), transparent 62%),
+    radial-gradient(66% 48% at 96% 92%, rgba(227, 145, 82, 0.13), transparent 62%),
+    linear-gradient(180deg, #031116 0%, #041d24 46%, #020c12 100%) !important;
+  color: #d8ece5 !important;
+}
+
+html.ts-nocturne body .app-main .screen :is(.bar, .pane, .stat4, .ticker) {
+  border-color: rgba(154, 220, 204, 0.14) !important;
+  background-color: rgba(5, 31, 38, 0.7) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 244, 220, 0.06),
+    0 24px 52px -34px rgba(0, 0, 0, 0.82) !important;
+}
+
+html.ts-nocturne body .app-main .screen :is(.bar__title, .pane__title, .stat4__value) {
+  color: #f5f1df !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .screen
+  :is(.bar__sub, .bar__time, .stat4__label, .pane__badge, .queue__s) {
+  color: rgba(204, 229, 220, 0.58) !important;
+}
+
+html.ts-nocturne body .app-main .screen .aurora__glow--a {
+  background: radial-gradient(
+    closest-side,
+    rgba(49, 197, 174, 0.25),
+    rgba(49, 197, 174, 0.08) 48%,
+    transparent
+  );
+}
+
+html.ts-nocturne body .app-main .screen .aurora__glow--b {
+  background: radial-gradient(
+    closest-side,
+    rgba(255, 183, 108, 0.16),
+    rgba(255, 183, 108, 0.05) 48%,
+    transparent
+  );
+}
+
+html.ts-nocturne body .app-main .kg .kg-canvas {
+  border-color: rgba(148, 212, 201, 0.15) !important;
+  background:
+    radial-gradient(circle at 20% 10%, rgba(62, 201, 181, 0.13), transparent 55%),
+    radial-gradient(circle at 85% 85%, rgba(245, 170, 98, 0.11), transparent 55%), #041921 !important;
+}
+
+/* 知识库的表格、节点详情与编辑弹窗使用独立子组件，单独补齐深色材质。 */
+html.ts-nocturne body .app-main .kg :is(.table, .pager, .filters) {
+  border-color: rgba(148, 212, 201, 0.12) !important;
+  background: rgba(3, 24, 31, 0.62) !important;
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne body .app-main .kg .table :is(th, td) {
+  border-color: rgba(148, 212, 201, 0.1) !important;
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne body .app-main .kg .table th {
+  background: rgba(12, 49, 55, 0.94) !important;
+  color: var(--nv-gold) !important;
+}
+
+html.ts-nocturne body .app-main .kg .table :is(code, strong) {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne body .app-main .kg :is(.link, .pager button) {
+  background: transparent !important;
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne body .app-main .kg .link.danger {
+  color: var(--nv-danger) !important;
+}
+
+/* 对话框内的输入框、下拉和底部操作栏（含 Teleport 浮层）。 */
+html.ts-nocturne
+  body
+  :is(.dialog, .role-dialog)
+  :where(input:not([type='checkbox']):not([type='radio']), textarea, select) {
+  border-color: rgba(153, 216, 203, 0.2) !important;
+  background: var(--nv-field) !important;
+  color: var(--nv-ink) !important;
+  caret-color: var(--nv-gold);
+}
+
+html.ts-nocturne body :is(.dialog, .role-dialog) :where(textarea, input)::placeholder {
+  color: rgba(201, 222, 214, 0.42) !important;
+}
+
+html.ts-nocturne
+  body
+  :is(.dialog, .role-dialog)
+  :is(.secondary-button, .ghost, .ghost-button, .dialog-header button, .dismiss-button) {
+  border-color: rgba(132, 218, 204, 0.22) !important;
+  background: rgba(67, 186, 170, 0.1) !important;
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne body :is(.dialog, .role-dialog) :is(.danger-button, .delete-button) {
+  border-color: rgba(255, 145, 146, 0.28) !important;
+  background: rgba(204, 67, 83, 0.13) !important;
+  color: var(--nv-danger) !important;
+}
+
+html.ts-nocturne
+  body
+  :is(.dialog, .role-dialog)
+  :is(.field-grid label, .field-grid strong, .avatar-copy strong, .security-notice) {
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne
+  body
+  :is(.dialog, .role-dialog)
+  :is(.message.error, .dialog-error, .feedback.error) {
+  border-color: rgba(255, 145, 146, 0.25) !important;
+  background: rgba(190, 52, 70, 0.15) !important;
+  color: var(--nv-danger) !important;
+}
+
+/* 悬浮客服的输入区与贴纸选择保持同一深色玻璃。 */
+html.ts-nocturne body .support-panel :is(.composer, .composer-input, .sticker-btn, .sticker-item) {
+  border-color: rgba(148, 212, 201, 0.16) !important;
+  background: rgba(4, 28, 35, 0.68) !important;
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne body .support-panel :is(.send-btn) {
+  border-color: rgba(255, 242, 214, 0.48) !important;
+  background: linear-gradient(125deg, #ffe4b5, #f5c17f 55%, #e6a15c) !important;
+  color: #072129 !important;
+}
+
+html.ts-nocturne body .support-panel .sticker-btn.active,
+html.ts-nocturne body .support-panel .sticker-btn:hover {
+  border-color: rgba(255, 215, 148, 0.35) !important;
+  background: rgba(255, 208, 140, 0.1) !important;
+  color: var(--nv-gold) !important;
+}
+
+html.ts-nocturne body .support-panel .notice,
+html.ts-nocturne body .support-panel .hint {
+  color: var(--nv-warning) !important;
+}
+
+/* 行程地图的兴趣点卡片跟随地图进入深色模式。 */
+html.ts-nocturne body .app-main .planner-shell .poi-card {
+  border-color: rgba(148, 212, 201, 0.18) !important;
+  background: linear-gradient(150deg, rgba(12, 45, 51, 0.98), rgba(3, 23, 30, 0.98)) !important;
+  color: var(--nv-text) !important;
+  box-shadow: 0 26px 54px -24px rgba(0, 0, 0, 0.9) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .poi-card :is(h3, .poi-day) {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .planner-shell
+  .poi-card
+  :is(.poi-meta, .poi-line, .poi-note, .poi-loading, .poi-photo__empty) {
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .poi-card .poi-photo {
+  background: linear-gradient(135deg, rgba(26, 90, 94, 0.55), rgba(3, 24, 31, 0.8)) !important;
+}
+
+/* 用户画像：兴趣排行、行为条与事件时间线全部使用深色玻璃行，不再出现亮白条。 */
+html.ts-nocturne body .app-main .portrait-page :is(.rank, .tag-bar, .behavior-bar) {
+  border-color: rgba(148, 212, 201, 0.14) !important;
+  background: rgba(129, 189, 178, 0.16) !important;
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne body .app-main .portrait-page .subject {
+  border-color: rgba(148, 212, 201, 0.15) !important;
+  background: var(--nv-panel) !important;
+  color: var(--nv-ink) !important;
+  box-shadow: 0 22px 48px -34px rgba(0, 0, 0, 0.9) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .portrait-page
+  :is(.subject-name, .hero-text, .hero-stats dd, .legend-value) {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne body .app-main .portrait-page .hero {
+  border: 1px solid rgba(255, 222, 168, 0.16);
+  background:
+    radial-gradient(75% 120% at 0% 0%, rgba(41, 151, 137, 0.33), transparent 58%),
+    linear-gradient(135deg, rgba(11, 45, 51, 0.94), rgba(4, 24, 31, 0.92)) !important;
+  color: var(--nv-ink) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 246, 228, 0.08) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .portrait-page
+  :is(
+    .subject-meta,
+    .hero-label,
+    .hero-stats dt,
+    .hero-small,
+    .legend-label,
+    .legend-count,
+    .empty,
+    .hint
+  ) {
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne body .app-main .portrait-page .stack {
+  background: rgba(132, 187, 178, 0.17) !important;
+}
+
+/* 个人中心：头像入口浮层、通知面板内按钮与注销危险区。 */
+html.ts-nocturne body .app-main .profile-page .identity-avatar--button {
+  position: relative;
+  overflow: visible;
+  padding: 0;
+  border: 1px solid rgba(255, 226, 176, 0.48);
+  background: linear-gradient(145deg, #2b8e83, #103c4c) !important;
+  color: #f5fffa !important;
+  box-shadow:
+    0 0 0 4px rgba(255, 222, 168, 0.08),
+    0 16px 32px -14px rgba(0, 0, 0, 0.8);
+  cursor: pointer;
+  transition:
+    transform 0.3s cubic-bezier(0.22, 1, 0.36, 1),
+    box-shadow 0.3s ease;
+}
+
+html.ts-nocturne body .app-main .profile-page .identity-avatar--button > img {
+  border-radius: 50%;
+}
+
+html.ts-nocturne body .app-main .profile-page .identity-avatar--button:hover {
+  box-shadow:
+    0 0 0 5px rgba(255, 222, 168, 0.13),
+    0 18px 36px -14px rgba(0, 0, 0, 0.88);
+  transform: translateY(-2px) rotate(-2deg);
+}
+
+html.ts-nocturne body .app-main .profile-page .avatar-edit-cue {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  z-index: 2;
+  display: grid;
+  width: 25px;
+  height: 25px;
+  place-items: center;
+  border: 2px solid #0a2a31;
+  border-radius: 50%;
+  background: linear-gradient(135deg, #ffe2ad, #e7a763);
+  color: #072129;
+  box-shadow: 0 4px 10px -3px rgba(0, 0, 0, 0.7);
+}
+
+html.ts-nocturne body .app-main .profile-page .avatar-edit-cue svg {
+  width: 13px;
+  height: 13px;
+}
+
+html.ts-nocturne body .app-main .profile-page .identity-actions {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .profile-page
+  .notification-panel
+  :is(.switch-list label, .section-header) {
+  border-color: rgba(148, 212, 201, 0.12) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .profile-page
+  .notification-panel
+  :is(.data-row p, .switch-list small, .danger-zone > p, .danger-zone p) {
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne body .app-main .profile-page .notification-panel .data-row {
+  border-color: rgba(148, 212, 201, 0.15) !important;
+  background: rgba(4, 28, 35, 0.62) !important;
+}
+
+html.ts-nocturne body .app-main .profile-page .notification-panel .data-row button {
+  border-color: rgba(129, 222, 207, 0.24) !important;
+  background: rgba(67, 186, 170, 0.11) !important;
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .profile-page
+  .notification-panel
+  :is(.danger-header p, .danger-header h2, .danger-zone > p, .danger-zone p) {
+  color: #ffb0aa !important;
+}
+
+html.ts-nocturne body .app-main .profile-page .notification-panel .danger-zone {
+  border-color: rgba(255, 139, 132, 0.24) !important;
+  border-radius: 16px !important;
+  background: linear-gradient(135deg, rgba(163, 49, 63, 0.19), rgba(67, 27, 41, 0.14)) !important;
+  color: #ffb0aa !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .profile-page
+  .notification-panel
+  :is(.danger-zone .delete-button, .danger-zone .delete-button:not(:disabled)) {
+  border-color: rgba(255, 153, 148, 0.42) !important;
+  background: linear-gradient(135deg, #f58d8d, #d75f6d) !important;
+  color: #2b0c13 !important;
+  font-weight: 800;
+  box-shadow: 0 12px 26px -14px rgba(225, 86, 105, 0.74) !important;
+}
+
+html.ts-nocturne body .app-main .profile-page .security-panel :is(.session-list li, .log-header) {
+  border-color: rgba(148, 212, 201, 0.12) !important;
+}
+
+html.ts-nocturne body .app-main .profile-page .security-panel .device-mark {
+  border: 1px solid rgba(128, 222, 207, 0.18) !important;
+  background: linear-gradient(145deg, rgba(45, 151, 139, 0.36), rgba(9, 56, 66, 0.62)) !important;
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .profile-page
+  .security-panel
+  :is(.panel-header button, .danger-button) {
+  border-color: rgba(132, 218, 204, 0.22) !important;
+  background: rgba(67, 186, 170, 0.1) !important;
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne body .app-main .profile-page .security-panel .danger-button {
+  border-color: rgba(255, 145, 146, 0.28) !important;
+  background: rgba(204, 67, 83, 0.13) !important;
+  color: var(--nv-danger) !important;
+}
+
+html.ts-nocturne body .app-main .profile-page .security-panel .current-badge {
+  border: 1px solid rgba(111, 232, 190, 0.22) !important;
+  background: rgba(39, 160, 129, 0.15) !important;
+  color: var(--nv-success) !important;
+}
+
+html.ts-nocturne body .app-main .profile-page .security-panel :is(.empty) {
+  border-color: rgba(148, 212, 201, 0.16) !important;
+  background: rgba(4, 28, 35, 0.55) !important;
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne body .app-main .portrait-page .rank.top {
+  background: linear-gradient(135deg, #ffe2ad, #e6a765) !important;
+  color: #072129 !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .portrait-page
+  :is(.tag-name, .tag-score, .fav-title, .event-target) {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .portrait-page
+  :is(.behavior-label, .behavior-count, .fav-meta, .day-label, .event-meta) {
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne body .app-main .portrait-page .event-list li {
+  border: 1px solid rgba(148, 212, 201, 0.1) !important;
+  border-left: 3px solid rgba(112, 226, 209, 0.55) !important;
+  border-radius: 12px !important;
+  background: linear-gradient(100deg, rgba(14, 52, 58, 0.72), rgba(5, 29, 36, 0.52)) !important;
+  color: var(--nv-text) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 248, 232, 0.04) !important;
+  transition:
+    background 0.22s ease,
+    border-color 0.22s ease,
+    transform 0.22s ease;
+}
+
+html.ts-nocturne body .app-main .portrait-page .event-list li:hover {
+  border-color: rgba(255, 215, 148, 0.3) !important;
+  border-left-color: var(--nv-gold) !important;
+  background: linear-gradient(100deg, rgba(23, 72, 73, 0.8), rgba(8, 35, 42, 0.64)) !important;
+  transform: translateX(2px);
+}
+
+html.ts-nocturne body .app-main .portrait-page .event-type {
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne body .app-main .portrait-page .behavior-fill {
+  background: linear-gradient(90deg, #36c4b1, #ffd392) !important;
+}
+
+html.ts-nocturne body .app-main .portrait-page :is(.demo, .demo summary) {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne body .app-main .portrait-page .demo[open] summary {
+  border-bottom-color: rgba(148, 212, 201, 0.12) !important;
+}
+
+html.ts-nocturne body .app-main .portrait-page .demo-actions button {
+  border-color: rgba(132, 218, 204, 0.2) !important;
+  background: rgba(67, 186, 170, 0.1) !important;
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne body .app-main .portrait-page .link-btn {
+  border-color: transparent !important;
+  background: transparent !important;
+  color: var(--nv-teal) !important;
+}
+
+/* 企业后台的六个业务面板是独立子组件：统一表格、审核卡、日志组与分页器。 */
+html.ts-nocturne body .app-main .console .panels :is(.table, .table th, .table td) {
+  border-color: rgba(148, 212, 201, 0.11) !important;
+}
+
+html.ts-nocturne body .app-main .console .panels .table {
+  background: rgba(3, 24, 31, 0.62) !important;
+  color: var(--nv-text) !important;
+  box-shadow: none !important;
+}
+
+html.ts-nocturne body .app-main .console .panels .table th {
+  background: rgba(12, 49, 55, 0.94) !important;
+  color: var(--nv-gold) !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.035em;
+}
+
+html.ts-nocturne body .app-main .console .panels .table td {
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne body .app-main .console .panels .table tbody tr:hover td {
+  background: rgba(66, 181, 165, 0.08) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .console
+  .panels
+  :is(.overview, .hint, .groups, .create, .card__comment, .payload, .toolbar) {
+  border-color: rgba(148, 212, 201, 0.13) !important;
+  background: rgba(4, 27, 34, 0.56) !important;
+  color: var(--nv-text) !important;
+}
+
+html.ts-nocturne body .app-main .console .panels :is(.alerts, .notice--bad) {
+  border-color: rgba(255, 139, 145, 0.25) !important;
+  background: rgba(180, 47, 66, 0.14) !important;
+  color: var(--nv-danger) !important;
+}
+
+html.ts-nocturne body .app-main .console .panels .notice:not(.notice--bad) {
+  border-color: rgba(120, 221, 205, 0.22) !important;
+  background: rgba(59, 175, 159, 0.12) !important;
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .console
+  .panels
+  :is(.table code, .role, .badge, .badge--none, .badge--deleted, .badge--pending) {
+  border-color: rgba(144, 211, 199, 0.15) !important;
+  background: rgba(88, 173, 164, 0.13) !important;
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne body .app-main .console .panels :is(.badge--active, .badge--success, .code--ok) {
+  background: rgba(49, 176, 139, 0.18) !important;
+  color: var(--nv-success) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .console
+  .panels
+  :is(.badge--disabled, .badge--error, .code--server) {
+  background: rgba(199, 64, 79, 0.18) !important;
+  color: var(--nv-danger) !important;
+}
+
+html.ts-nocturne body .app-main .console .panels :is(.badge--started, .code--client, .warn) {
+  background: rgba(224, 157, 82, 0.16) !important;
+  color: var(--nv-warning) !important;
+}
+
+html.ts-nocturne body .app-main .console .panels :is(.link, .chiplike, .chip) {
+  border-color: rgba(132, 218, 204, 0.18) !important;
+  background: rgba(67, 186, 170, 0.09) !important;
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .console
+  .panels
+  :is(.filters button, .pager button, .toolbar button) {
+  background: rgba(67, 186, 170, 0.12) !important;
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .console
+  .panels
+  :is(.filters button, .pager button, .toolbar button):disabled {
+  background: rgba(142, 180, 173, 0.08) !important;
+  color: rgba(213, 229, 222, 0.32) !important;
+}
+
+html.ts-nocturne body .app-main .console .panels .payload pre {
+  background: rgba(1, 13, 19, 0.82) !important;
+  color: #bceee3 !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .console
+  .panels
+  :is(.card__title, .payload h3, .metric strong, .card strong, .groups__head) {
+  color: var(--nv-ink) !important;
+}
+
+html.ts-nocturne
+  body
+  .app-main
+  .console
+  .panels
+  :is(
+    .card__summary,
+    .card__meta,
+    .card__time,
+    .payload__meta,
+    .payload__label,
+    .metric__label,
+    .metric__hint,
+    .groups__hint,
+    .pager,
+    .target,
+    .chip__avg
+  ) {
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne body .app-main .console :is(.intro code, .tab-hint) {
+  color: var(--nv-muted) !important;
+}
+
+html.ts-nocturne body .app-main .console code {
+  border-color: rgba(148, 212, 201, 0.15) !important;
+  background: rgba(6, 34, 41, 0.72) !important;
+  color: var(--nv-teal) !important;
+}
+
+html.ts-nocturne body .app-main .kg .bar {
+  background: rgba(143, 195, 185, 0.14) !important;
+}
+
+html.ts-nocturne body .app-main .planner-shell .kg {
+  border: 0 !important;
+  border-radius: 0 !important;
+  background: linear-gradient(180deg, rgba(15, 48, 54, 0.5), rgba(4, 24, 31, 0.3)) !important;
+  box-shadow: none !important;
+}
+
+/* 后台工具页给内容一层深色烟晶底，背景旅行插画只作为低对比氛围，不抢文字。 */
+html.ts-nocturne
+  body
+  .app-main
+  :is(
+    .admin,
+    .console,
+    .support-admin,
+    .trace-page,
+    .kg,
+    .segments-page,
+    .portrait-page,
+    .access-page
+  ) {
+  border: 1px solid rgba(255, 229, 184, 0.1);
+  border-radius: 28px;
+  background: linear-gradient(155deg, rgba(3, 22, 29, 0.86), rgba(4, 25, 32, 0.74)) !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 246, 228, 0.07),
+    0 34px 76px -48px rgba(0, 0, 0, 0.9);
+}
+
+@media (max-width: 760px) {
+  html.ts-nocturne
+    body
+    .app-main
+    .profile-page
+    :is(.surface, .security-panel, .notification-panel) {
+    border-radius: 18px !important;
+    padding: 16px !important;
+  }
+
+  html.ts-nocturne
+    body
+    .app-main
+    :is(.planner-shell, .trip-sidebar, .detail-shell, .access-page .surface) {
+    -webkit-backdrop-filter: none !important;
+    backdrop-filter: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.ts-nocturne body *,
+  html.ts-nocturne body *::before,
+  html.ts-nocturne body *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

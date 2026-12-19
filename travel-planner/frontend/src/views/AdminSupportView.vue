@@ -78,7 +78,11 @@ async function loadList(reset = false): Promise<void> {
   listLoading.value = true
   listError.value = ''
   try {
-    const result = await fetchSupportConversations(statusFilter.value || undefined, page.value, PAGE_SIZE)
+    const result = await fetchSupportConversations(
+      statusFilter.value || undefined,
+      page.value,
+      PAGE_SIZE
+    )
     conversations.value = result.items
     total.value = result.total
   } catch (error) {
@@ -341,7 +345,9 @@ onBeforeUnmount(() => {
           <option value="CLOSED">已结束</option>
           <option value="">全部</option>
         </select>
-        <button class="ghost" type="button" :disabled="listLoading" @click="loadList()">刷新</button>
+        <button class="ghost" type="button" :disabled="listLoading" @click="loadList()">
+          刷新
+        </button>
       </div>
     </header>
 
@@ -363,8 +369,12 @@ onBeforeUnmount(() => {
               <span class="conv-time">{{ timeOf(item.lastMessageAt) }}</span>
             </div>
             <div class="conv-line">
-              <span class="conv-last">{{ previewOf(item.lastMessage, item.lastMessageType) || '（暂无消息）' }}</span>
-              <span v-if="item.unreadForAdmin > 0" class="conv-unread">{{ item.unreadForAdmin }}</span>
+              <span class="conv-last">{{
+                previewOf(item.lastMessage, item.lastMessageType) || '（暂无消息）'
+              }}</span>
+              <span v-if="item.unreadForAdmin > 0" class="conv-unread">{{
+                item.unreadForAdmin
+              }}</span>
             </div>
             <div class="conv-tags">
               <span class="tag" :class="item.status === 'OPEN' ? 'open' : 'closed'">
@@ -378,9 +388,21 @@ onBeforeUnmount(() => {
         </ul>
 
         <div class="pager">
-          <button class="ghost small" type="button" :disabled="page <= 1" @click="changePage(page - 1)">上一页</button>
+          <button
+            class="ghost small"
+            type="button"
+            :disabled="page <= 1"
+            @click="changePage(page - 1)"
+          >
+            上一页
+          </button>
           <span class="pager-text">{{ page }} / {{ totalPages }}</span>
-          <button class="ghost small" type="button" :disabled="page >= totalPages" @click="changePage(page + 1)">
+          <button
+            class="ghost small"
+            type="button"
+            :disabled="page >= totalPages"
+            @click="changePage(page + 1)"
+          >
             下一页
           </button>
         </div>
@@ -391,7 +413,9 @@ onBeforeUnmount(() => {
           <header class="chat-head">
             <div class="chat-title">
               <strong>{{ selected.nickname || selected.username }}</strong>
-              <span class="chat-sub">#{{ selected.id }} · {{ selected.status === 'OPEN' ? '进行中' : '已结束' }}</span>
+              <span class="chat-sub"
+                >#{{ selected.id }} · {{ selected.status === 'OPEN' ? '进行中' : '已结束' }}</span
+              >
             </div>
             <div class="chat-actions">
               <button
@@ -474,11 +498,7 @@ onBeforeUnmount(() => {
               :disabled="!canReply"
               @click="sendSticker(sticker.id)"
             >
-              <img
-                class="sticker-thumb"
-                :src="stickerSrc(sticker.id) ?? ''"
-                :alt="sticker.label"
-              />
+              <img class="sticker-thumb" :src="stickerSrc(sticker.id) ?? ''" :alt="sticker.label" />
             </button>
           </div>
         </template>
@@ -815,7 +835,9 @@ onBeforeUnmount(() => {
   background: #f8fafc;
   cursor: pointer;
   overflow: hidden;
-  transition: transform 0.12s ease, border-color 0.12s ease;
+  transition:
+    transform 0.12s ease,
+    border-color 0.12s ease;
 }
 
 .sticker-item:hover {
